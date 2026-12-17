@@ -13,7 +13,7 @@ Each contributor must add or extend relevant CI when their changes lack coverage
 - Matching and recovery — in `packages/matching` with Node 24, run `npm ci --ignore-scripts`, `npm run check` and `npm test`.
 - Shared HTTP contracts — run the same commands in [packages/contracts](packages/contracts/README.md). Keep the shared parser and backend visibility examples in sync.
 - Merkle codec and verifier — use the [Node 24 and Chromium checks](packages/verification/README.md#checks) in `packages/verification`.
-- Devnet Memo adapter — run the [offline publisher checks](services/publisher/README.md#checks) in `services/publisher`. CI uses temporary test keys and a mock transport.
+- Devnet Memo adapter and settlement — run the [publisher checks](services/publisher/README.md#checks) in `services/publisher` with DynamoDB Local. CI uses temporary test keys and a simulated RPC.
 - Backend — follow the [local backend checks](infra/local/README.md) for the template, strict types and DynamoDB Local tests.
 - Client and UI — cover affected contracts, builds, user journeys and accessibility in CI as those packages land.
 

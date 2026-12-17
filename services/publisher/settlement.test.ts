@@ -32,9 +32,10 @@ async function setup() {
   const calls: string[] = []
   const history: string[] = []
   const chain = { height: 90n, confirmed: false, missing: false, throttle: false,
-    timeout: false, failed: false, network: String(genesis), beforeSend: async () => {} }
+    timeout: false, failed: false, wrongId: false, network: String(genesis),
+    beforeSimulate: async () => {}, beforeSend: async () => {} }
   const rpc = createSolanaRpcFromTransport((async ({ payload }) => {
-    const { id, method, params } = payload as { id: string, method: string, params: any[] }
+    const { id, method, params } = payload as { id: string, method: string, params: unknown[] }
     calls.push(method)
     let result
     switch (method) {
@@ -45,19 +46,22 @@ async function setup() {
           lastValidBlockHeight: chain.height + 10n } }
         break
       case 'getFeeForMessage': result = { value: 5000n }; break
-      case 'simulateTransaction': result = { value: { err: null } }; break
+      case 'simulateTransaction':
+        await chain.beforeSimulate()
+        result = { value: { err: null } }
+        break
       case 'sendTransaction': {
         await chain.beforeSend()
-        const wire = params[0]
+        const wire = String(params[0])
         sent.push(wire)
         if (chain.timeout) throw new Error('accepted, response lost')
-        result = signatureOf(wire)
+        result = chain.wrongId ? '1'.repeat(64) : signatureOf(wire)
         break
       }
       case 'getSignatureStatuses':
         if (chain.throttle) throw new Error('429')
-        if (!params[1].searchTransactionHistory) throw new Error('history required')
-        history.push(params[0][0])
+        if (!(params[1] as { searchTransactionHistory: boolean }).searchTransactionHistory) throw new Error('history required')
+        history.push((params[0] as string[])[0])
         result = { value: [chain.confirmed ? { confirmationStatus: 'finalized', err: null } : null] }
         break
       case 'getTransaction': {
@@ -70,7 +74,7 @@ async function setup() {
     }
     return { id, jsonrpc: '2.0', result }
   }) as RpcTransport)
-  const run = () => settle(store, key, { rpc, signer, publisher, maxFee: 5000n, now })
+  const run = (clock = now) => settle(store, key, { rpc, signer, publisher, maxFee: 5000n, now: clock })
   return { job, chain, sent, calls, history, run, read, key, advance, now }
 }
 
@@ -83,8 +87,9 @@ test('one conditional job, lost wake recovered by sweep, one lease winner and du
   const duplicate = publicationPut(store.TableName, { ...f.job, root: f.job.previousRoot },
     publisher, f.now(), f.now() + 3600000)
   await assert.rejects(store.client.send(new PutItemCommand(duplicate)), { name: 'ConditionalCheckFailedException' })
-  const hints = await Array.fromAsync(duePublications(store, f.now()))
-  assert.ok(hints.some(h => h.PK.S === f.key.PK.S))
+  const hints = []
+  for await (const hint of duePublications(store, f.now())) hints.push(hint.PK.S)
+  assert.ok(hints.includes(f.key.PK.S))
   assert.deepEqual((await Promise.all([f.run(), f.run()])).sort(), ['idle', 'pending'])
   assert.equal(f.sent.length, 1)
   assert.equal(await f.run(), 'idle')
@@ -185,6 +190,46 @@ test('mismatch, corrupted wire or changed network stop further sends', async () 
   }
 })
 
+test('a worker overtaken before the journal write cannot broadcast', async () => {
+  const f = await setup()
+  const entered = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  f.chain.beforeSimulate = async () => { entered.resolve(); await resume.promise }
+  // A delayed worker's clock still says its lease is valid. DynamoDB must fence it.
+  const originalTime = f.now()
+  const stale = f.run(() => originalTime)
+  await entered.promise
+  f.advance()
+  f.chain.beforeSimulate = async () => {}
+  assert.equal(await f.run(), 'pending')
+  resume.resolve()
+  assert.equal(await stale, 'stale')
+  assert.equal(f.sent.length, 1)
+  assert.equal((await f.read()).signatures.L!.length, 1)
+})
+
+test('a divergent submission ID is an integrity hold, never an automatic retry', async () => {
+  const f = await setup()
+  f.chain.wrongId = true
+  assert.equal(await f.run(), 'hold')
+  f.advance()
+  assert.equal(await f.run(), 'idle')
+  assert.equal(f.sent.length, 1)
+})
+
+test('unavailable evidence slows down, flags overdue work and never broadcasts without limit', async () => {
+  const f = await setup()
+  for (let i = 0; i < 7; i++) {
+    assert.equal(await f.run(), 'pending')
+    const due = Date.parse((await f.read()).dueSK.S!.split('#')[0])
+    const minimum = ([5, 15, 45, 120][i] ?? 300) * 1000
+    assert.ok(due >= f.now() + minimum && due <= f.now() + minimum * 1.2)
+    f.advance(due - f.now())
+  }
+  assert.equal(f.sent.length, 3)
+  assert.equal((await f.read()).needsReview?.BOOL, true)
+})
+
 test('expired jobs cannot send, and repeated blockhash expiries are bounded', async () => {
   const expired = await setup()
   expired.advance(3600000)
@@ -198,4 +243,27 @@ test('expired jobs cannot send, and repeated blockhash expiries are bounded', as
   }
   assert.equal(f.sent.length, 3)
   assert.equal((await f.read()).status.S, 'hold')
+})
+
+test('finality observed after room expiry preserves evidence without activation or another send', async () => {
+  const f = await setup()
+  await f.run()
+  f.chain.confirmed = true
+  f.advance(3600000)
+  assert.equal(await f.run(), 'expired')
+  const row = await f.read()
+  assert.equal(row.signature.S, signatureOf(f.sent[0]))
+  assert.equal(f.sent.length, 1)
+  assert.ok(!row.wire && !row.duePK)
+})
+
+test('an outage at expiry ends sending and flags the unresolved signature for review', async () => {
+  const f = await setup()
+  await f.run()
+  f.advance(3600000)
+  f.chain.throttle = true
+  assert.equal(await f.run(), 'expired')
+  assert.equal((await f.read()).needsReview.BOOL, true)
+  assert.equal(await f.run(), 'idle')
+  assert.equal(f.sent.length, 1)
 })
