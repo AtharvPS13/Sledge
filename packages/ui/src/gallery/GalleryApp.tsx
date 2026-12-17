@@ -16,6 +16,8 @@ import {
   LetterShell,
   Notice,
   PALETTE,
+  ReceiptDetailsScreen,
+  RevealLetterScreen,
   Secondary,
   SignInRecoveryScreen,
   Stamp,
@@ -26,14 +28,17 @@ import {
   WelcomeScreen,
   WishAndVetoScreen,
   type EntryIntent,
+  type RevealIntent,
+  type RevealLetterView,
   type RoomSetupIntent,
   type WishWaitIntent,
 } from '../index';
 import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
 import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
+import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
 
-type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId | U4FixtureId;
+type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId | U4FixtureId | U5FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -65,6 +70,20 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'waitingInfeasible', label: 'U4 · Waiting infeasible' },
   { id: 'waitingForcedHold', label: 'U4 · Waiting forced hold' },
   { id: 'waitingRetryError', label: 'U4 · Waiting retry error' },
+  { id: 'sealed', label: 'U5 · Letter sealed' },
+  { id: 'openV1ServerOnly', label: 'U5 · Open v1 (server-only)' },
+  { id: 'openV1Included', label: 'U5 · Open v1 (included)' },
+  { id: 'openV2NeedsAck', label: 'U5 · Open v2 (needs ack)' },
+  { id: 'staleV1', label: 'U5 · Stale v1' },
+  { id: 'pending', label: 'U5 · Pending' },
+  { id: 'pausedOffline', label: 'U5 · Paused offline' },
+  { id: 'mismatch', label: 'U5 · Mismatch' },
+  { id: 'receiptChecking', label: 'U5 · Receipt checking' },
+  { id: 'receiptIncluded', label: 'U5 · Receipt included' },
+  { id: 'receiptHistorical', label: 'U5 · Receipt historical' },
+  { id: 'receiptUnavailable', label: 'U5 · Receipt unavailable' },
+  { id: 'receiptMismatch', label: 'U5 · Receipt mismatch' },
+  { id: 'receiptServerOnly', label: 'U5 · Receipt server-only' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -100,11 +119,47 @@ const CONTRAST_PAIRS = [
   },
 ] as const;
 
-function formatIntentLabel(intent: EntryIntent | RoomSetupIntent | WishWaitIntent): string {
+function formatIntentLabel(
+  intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent,
+): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
   }
   return intent.type;
+}
+
+function resolveRevealLetterView(
+  view: RevealLetterView,
+  override: 'open' | 'sealed' | null,
+): RevealLetterView {
+  if (override === 'open') {
+    if (view.assignment.kind === 'open') {
+      return view;
+    }
+    return {
+      ...view,
+      assignment: U5_REVEAL_FIXTURES.openV1Included.view.assignment,
+    };
+  }
+  if (override === 'sealed') {
+    const roundVersion =
+      view.assignment.kind === 'open' ||
+      view.assignment.kind === 'sealed' ||
+      view.assignment.kind === 'pending' ||
+      view.assignment.kind === 'paused' ||
+      view.assignment.kind === 'mismatch'
+        ? view.assignment.roundVersion
+        : 1;
+    return {
+      ...view,
+      assignment: {
+        kind: 'sealed',
+        roundVersion,
+        canOpen: true,
+      },
+    };
+  }
+  return view;
 }
 
 function U1LetterKitGallery({ onOpenU2 }: { onOpenU2: () => void }) {
@@ -366,16 +421,36 @@ function U1LetterKitGallery({ onOpenU2 }: { onOpenU2: () => void }) {
 
 export function GalleryApp() {
   const [activeView, setActiveView] = useState<GalleryViewId>('u1-letter-kit');
+  const [switcherOpen, setSwitcherOpen] = useState(false);
   const [lastIntent, setLastIntent] = useState<string>('none');
+  const [u5RevealOverride, setU5RevealOverride] = useState<'open' | 'sealed' | null>(null);
 
-  const handleIntent = (intent: EntryIntent | RoomSetupIntent | WishWaitIntent) => {
+  const handleIntent = (
+    intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent,
+  ) => {
     setLastIntent(formatIntentLabel(intent));
+    if (intent.type === 'open-letter') {
+      setU5RevealOverride('open');
+    } else if (intent.type === 'hide-letter') {
+      setU5RevealOverride('sealed');
+    }
   };
+
+  const selectView = (viewId: GalleryViewId) => {
+    setActiveView(viewId);
+    setLastIntent('none');
+    setU5RevealOverride(null);
+    setSwitcherOpen(false);
+  };
+
+  const activeLabel =
+    GALLERY_VIEWS.find((item) => item.id === activeView)?.label ?? 'U1 · Letter kit';
 
   const u2Entry = activeView in U2_ENTRY_FIXTURES ? U2_ENTRY_FIXTURES[activeView as U2FixtureId] : null;
   const u3Entry = activeView in U3_ROOM_FIXTURES ? U3_ROOM_FIXTURES[activeView as U3FixtureId] : null;
   const u4Entry =
     activeView in U4_WISH_WAIT_FIXTURES ? U4_WISH_WAIT_FIXTURES[activeView as U4FixtureId] : null;
+  const u5Entry = activeView in U5_REVEAL_FIXTURES ? U5_REVEAL_FIXTURES[activeView as U5FixtureId] : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
@@ -400,11 +475,19 @@ export function GalleryApp() {
           ) : (
             <WaitingProgressScreen view={u4Entry.view} onIntent={handleIntent} />
           )
+        ) : u5Entry !== null ? (
+          u5Entry.screen === 'reveal-letter' ? (
+            <RevealLetterScreen
+              view={resolveRevealLetterView(u5Entry.view, u5RevealOverride)}
+              onIntent={handleIntent}
+            />
+          ) : (
+            <ReceiptDetailsScreen view={u5Entry.view} onIntent={handleIntent} />
+          )
         ) : (
           <U1LetterKitGallery
             onOpenU2={() => {
-              setActiveView('newVisitor');
-              setLastIntent('none');
+              selectView('newVisitor');
             }}
           />
         )}
@@ -413,35 +496,51 @@ export function GalleryApp() {
       <footer
         id="gallery-switcher"
         aria-label="Gallery view switcher"
-        className="border-t-2 border-pine/20 bg-mist/60 px-4 py-5 sm:px-6"
+        className="border-t-2 border-pine/20 bg-mist/60 px-4 py-3 sm:px-6"
       >
         <div className="mx-auto flex max-w-[1040px] flex-col gap-3">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <Heading as="h2">Gallery fixture switcher</Heading>
-            <Secondary aria-live="polite" className="text-pine/85">
-              Last gallery intent: <span className="font-medium text-pine">{lastIntent}</span>
-            </Secondary>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-5 font-semibold text-pine">
+                Gallery: {activeLabel}
+              </p>
+              <Secondary aria-live="polite" className="text-pine/85">
+                Last gallery intent: <span className="font-medium text-pine">{lastIntent}</span>
+              </Secondary>
+            </div>
+
+            <Button
+              variant="secondary"
+              aria-expanded={switcherOpen}
+              aria-controls="gallery-switcher-panel"
+              onClick={() => setSwitcherOpen((prev) => !prev)}
+            >
+              {switcherOpen ? 'Hide fixtures' : `Switch fixture (${GALLERY_VIEWS.length})`}
+            </Button>
           </div>
 
-          <nav aria-label="Gallery views" className="flex flex-wrap gap-2">
-            {GALLERY_VIEWS.map((item) => {
-              const isSelected = activeView === item.id;
-              return (
-                <Button
-                  key={item.id}
-                  variant={isSelected ? 'primary' : 'secondary'}
-                  aria-pressed={isSelected}
-                  style={{ transition: 'none' }}
-                  onClick={() => {
-                    setActiveView(item.id);
-                    setLastIntent('none');
-                  }}
-                >
-                  {item.label}
-                </Button>
-              );
-            })}
-          </nav>
+          {switcherOpen ? (
+            <nav
+              id="gallery-switcher-panel"
+              aria-label="Gallery views"
+              className="sledge-perforated flex flex-wrap gap-2 pt-3"
+            >
+              {GALLERY_VIEWS.map((item) => {
+                const isSelected = activeView === item.id;
+                return (
+                  <Button
+                    key={item.id}
+                    variant={isSelected ? 'primary' : 'secondary'}
+                    aria-pressed={isSelected}
+                    style={{ transition: 'none' }}
+                    onClick={() => selectView(item.id)}
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </nav>
+          ) : null}
         </div>
       </footer>
     </div>

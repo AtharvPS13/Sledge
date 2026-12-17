@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 const VIEWPORTS = [
   { name: 'mobile-320', width: 320, height: 720 },
@@ -7,6 +7,33 @@ const VIEWPORTS = [
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'desktop-1440', width: 1440, height: 900 },
 ] as const;
+
+async function selectGalleryView(page: Page, buttonName: string) {
+  const toggle = page.getByRole('button', { name: /Switch fixture|Hide fixtures/ });
+  const expanded = await toggle.getAttribute('aria-expanded');
+  if (expanded !== 'true') {
+    await toggle.click();
+  }
+  await page.getByRole('button', { name: buttonName, exact: true }).click();
+}
+
+async function getSmallTouchTargets(page: Page) {
+  return page.evaluate(() => {
+    const controls = Array.from(
+      document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
+    );
+    return controls
+      .map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          text: (el.textContent ?? '').trim(),
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+        };
+      })
+      .filter((item) => item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48));
+  });
+}
 
 test.describe('U1 Letter kit gallery', () => {
   for (const vp of VIEWPORTS) {
@@ -58,12 +85,10 @@ test.describe('U1 Letter kit gallery', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    // Tab reaches skip link first
     await page.keyboard.press('Tab');
     const skipLink = page.getByRole('link', { name: 'Skip to main content' });
     await expect(skipLink).toBeFocused();
 
-    // Activate Confirm action via keyboard and verify focus returns on Escape
     const confirmTrigger = page.getByRole('button', { name: 'Confirm action' });
     await confirmTrigger.focus();
     await expect(confirmTrigger).toBeFocused();
@@ -76,7 +101,6 @@ test.describe('U1 Letter kit gallery', () => {
     await expect(dialog).toBeHidden();
     await expect(confirmTrigger).toBeFocused();
 
-    // 200% zoom check (simulate 640px CSS viewport at 200% text/layout scale)
     await page.setViewportSize({ width: 640, height: 450 });
     const zoomedOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -116,7 +140,7 @@ test.describe('U2 Welcome and return gallery views', () => {
       await page.goto('/');
 
       for (const view of U2_E2E_VIEWS) {
-        await page.getByRole('button', { name: view.buttonName }).click();
+        await selectGalleryView(page, view.buttonName);
         await expect(
           page.getByRole('heading', { level: 1, name: view.heading }),
         ).toBeVisible();
@@ -126,21 +150,7 @@ test.describe('U2 Welcome and return gallery views', () => {
         );
         expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
 
-        const smallTargets = await page.evaluate(() => {
-          const controls = Array.from(
-            document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
-          );
-          return controls
-            .map((el) => {
-              const rect = el.getBoundingClientRect();
-              return {
-                text: (el.textContent ?? '').trim(),
-                width: Math.round(rect.width),
-                height: Math.round(rect.height),
-              };
-            })
-            .filter((item) => item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48));
-        });
+        const smallTargets = await getSmallTouchTargets(page);
         expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
 
         const axeResults = await new AxeBuilder({ page })
@@ -171,7 +181,7 @@ test.describe('U2 Welcome and return gallery views', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'U2 · New visitor' }).click();
+    await selectGalleryView(page, 'U2 · New visitor');
     await expect(
       page.getByRole('heading', {
         level: 1,
@@ -193,7 +203,10 @@ test.describe('U2 Welcome and return gallery views', () => {
       page.getByRole('button', { name: 'Sign in with verified inbox' }).first(),
     ).toBeFocused();
 
-    const switcherButton = page.getByRole('button', { name: 'U2 · Returning active' });
+    const switcherToggle = page.getByRole('button', { name: /Switch fixture/ });
+    await switcherToggle.focus();
+    await page.keyboard.press('Enter');
+    const switcherButton = page.getByRole('button', { name: 'U2 · Returning active', exact: true });
     await switcherButton.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { level: 1, name: 'My letters' })).toBeVisible();
@@ -233,7 +246,7 @@ test.describe('U3 Host and accept gallery views', () => {
       await page.goto('/');
 
       for (const view of U3_E2E_VIEWS) {
-        await page.getByRole('button', { name: view.buttonName }).click();
+        await selectGalleryView(page, view.buttonName);
         await expect(
           page.getByRole('heading', { level: 1, name: view.heading }),
         ).toBeVisible();
@@ -243,24 +256,7 @@ test.describe('U3 Host and accept gallery views', () => {
         );
         expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
 
-        const smallTargets = await page.evaluate(() => {
-          const controls = Array.from(
-            document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
-          );
-          return controls
-            .map((el) => {
-              const rect = el.getBoundingClientRect();
-              return {
-                text: (el.textContent ?? '').trim(),
-                width: Math.round(rect.width),
-                height: Math.round(rect.height),
-              };
-            })
-            .filter(
-              (item) =>
-                item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48),
-            );
-        });
+        const smallTargets = await getSmallTouchTargets(page);
         expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
 
         const axeResults = await new AxeBuilder({ page })
@@ -287,12 +283,11 @@ test.describe('U3 Host and accept gallery views', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'U3 · Host empty roster' }).click();
+    await selectGalleryView(page, 'U3 · Host empty roster');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
     ).toBeVisible();
 
-    // Open Freeze admissions ConfirmDialog via keyboard and restore focus on Escape
     const freezeTrigger = page.getByRole('button', { name: 'Freeze admissions' });
     await freezeTrigger.focus();
     await expect(freezeTrigger).toBeFocused();
@@ -304,9 +299,8 @@ test.describe('U3 Host and accept gallery views', () => {
     await expect(freezeDialog).toBeHidden();
     await expect(freezeTrigger).toBeFocused();
 
-    // 200% zoom check across U3 screen (640px CSS viewport)
     await page.setViewportSize({ width: 640, height: 450 });
-    await page.getByRole('button', { name: 'U3 · Invite ₹0 offer' }).click();
+    await selectGalleryView(page, 'U3 · Invite ₹0 offer');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
     ).toBeVisible();
@@ -355,7 +349,7 @@ test.describe('U4 Wish and wait gallery views', () => {
       await page.goto('/');
 
       for (const view of U4_E2E_VIEWS) {
-        await page.getByRole('button', { name: view.buttonName }).click();
+        await selectGalleryView(page, view.buttonName);
         await expect(
           page.getByRole('heading', { level: 1, name: view.heading }),
         ).toBeVisible();
@@ -365,24 +359,7 @@ test.describe('U4 Wish and wait gallery views', () => {
         );
         expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
 
-        const smallTargets = await page.evaluate(() => {
-          const controls = Array.from(
-            document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
-          );
-          return controls
-            .map((el) => {
-              const rect = el.getBoundingClientRect();
-              return {
-                text: (el.textContent ?? '').trim(),
-                width: Math.round(rect.width),
-                height: Math.round(rect.height),
-              };
-            })
-            .filter(
-              (item) =>
-                item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48),
-            );
-        });
+        const smallTargets = await getSmallTouchTargets(page);
         expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
 
         const axeResults = await new AxeBuilder({ page })
@@ -409,12 +386,11 @@ test.describe('U4 Wish and wait gallery views', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
 
-    await page.getByRole('button', { name: 'U4 · Waiting forced hold' }).click();
+    await selectGalleryView(page, 'U4 · Waiting forced hold');
     await expect(
       page.getByRole('heading', { level: 1, name: 'North Wing Winter Post' }),
     ).toBeVisible();
 
-    // Open End room incomplete ConfirmDialog via keyboard and restore focus on Escape
     const endTrigger = page.getByRole('button', { name: 'End room incomplete' });
     await endTrigger.focus();
     await expect(endTrigger).toBeFocused();
@@ -426,11 +402,138 @@ test.describe('U4 Wish and wait gallery views', () => {
     await expect(endDialog).toBeHidden();
     await expect(endTrigger).toBeFocused();
 
-    // 200% zoom check across U4 wish editor (640px CSS viewport)
     await page.setViewportSize({ width: 640, height: 450 });
-    await page.getByRole('button', { name: 'U4 · Wish long aliases' }).click();
+    await selectGalleryView(page, 'U4 · Wish long aliases');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Coastal Winter Letter Circle' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
+
+const U5_E2E_VIEWS = [
+  { buttonName: 'U5 · Letter sealed', heading: 'Monsoon Book Club', screenshot: 'u5-sealed' },
+  {
+    buttonName: 'U5 · Open v1 (server-only)',
+    heading: 'Studio Chai Circle',
+    screenshot: 'u5-open-server-only',
+  },
+  {
+    buttonName: 'U5 · Open v1 (included)',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u5-open-included',
+  },
+  { buttonName: 'U5 · Open v2 (needs ack)', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Stale v1', heading: 'Monsoon Book Club', screenshot: 'u5-stale' },
+  { buttonName: 'U5 · Pending', heading: 'Monsoon Book Club', screenshot: 'u5-pending' },
+  { buttonName: 'U5 · Paused offline', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Mismatch', heading: 'Monsoon Book Club', screenshot: 'u5-mismatch' },
+  { buttonName: 'U5 · Receipt checking', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Receipt included', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Receipt historical', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Receipt unavailable', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Receipt mismatch', heading: 'Monsoon Book Club' },
+  { buttonName: 'U5 · Receipt server-only', heading: 'Studio Chai Circle' },
+] as const;
+
+test.describe('U5 Open the letter and receipt gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U5 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U5_E2E_VIEWS) {
+        await selectGalleryView(page, view.buttonName);
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await getSmallTouchTargets(page);
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard Open -> focus heading -> Hide -> restore focus, ConfirmDialog Escape, 200% zoom, and reduced motion across U5 screens', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await selectGalleryView(page, 'U5 · Letter sealed');
+    const openBtn = page.getByRole('button', { name: 'Open privately', exact: true });
+    await openBtn.focus();
+    await expect(openBtn).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    const revealedHeading = page.getByRole('heading', {
+      level: 2,
+      name: 'You are giving to Frosty Cardamom',
+    });
+    await expect(revealedHeading).toBeVisible();
+    await expect(revealedHeading).toBeFocused();
+
+    const hideBtn = page.getByRole('button', { name: 'Hide', exact: true });
+    await hideBtn.focus();
+    await expect(hideBtn).toBeFocused();
+    await page.keyboard.press('Space');
+
+    await expect(
+      page.getByRole('button', { name: 'Open privately', exact: true }),
+    ).toBeFocused();
+    await expect(page.getByText('Frosty Cardamom')).toHaveCount(0);
+
+    // ReceiptDetails ConfirmDialog Escape focus restoration
+    await selectGalleryView(page, 'U5 · Receipt included');
+    const exportBtn = page.getByRole('button', { name: 'Export local receipt', exact: true });
+    await exportBtn.focus();
+    await page.keyboard.press('Enter');
+    const exportDialog = page.getByRole('dialog', { name: 'Export local receipt?' });
+    await expect(exportDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(exportDialog).toBeHidden();
+    await expect(exportBtn).toBeFocused();
+
+    // 200% zoom check (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await selectGalleryView(page, 'U5 · Open v2 (needs ack)');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'You are giving to Amber Thistle' }),
     ).toBeVisible();
     const zoomedOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

@@ -58,6 +58,7 @@
     *,
     *::before,
     *::after {
+      animation-delay: 0ms !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -75,6 +76,38 @@
 
 .sledge-perforated {
   border-top: 2px dashed rgb(20 53 47 / 0.28);
+}
+
+/* Compositor-only envelope reveal motion (220ms flap lift + 160ms paper slide) */
+@keyframes sledge-flap-lift {
+  from {
+    opacity: 0.65;
+    transform: scaleY(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes sledge-paper-slide {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sledge-envelope-flap-open {
+  transform-origin: top center;
+  animation: sledge-flap-lift var(--motion-flap) cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sledge-letter-slide {
+  animation: sledge-paper-slide var(--motion-slide) cubic-bezier(0.22, 1, 0.36, 1) var(--motion-flap) both;
 }
 
 /* Static landing snowfall dot texture only; never animated or placed over forms/proofs */
