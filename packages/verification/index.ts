@@ -1,4 +1,5 @@
 import crypto from 'node:crypto'
+import { isRecord } from './record.ts'
 import type { Receipt } from '../contracts/index.ts'
 
 type Header = Pick<Receipt, 'handle' | 'version' | 'previousRoot'>
@@ -35,13 +36,11 @@ export function encodeRecord(job: PublicJob) {
 }
 
 export function decodeRecord(record: string): PublicJob {
-  check(typeof record === 'string' && record.length === 179 &&
-    /^SLEDGE1:[0-9a-f]{32}:[0-9a-f]{8}:[0-9a-f]{64}:[0-9a-f]{64}$/.test(record))
+  check(isRecord(record))
   const [, handle, version, previousRoot, root] = record.split(':')
   const fromHex = (value: string) => Buffer.from(value, 'hex').toString('base64url')
   const job = { handle: fromHex(handle), version: Number.parseInt(version, 16),
     previousRoot: fromHex(previousRoot), root: fromHex(root) }
-  header(job, 'root')
   return job
 }
 

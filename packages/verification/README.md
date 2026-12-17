@@ -26,7 +26,7 @@ For a Devnet Memo room, call `buildTree({ handle, version, previousRoot, edges }
 Import `verifyReceipt` from `@sledge/verification/verify` in a secure context. Call `await verifyReceipt(receipt, binding, readMemo)`. The [types](verify.ts) describe the two independent inputs.
 
 - Build `Binding` outside the receipt. Pin the room handle, Devnet genesis, publisher and Memo program separately. Supply the authenticated self seat, the seat behind the displayed recipient, and the frozen seat IDs for `version`. Supply the latest trusted `currentVersion` separately and compare any known root and previous root. Never infer identity from an alias.
-- Configure the read-only V6 reader independently. It receives only the transaction signature. It must verify the transaction signature, required signer, exact instruction and successful finality on its pinned RPC. Return the observation, return null for missing evidence or throw on transport failure or timeout. Report a known invalid transaction as unsuccessful.
+- Configure the [V6 reader](../../services/publisher/README.md) with an independent RPC and publisher. Pass `id => readMemo(rpc, publisher, id)` as the callback. It receives only the signature. Missing evidence returns null, known invalid evidence returns `mismatch` and transport failures become `unavailable`.
 
 Only `included` establishes inclusion for the supplied current version. Recheck the room version before acting on an asynchronous result. `historical` is an older valid opening. Retry `unavailable` and hide the recipient on `mismatch`. None of these results grants purchase authority. Server-only rooms skip this verifier.
 
