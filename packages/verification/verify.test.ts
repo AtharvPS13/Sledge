@@ -16,7 +16,7 @@ const network = {
 } as const
 
 function cases(t: TestContext) {
-  const tests: { label: string, value: unknown, expected: Binding, memo: FinalizedMemo | null,
+  const tests: { label: string, value: unknown, expected: Binding, memo: FinalizedMemo | 'mismatch' | null,
     result: string }[] = []
   const draws = [vector(t, 1), vector(t, 2)]
   for (const { job, witnesses } of draws) {
@@ -60,6 +60,7 @@ function cases(t: TestContext) {
       })) add('observation ' + field, 'mismatch', { memo: { ...memo, [field]: change } })
       add('duplicate roster', 'mismatch', { expected: { ...expected, roster: [...roster, w.giver] } })
       add('unavailable', 'unavailable', { memo: null })
+      add('invalid transaction', 'mismatch', { memo: 'mismatch' })
       add('pending', 'unavailable', { memo: { ...memo, finalized: false } })
     }
   }
@@ -80,7 +81,8 @@ test('only the signature crosses the reader boundary and outages cannot authoriz
     calls.push(args)
     throw new Error('offline')
   })
-  assert.deepEqual(calls, [[memo!.signature]])
+  assert.ok(memo && memo !== 'mismatch')
+  assert.deepEqual(calls, [[memo.signature]])
   assert.equal(actual, 'unavailable')
   await verifyReceipt({ ...value as object, salt: zero }, expected, async (...args) => {
     calls.push(args)
