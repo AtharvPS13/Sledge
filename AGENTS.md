@@ -11,6 +11,7 @@ Before editing, create a separate branch from up-to-date `main` for each feature
 Each contributor must add or extend relevant CI when their changes lack coverage. Run it on pull requests and pushes to `main`. Include the workflow itself in path filters. Use read-only permissions and no deployment credentials. Link the passing run for the current commit in the PR or report the blocker before requesting a merge. Document new commands here.
 
 - Matching and recovery — in `packages/matching` with Node 24, run `npm ci --ignore-scripts`, `npm run check` and `npm test`.
+- Shared HTTP contracts — run the same commands in [packages/contracts](packages/contracts/README.md). Keep the shared parser and backend visibility examples in sync.
 - Backend — follow the [local backend checks](infra/local/README.md) for the template, strict types and DynamoDB Local tests.
 - Client and UI — cover affected contracts, builds, user journeys and accessibility in CI as those packages land.
 
