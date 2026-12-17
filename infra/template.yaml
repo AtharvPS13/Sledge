@@ -1,0 +1,49 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Sledge B1 single-table foundation. No application handlers or public endpoints.
+
+Resources:
+  SledgeTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: duePK
+          AttributeType: S
+        - AttributeName: dueSK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: DueIndex
+          KeySchema:
+            # Only unfinished work carries these attributes: DUE / nextAttempt#handle#version.
+            - AttributeName: duePK
+              KeyType: HASH
+            - AttributeName: dueSK
+              KeyType: RANGE
+          Projection:
+            # Recheck the authoritative base item before acting on any due entry.
+            ProjectionType: KEYS_ONLY
+      TimeToLiveSpecification:
+        # Numeric Unix epoch seconds. Application access checks must enforce expiry
+        # independently of the asynchronous TTL deletion.
+        AttributeName: purgeAtEpoch
+        Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+Outputs:
+  TableName:
+    Description: DynamoDB table name for the application and local bootstrap.
+    Value: !Ref SledgeTable
+  DueIndexName:
+    Description: Sparse index for pending work. Never use as an authorization source.
+    Value: DueIndex
