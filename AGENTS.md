@@ -12,6 +12,7 @@ Each contributor must add or extend relevant CI when their changes lack coverage
 
 - Matching and recovery — in `packages/matching` with Node 24, run `npm ci --ignore-scripts`, `npm run check` and `npm test`.
 - Shared HTTP contracts — run the same commands in [packages/contracts](packages/contracts/README.md). Keep the shared parser and backend visibility examples in sync.
+- View fixtures — in `packages/contracts`, run `PLAYWRIGHT_BROWSERS_PATH=0 npx --no-install playwright install --only-shell chromium` and `PLAYWRIGHT_BROWSERS_PATH=0 npm run test:browser` for the [offline render checks](packages/contracts/README.md#offline-view-fixtures).
 - Merkle codec and verifier — use the [Node 24 and Chromium checks](packages/verification/README.md#checks) in `packages/verification`.
 - Devnet Memo adapter and settlement — run the [publisher checks](services/publisher/README.md#checks) in `services/publisher` with DynamoDB Local. CI uses temporary test keys and a simulated RPC.
 - Backend — follow the [local backend checks](infra/local/README.md) for the template, strict types and DynamoDB Local tests.

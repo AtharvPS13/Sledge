@@ -1,0 +1,50 @@
+{
+  "screen": "progress",
+  "notice": "Your reservation is protected.",
+  "room": {
+    "id": "r_snow",
+    "title": "Snow Day Readers",
+    "phase": "active",
+    "revision": 15,
+    "epoch": 1,
+    "activeVersion": 1,
+    "budgetINR": 700,
+    "giftMode": "either",
+    "joinBy": "2026-12-18T12:30:00Z",
+    "sendBy": "2026-12-22T12:30:00Z",
+    "openAt": "2026-12-25T03:30:00Z",
+    "mode": "solana-devnet-memo",
+    "pins": {
+      "handle": "AAAAAAAAAAAAAAAAAAAAAA",
+      "network": "devnet",
+      "genesis": "11111111111111111111111111111111",
+      "publisher": "2222222222222222222222222222222222222222222",
+      "program": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+    },
+    "role": "participant",
+    "self": {
+      "seat": "s_cedar",
+      "ready": true,
+      "notice": null
+    },
+    "summary": {
+      "active": 10,
+      "ready": 10
+    },
+    "can": ["open", "report"]
+  },
+  "letter": {
+    "kind": "open",
+    "version": 1,
+    "assignmentId": "a_pine",
+    "recipient": {
+      "seat": "s_frost",
+      "display": "Frost Fern",
+      "wish": ["A second-hand mystery"]
+    },
+    "progress": "reserved",
+    "needsAck": false,
+    "verification": "included",
+    "can": ["hide", "check", "bought"]
+  }
+}
