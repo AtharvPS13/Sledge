@@ -3,7 +3,6 @@ import crypto from 'node:crypto'
 import test from 'node:test'
 import { receipt, type Receipt } from '../contracts/index.ts'
 import { buildTree, decodeRecord, encodeRecord } from './index.ts'
-
 import { bytes, edges, handle, id, initial, repaired, roots, vector, zero } from './vectors.ts'
 
 // Independent path reconstruction for the synthetic §15 examples.

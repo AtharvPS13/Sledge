@@ -1,7 +1,10 @@
 {
   "name": "@sledge/verification",
   "private": true,
-  "exports": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./verify": "./verify.ts"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"
