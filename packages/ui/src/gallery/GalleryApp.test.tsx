@@ -22,4 +22,35 @@ describe('GalleryApp', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches cleanly between U1 Letter kit and U2 entry fixtures without router', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await user.click(screen.getByRole('button', { name: 'U2 · New visitor' }));
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'Write a letter, draw a friend, keep the postmark',
+      }),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U2 · Returning active' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'My letters' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open room: Monsoon Book Club' }));
+    expect(screen.getByText(/open-room \(room-kerala-books\)/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U2 · Quota cooldown' }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Wait before requesting another link' }),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U1 · Letter kit' }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Winter post office letter kit' }),
+    ).toBeInTheDocument();
+  });
 });

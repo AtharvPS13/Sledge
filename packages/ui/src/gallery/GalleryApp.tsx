@@ -15,10 +15,29 @@ import {
   Notice,
   PALETTE,
   Secondary,
+  SignInRecoveryScreen,
   Stamp,
   TextArea,
   TextField,
+  WelcomeScreen,
+  type EntryIntent,
 } from '../index';
+import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
+
+type GalleryViewId = 'u1-letter-kit' | U2FixtureId;
+
+const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
+  { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
+  { id: 'newVisitor', label: 'U2 · New visitor' },
+  { id: 'returningEmpty', label: 'U2 · Returning empty' },
+  { id: 'returningActive', label: 'U2 · Returning active' },
+  { id: 'loading', label: 'U2 · Loading' },
+  { id: 'retryError', label: 'U2 · Retry error' },
+  { id: 'signInHandoff', label: 'U2 · Sign-in handoff' },
+  { id: 'wrongInbox', label: 'U2 · Wrong inbox' },
+  { id: 'quotaCooldown', label: 'U2 · Quota cooldown' },
+  { id: 'expiredSession', label: 'U2 · Expired session' },
+];
 
 const CONTRAST_PAIRS = [
   {
@@ -53,7 +72,11 @@ const CONTRAST_PAIRS = [
   },
 ] as const;
 
-export function GalleryApp() {
+function formatIntentLabel(intent: EntryIntent): string {
+  return intent.type === 'open-room' ? `${intent.type} (${intent.roomId})` : intent.type;
+}
+
+function U1LetterKitGallery({ onOpenU2 }: { onOpenU2: () => void }) {
   const [alias, setAlias] = useState('Thiruvananthapuram-Venkateshwaran · Åsa Østergaard');
   const [wish, setWish] = useState('Wool socks in forest green, or a paperback mystery.');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -72,6 +95,9 @@ export function GalleryApp() {
       brandSubtitle="U1 · Letter kit gallery"
       headerActions={
         <>
+          <Button variant="ghost" onClick={onOpenU2}>
+            U2 views
+          </Button>
           <Button
             variant="ghost"
             onClick={() => {
@@ -304,5 +330,70 @@ export function GalleryApp() {
         }}
       />
     </LetterShell>
+  );
+}
+
+export function GalleryApp() {
+  const [activeView, setActiveView] = useState<GalleryViewId>('u1-letter-kit');
+  const [lastIntent, setLastIntent] = useState<string>('none');
+
+  const handleIntent = (intent: EntryIntent) => {
+    setLastIntent(formatIntentLabel(intent));
+  };
+
+  const u2Entry = activeView === 'u1-letter-kit' ? null : U2_ENTRY_FIXTURES[activeView];
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper text-pine">
+      <div className="flex-1 [&>*]:min-h-full">
+        {u2Entry === null ? (
+          <U1LetterKitGallery
+            onOpenU2={() => {
+              setActiveView('newVisitor');
+              setLastIntent('none');
+            }}
+          />
+        ) : u2Entry.screen === 'welcome' ? (
+          <WelcomeScreen view={u2Entry.view} onIntent={handleIntent} />
+        ) : (
+          <SignInRecoveryScreen view={u2Entry.view} onIntent={handleIntent} />
+        )}
+      </div>
+
+      <footer
+        id="gallery-switcher"
+        aria-label="Gallery view switcher"
+        className="border-t-2 border-pine/20 bg-mist/60 px-4 py-5 sm:px-6"
+      >
+        <div className="mx-auto flex max-w-[1040px] flex-col gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <Heading as="h2">Gallery fixture switcher</Heading>
+            <Secondary aria-live="polite" className="text-pine/85">
+              Last U2 intent: <span className="font-medium text-pine">{lastIntent}</span>
+            </Secondary>
+          </div>
+
+          <nav aria-label="Gallery views" className="flex flex-wrap gap-2">
+            {GALLERY_VIEWS.map((item) => {
+              const isSelected = activeView === item.id;
+              return (
+                <Button
+                  key={item.id}
+                  variant={isSelected ? 'primary' : 'secondary'}
+                  aria-pressed={isSelected}
+                  style={{ transition: 'none' }}
+                  onClick={() => {
+                    setActiveView(item.id);
+                    setLastIntent('none');
+                  }}
+                >
+                  {item.label}
+                </Button>
+              );
+            })}
+          </nav>
+        </div>
+      </footer>
+    </div>
   );
 }
