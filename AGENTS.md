@@ -1,10 +1,18 @@
 # Sledge agent guide
 
-Sledge currently contains a license and agent tooling. **Application build, lint and test commands are undefined.** Add the real commands here when an application manifest or CI workflow lands. Keep secrets, wallet keys and local indexes out of Git. Never force-push.
+Keep secrets, wallet keys and local indexes out of Git. Never force-push.
 
 ## Branches and pull requests
 
 Before editing, create a separate branch from up-to-date `main` for each feature (`feature/<issue>-<slug>`) or bug fix (`fix/<issue>-<slug>`). Never commit or push directly to `main`. Open a pull request targeting `main`, link the issue and include the checks you ran.
+
+## CI ownership
+
+Each contributor must add or extend relevant CI when their changes lack coverage. Run it on pull requests and pushes to `main`. Include the workflow itself in path filters. Use read-only permissions and no deployment credentials. Link the passing run for the current commit in the PR or report the blocker before requesting a merge. Document new commands here.
+
+- Matching and recovery — in `packages/matching` with Node 24, run `npm ci --ignore-scripts`, `npm run check` and `npm test`.
+- Backend — follow the [local backend checks](infra/local/README.md) for the template, strict types and DynamoDB Local tests.
+- Client and UI — cover affected contracts, builds, user journeys and accessibility in CI as those packages land.
 
 ## Coordination is mandatory
 

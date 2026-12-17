@@ -1,0 +1,32 @@
+name: Matching
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &matching_paths
+      - 'packages/matching/**'
+      - '.github/workflows/matching.yml'
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths: *matching_paths
+
+permissions:
+  contents: read
+
+jobs:
+  solver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: packages/matching
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
