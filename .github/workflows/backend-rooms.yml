@@ -6,6 +6,8 @@ on:
       - 'services/api/**'
       - 'packages/contracts/**'
       - 'packages/matching/**'
+      - 'packages/verification/**'
+      - 'services/publisher/job.ts'
       - 'infra/**'
       - '.github/workflows/backend-rooms.yml'
   push:

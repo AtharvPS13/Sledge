@@ -8,6 +8,7 @@ on:
       - 'services/publisher/**'
       - 'packages/contracts/**'
       - 'packages/matching/**'
+      - 'packages/verification/**'
       - 'tests/backend/**'
       - 'Makefile'
       - '.github/workflows/backend-sam.yml'

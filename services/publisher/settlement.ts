@@ -6,8 +6,9 @@ import {
   signature, type Address, type Base64EncodedWireTransaction, type Rpc, type SolanaRpcApi,
   type TransactionPartialSigner,
 } from '@solana/kit'
-import { decodeRecord, encodeRecord, type PublicJob } from '../../packages/verification/index.ts'
+import { decodeRecord } from '../../packages/verification/index.ts'
 import { isRecord } from '../../packages/verification/record.ts'
+import { versionKey } from './job.ts'
 import { genesis } from './message.ts'
 import { IntegrityError, publishOnce, submit } from './publisher.ts'
 import { inspectMemo, verifyWire } from './reader.ts'
@@ -25,22 +26,9 @@ type Outcome = 'pending' | 'verified' | 'hold' | 'expired'
 const maxAttempts = 3
 const maxSends = 3
 const iso = (ms: number) => new Date(ms).toISOString()
-const versionKey = (version: number) => 'V#' + String(version).padStart(8, '0')
 const due = (ms: number, key: Row) => iso(ms) + '#' + key.PK.S + '#' + key.SK.S
 
-// B8 includes this Put in the same transaction as the pending draw.
-export function publicationPut(TableName: string, job: PublicJob, publisher: Address, now: number, expires: number) {
-  if (!(now < expires)) throw new Error('Invalid publication lifetime')
-  const key = { PK: { S: 'J#' + job.handle }, SK: { S: versionKey(job.version) } }
-  return {
-    TableName, ConditionExpression: 'attribute_not_exists(PK)',
-    Item: {
-      ...key, record: { S: encodeRecord(job) }, publisher: { S: publisher }, mode: { S: 'solana-devnet-memo' },
-      createdAt: { S: iso(now) }, expiresAt: { S: iso(expires) }, status: { S: 'pending' },
-      duePK: { S: 'DUE' }, dueSK: { S: due(now, key) }, fence: { N: '0' }, signatures: { L: [] },
-    },
-  }
-}
+export { publicationPut } from './job.ts'
 
 export async function* duePublications({ client, TableName }: Store, now: number) {
   let cursor: Row | undefined

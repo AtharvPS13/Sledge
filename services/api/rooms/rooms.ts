@@ -2,6 +2,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { DynamoDBClient, GetItemCommand, TransactGetItemsCommand, TransactWriteItemsCommand, type AttributeValue } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
 import { roomResponse, pins as pinsSchema, type Pins, type RoomVM } from '../../../packages/contracts/index.ts';
+import type { PublicJob, Witness } from '../../../packages/verification/index.ts';
 import type { Principal } from '../auth/principal.ts';
 
 const second = 1000, hour = 3600 * second, day = 24 * hour;
@@ -27,13 +28,16 @@ export type Seat = {
 };
 export type Edge = { giver: string; receiver: string; assignmentId: string; incomingRef: string; version: number;
   status: 'unseen'|'opened'|'acknowledged'|'reserved'|'bought'|'sent'|'received'; openedVersion: number | null; ackVersion: number | null };
+export type PendingDraw = { job: PublicJob; edges: Edge[]; witnesses: Witness[] };
 export type RoomState = {
   id: string; owner: string; terms: z.output<typeof termsSchema>; termsDigest: string;
   phase: RoomVM['phase']; revision: number; epoch: number; activeVersion: number | null;
   expiresAt: string; seats: Seat[]; pins?: Pins;
   invites?: { id: string; digest: string; emailMac: string; expiresAt: string }[];
   exitQueue?: string[]; nextActionAt?: string; untrackedPurchase?: boolean;
-  confirmBy?: string; edges?: Edge[]; closeReason?: 'complete'|'incomplete';
+  confirmBy?: string; edges?: Edge[];
+  pending?: PendingDraw; anchor?: Omit<PendingDraw, 'edges'> & { signature: string };
+  settledHead?: { version: number; root: string }; closeReason?: 'complete'|'incomplete';
 };
 export type Item = Record<string, AttributeValue>;
 export class RoomError extends Error {

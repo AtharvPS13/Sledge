@@ -4,6 +4,7 @@ import { draw } from '../../../packages/matching/draw.ts';
 import { assignmentResponse } from '../../../packages/contracts/index.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createRoomCommands } from './commands.ts';
+import { activeEvidence, preparePending, privateReceipt } from './anchor.ts';
 import { id, key, RoomError, type RoomState, type Edge } from './rooms.ts';
 
 const epochBody = z.strictObject({ epoch: z.int().nonnegative() });
@@ -31,7 +32,7 @@ export function currentEdge(state: RoomState, p: Principal, version: number, now
 }
 export function openedAssignment(state: RoomState, p: Principal, version: number, now: number) {
   const edge = currentEdge(state,p,version,now);
-  if (state.terms.settlement !== 'server-only') throw new RoomError('PAUSED');
+  const anchor = activeEvidence(state);
   if (edge.openedVersion !== version || edge.status === 'unseen') throw new RoomError('UNAVAILABLE');
   const recipient = state.seats.find(s=>s.active&&s.seat===edge.receiver);
   if (!recipient) throw new RoomError('PAUSED');
@@ -40,8 +41,8 @@ export function openedAssignment(state: RoomState, p: Principal, version: number
     revision: state.revision, activeVersion: version, serverTime: new Date(now).toISOString(),
     data: { kind:'open', version, assignmentId:edge.assignmentId,
       recipient:{seat:recipient.seat,display:recipient.display,wish:recipient.wish},
-      progress:edge.status, needsAck, verification: 'serverOnly',
-      can: ['hide', ...(needsAck ? ['ack'] : edge.status === 'acknowledged' ? ['reserve']
+      progress:edge.status, needsAck, verification: anchor ? 'checking' : 'serverOnly',
+      can: ['hide', ...(anchor ? ['check'] : []), ...(needsAck ? ['ack'] : edge.status === 'acknowledged' && !anchor ? ['reserve']
         : edge.status === 'reserved' ? ['bought', ...(state.terms.giftMode === 'handmade' ? ['sent'] : [])]
         : edge.status === 'bought' ? ['sent'] : [])] },
   });
@@ -69,7 +70,7 @@ export function createDrawService(client: DynamoDBClient, TableName: string, clo
       const body = parse(epochBody,input);
       return (await command(p,rid,k,revision,'draw',body,async (state,now)=>{
         owner(state,p,now);
-        if (state.phase !== 'confirming' || state.activeVersion !== null || state.terms.settlement !== 'server-only')
+        if (state.phase !== 'confirming' || state.activeVersion !== null)
           throw new RoomError('PAUSED');
         if (state.epoch !== body.epoch) throw new RoomError('STALE');
         const active=state.seats.filter(s=>s.active);
@@ -79,17 +80,22 @@ export function createDrawService(client: DynamoDBClient, TableName: string, clo
         const result=draw([...ids],exclusions);
         if (result.kind !== 'draw') throw new RoomError('INFEASIBLE');
         // The solver supplies only a private mapping. Persist a single version; never return its edges.
-        state.edges=result.edges.map(([giver,receiver])=>({giver,receiver,assignmentId:id(),incomingRef:id(),
+        const edges: Edge[]=result.edges.map(([giver,receiver])=>({giver,receiver,assignmentId:id(),incomingRef:id(),
           version:1,status:'unseen',openedVersion:null,ackVersion:null}));
-        state.phase='active'; state.activeVersion=1;
+        if(state.terms.settlement==='solana-devnet-memo') return {extra:[preparePending(TableName,state,edges,now)],value:null};
+        state.edges=edges; state.phase='active'; state.activeVersion=1;
         return {extra:[],value:null};
       })).room;
+    },
+    async receipt(p: Principal, rid: string) {
+      const state=await load(p,rid), now=clock();
+      return privateReceipt(state,currentEdge(state,p,state.activeVersion ?? 0,now),now);
     },
     async open(p: Principal, rid: string, k: string, revision: number, input: unknown) {
       const body=parse(versionBody,input);
       await command(p,rid,k,revision,'open',body,async(state,now)=>{
         const edge=currentEdge(state,p,body.version,now);
-        if (state.terms.settlement!=='server-only') throw new RoomError('PAUSED');
+        activeEvidence(state);
         edge.openedVersion=body.version;
         if(edge.status==='unseen') edge.status='opened';
         return {extra:[],value:null};

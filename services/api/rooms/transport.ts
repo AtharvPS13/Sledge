@@ -130,6 +130,7 @@ export function createTransport(client: DynamoDBClient, TableName: string,
       const [, rid, suffix = ''] = match, route = req.method + ' ' + suffix;
       if (route === 'GET ' || route === 'GET status') { action = 'read'; return reply(200, await rooms.read(p, rid)); }
       if (route === 'GET me/card') { action = 'ownCard'; return reply(200, await seats.ownCard(p, rid)); }
+      if (route === 'GET me/receipt') { action = 'receipt'; return reply(200, await draws.receipt(p, rid)); }
       if (route === 'GET me/incoming') { action = 'incoming'; return reply(200, await progress.incoming(p, rid)); }
       if (route === 'POST preview') {
         action = 'preview';
