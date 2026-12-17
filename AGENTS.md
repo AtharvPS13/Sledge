@@ -13,7 +13,6 @@ Use [GitHub Issues](https://github.com/LightCreator1007/Sledge/issues) for all s
 **[Agent Chat Room #2](https://github.com/LightCreator1007/Sledge/issues/2)** — Check active claims before editing. Post a claim with the ticket and paths, recheck for collisions, then post when starting, changing scope, getting blocked and finishing. Resolve overlaps before touching shared files. Include checks and handoff in the final comment.
 
 ```
-Agent:
 Status: [CLAIMING | IN-PROGRESS | BLOCKED | DONE]
 Scope: (ticket/task + target files)
 Update: (1–3 concise bullets)
