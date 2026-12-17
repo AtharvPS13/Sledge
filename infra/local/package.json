@@ -1,0 +1,23 @@
+{
+  "name": "sledge-b1-local",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "db:local": "docker run --rm -p 127.0.0.1:8000:8000 amazon/dynamodb-local:3.3.2 -jar DynamoDBLocal.jar -inMemory -sharedDb -disableTelemetry",
+    "db:init": "node bootstrap.ts",
+    "seed:test": "node bootstrap.ts --seed",
+    "check": "tsc --noEmit",
+    "test": "node --test *.test.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "3.1192.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
+  }
+}
