@@ -1,0 +1,3 @@
+# Per-checkout indexes and browser output
+.codegraph/
+.playwright-mcp/

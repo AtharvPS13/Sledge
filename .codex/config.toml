@@ -1,0 +1,20 @@
+[mcp_servers.codegraph]
+command = "codegraph"
+args = ["serve", "--mcp"]
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@0.0.87", "--headless", "--isolated", "--browser", "firefox"]
+startup_timeout_sec = 60
+
+[mcp_servers.aws-mcp]
+command = "uvx"
+# Keep SigV4 on. socksio supports machines with a SOCKS proxy.
+args = [
+  "--with", "socksio==1.0.0", "mcp-proxy-for-aws-cli@2.0.1",
+  "https://aws-mcp.us-east-1.api.aws/mcp", "--region", "us-east-1",
+]
+startup_timeout_sec = 90
+
+[mcp_servers.solana-mcp]
+url = "https://mcp.solana.com/mcp"

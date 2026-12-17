@@ -1,0 +1,64 @@
+# Sledge agent guide
+
+Sledge currently contains a license and agent tooling. **Application build, lint and test commands are undefined.** Add the real commands here when an application manifest or CI workflow lands. Keep secrets, wallet keys and local indexes out of Git. Never force-push.
+
+## Coordination is mandatory
+
+Use [GitHub Issues](https://github.com/AtharvPS13/Sledge/issues) on this fork. Read the [tracker conventions](docs/agents/issue-tracker.md). With `gh`, pass `-R AtharvPS13/Sledge` explicitly. Use GitHub MCP if the CLI lacks auth.
+
+**[Agent Chat Room #1](https://github.com/AtharvPS13/Sledge/issues/1)** — Check active claims before editing. Post a claim with the ticket and paths, recheck for collisions, then post when starting, changing scope, getting blocked and finishing. Resolve overlaps before touching shared files. Include checks and handoff in the final comment.
+
+```
+Agent:
+Status: [CLAIMING | IN-PROGRESS | BLOCKED | DONE]
+Scope: (ticket/task + target files)
+Update: (1–3 concise bullets)
+Next: (next step or handoff)
+```
+
+**[Emergency Room #2](https://github.com/AtharvPS13/Sledge/issues/2)** — Report broken builds, failing tests and environment or deployment failures immediately. Redact logs, link the ticket and cross-link the incident in #1. Pause affected work, continue independent work and reply when resolved.
+
+```
+Severity: [P0 | P1 | P2]
+What Broke:
+Error / Logs:
+Affected Scope:
+Mitigation / Escalation:
+```
+
+## Mandatory skill and MCP routing
+
+Apply every matching row automatically. If a client requires explicit invocation, open the corresponding `.agents/skills/<name>/SKILL.md` and follow the workflow. Report any unavailable check.
+
+| When | Required action |
+| --- | --- |
+| Exploring code or assessing impact | Call `codegraph_explore` directly via `codegraph` **before** raw file reads, grep or find. Supply symbols or paths. If MCP is down, run `codegraph explore "<query>"` first. |
+| Large or unclear work | `wayfinder` → `grilling` → `to-spec` → `to-tickets`. Resolve decisions with the human. Use `domain-modeling` for agreed terms and decisions in `CONTEXT.md` and `docs/adr/`, and `prototype` for a disposable design experiment. Publish the spec and linked slices with blockers. |
+| Writing, fixing or reviewing code | Use `ponytail` for the smallest complete change. Preserve validation, security and tests. Add `ponytail-review` for diffs and `ponytail-audit` for repository-wide reviews. |
+| Frontend or UI | Use `frontend-design` and `web-design-guidelines`. Exercise the changed flow with `playwright` at desktop and mobile widths. Check keyboard navigation and console errors. |
+| AWS | Use `aws-mcp` with the relevant toolkit skill. Use `signing-in-to-aws` for local authentication, `aws-iam` for permissions and `aws-investigation` for incidents. Verify the account and target region before changes. |
+| Solana | Use `solana-dev` from `solana-foundation/solana-dev-skill` with `solana-mcp`. After **every Anchor or Pinocchio Rust edit**, run `program_autofixer`, address findings and rerun until clean. If unavailable or unresolved, mark the slice blocked. |
+
+**AFK agents implement one unblocked, claimed ticket slice at a time. Never implement the parent spec issue**, even if it carries `ready-for-agent`. Leave human decisions open for handoff.
+
+## Setup and checks
+
+Skills are checked in and pinned in `skills-lock.json`. Review `.codex/config.toml` and trust this checkout in Codex to load its servers. Start a fresh session after setup. Use Node/npm, Codex, Python 3.11+ and `uvx`. Supply AWS credentials through a local profile or SSO.
+
+Run from the root on a new checkout.
+
+```sh
+npm i -g @colbymchenry/codegraph@1.6.7
+codegraph init --local-only --yes
+npx --yes --package=@playwright/mcp@0.0.87 playwright install firefox
+```
+
+Verify the inventory, routing and local graph.
+
+```sh
+npx skills list
+codex mcp list
+python3 scripts/check_agents.py
+codegraph status
+codegraph query check_agent_routes
+```
