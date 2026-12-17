@@ -10,7 +10,8 @@
     "db:init": "node bootstrap.ts",
     "seed:test": "node bootstrap.ts --seed",
     "check": "tsc --noEmit",
-    "test": "node --test *.test.ts"
+    "test": "node --test *.test.ts",
+    "api:local": "node http.ts"
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1192.0",
