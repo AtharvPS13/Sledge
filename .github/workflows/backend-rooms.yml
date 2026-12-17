@@ -5,6 +5,7 @@ on:
     paths: &rooms_paths
       - 'services/api/**'
       - 'packages/contracts/**'
+      - 'packages/matching/**'
       - 'infra/**'
       - '.github/workflows/backend-rooms.yml'
   push:
