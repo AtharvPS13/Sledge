@@ -41,13 +41,32 @@ function permutations(ids: string[]): string[][] {
     .map(rest => [id, ...rest]))
 }
 
-test('each tiny rank gives a distinct legal draw, including reciprocal pairs', () => {
-  for (const ids of [four, seats(5)]) {
-    for (const vetoes of [[], [[ids[0], ids[1]]]] as const) {
-      const expected = permutations(ids).filter(order => order.every((to, i) =>
-        to !== ids[i] && vetoes.every(([a, b]) =>
-          !(ids[i] === a && to === b || ids[i] === b && to === a))))
+type Pair = readonly [string, string]
+
+function pairs(ids: string[]) {
+  return ids.flatMap((a, i) => ids.slice(i + 1).map(b => [a, b] as const))
+}
+
+function legalOrders(ids: string[], vetoes: Pair[]) {
+  return permutations(ids).filter(order => order.every((to, i) =>
+    to !== ids[i] && vetoes.every(([a, b]) =>
+      !(ids[i] === a && to === b || ids[i] === b && to === a))))
+}
+
+test('counts, holds and ranks match permutations for every veto subset through five seats', () => {
+  for (let n = 0; n <= 5; n++) {
+    const ids = seats(n)
+    const all = pairs(ids)
+    for (let mask = 0; mask < 2 ** all.length; mask++) {
+      const vetoes = all.filter((_, i) => mask & (1 << i))
+      const expected = legalOrders(ids, vetoes)
       assert.equal(countAssignments(ids, vetoes), expected.length)
+      const forced = ids.some((_, i) => new Set(expected.map(order => order[i])).size === 1)
+      if (n < 4 || forced || !expected.length) {
+        const kind = n < 4 || forced ? 'privacyHold' : 'impossible'
+        assert.deepEqual(draw(ids, vetoes, noRandomness), { kind })
+        continue
+      }
       for (const [rank, order] of expected.entries()) {
         const result = draw([...ids].reverse(), vetoes, limit => {
           assert.equal(limit, expected.length)
@@ -56,6 +75,20 @@ test('each tiny rank gives a distinct legal draw, including reciprocal pairs', (
         assert.equal(result.kind, 'draw')
         assert.deepEqual(result.edges, ids.map((id, i) => [id, order[i]]))
       }
+    }
+  }
+})
+
+test('larger draws match the count and both rank boundaries through eight seats', () => {
+  for (const n of [6, 7, 8]) {
+    const ids = seats(n)
+    const vetoes = pairs(ids).filter((_, i) => i % 4 === 0)
+    const expected = legalOrders(ids, vetoes)
+    assert.equal(countAssignments(ids, vetoes), expected.length)
+    for (const rank of [0, expected.length - 1]) {
+      const result = draw(ids, vetoes, () => rank)
+      assert.equal(result.kind, 'draw')
+      assert.deepEqual(result.edges, ids.map((id, i) => [id, expected[rank][i]]))
     }
   }
 })
@@ -215,4 +248,71 @@ test('reject duplicate or invented locks instead of silently replacing obligatio
   assert.throws(() => repair({ ...cycle, locks: [['unknown', '2']] }), TypeError)
   // @ts-expect-error incomplete backend input cannot be treated as an empty lock set
   assert.throws(() => repair({ ...cycle, locks: undefined }), TypeError)
+})
+
+test('unsupported matching rules cannot silently fall back to reciprocal gifts', () => {
+  const unsupported = { ...cycle, noReciprocal: true }
+  assert.throws(() => repair(unsupported), TypeError)
+  // @ts-expect-error JavaScript callers cannot supply matching options in place of randomness
+  assert.throws(() => draw(four, [], { noReciprocal: true }), TypeError)
+  // @ts-expect-error the counter has no optional rules
+  assert.throws(() => countAssignments(four, [], { noReciprocal: true }), TypeError)
+})
+
+function checkRepair(input: Parameters<typeof repair>[0], survivors: string[], orders: string[][]) {
+  const old = new Map(input.previous)
+  const { locks } = input
+  const valid = orders.filter(order => locks.every(([from, to]) =>
+    order[survivors.indexOf(from)] === to))
+  if (survivors.length < 4 || !valid.length) {
+    assert.deepEqual(repair(input, noRandomness), { kind: 'hold' })
+    return
+  }
+  const changes = valid.map(order =>
+    survivors.filter((id, i) => old.get(id) !== order[i]).length)
+  const cost = Math.min(...changes)
+  const optimal = valid.filter((_, i) => changes[i] === cost)
+  for (const [rank, order] of optimal.entries()) {
+    const edges = survivors.map((id, i) => [id, order[i]])
+    const result = repair(input, limit => {
+      assert.equal(limit, optimal.length)
+      return rank
+    })
+    assert.deepEqual(result, { kind: 'draw', edges, cost, optimalCount: optimal.length })
+  }
+  for (const rank of [-1, optimal.length]) {
+    assert.throws(() => repair(input, () => rank), RangeError)
+  }
+}
+
+test('repairs preserve locks and match every minimum-change rank through eight seats', () => {
+  for (let n = 5; n <= 8; n++) {
+    const ids = seats(n)
+    for (let step = 1; step < n; step++) {
+      const previous = ids.map((from, i) => [from, ids[(i + step) % n]] as const)
+      const old = new Map(previous)
+      const exclusions = pairs(ids).filter(([a, b], i) =>
+        i % 3 === 0 && old.get(a) !== b && old.get(b) !== a)
+
+      for (const departed of [[ids[0]], [ids[1], ids[n - 1]]]) {
+        const survivors = ids.filter(id => !departed.includes(id))
+        const orders = legalOrders(survivors, exclusions)
+        const intact = previous.filter(([a, b]) => survivors.includes(a) && survivors.includes(b))
+        const incident = previous.filter(([a]) => departed.includes(a))
+        for (const locks of [[], intact.slice(0, 1), intact.slice(0, 2), incident]) {
+          const input = { previous, exclusions, departed, locks }
+          checkRepair(input, survivors, orders)
+        }
+      }
+    }
+  }
+})
+
+test('changing either endpoint of a protected edge invalidates the lock', () => {
+  for (const [from, to] of rehearsal.locks) {
+    for (const [id] of rehearsal.previous) {
+      if (id !== from) assert.throws(() => repair({ ...rehearsal, locks: [[id, to]] }), TypeError)
+      if (id !== to) assert.throws(() => repair({ ...rehearsal, locks: [[from, id]] }), TypeError)
+    }
+  }
 })

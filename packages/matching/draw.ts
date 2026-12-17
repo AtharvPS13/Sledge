@@ -78,6 +78,7 @@ function solve(
 }
 
 export function countAssignments(seats: readonly string[], exclusions: readonly Pair[]) {
+  if (arguments.length > 2) throw new TypeError('Unsupported matching options')
   return solve(seats, exclusions).total
 }
 
@@ -86,6 +87,9 @@ export function draw(
   exclusions: readonly Pair[],
   randomBelow: (limit: number) => number = randomInt,
 ) {
+  if (arguments.length > 3 || typeof randomBelow !== 'function') {
+    throw new TypeError('Unsupported matching options')
+  }
   const solution = solve(seats, exclusions)
   if (solution.ids.length < 4) return { kind: 'privacyHold' } as const
   if (!solution.total) return { kind: 'impossible' } as const
@@ -148,6 +152,10 @@ function checkDraw(
 }
 
 export function repair(input: RepairInput, randomBelow: (limit: number) => number = randomInt) {
+  if (arguments.length > 2 || typeof randomBelow !== 'function' ||
+      Object.keys(input).some(key => !['previous', 'exclusions', 'departed', 'locks'].includes(key))) {
+    throw new TypeError('Unsupported matching options')
+  }
   checkPairs(input.previous)
   checkPairs(input.exclusions)
   checkPairs(input.locks)
