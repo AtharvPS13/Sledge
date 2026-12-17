@@ -1,9 +1,11 @@
-import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand, QueryCommand, TransactWriteItemsCommand, TransactionCanceledException, type TransactWriteItem } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
 import { pendingResponse } from '../../../packages/contracts/index.ts';
-import { repair } from '../../../packages/matching/draw.ts';
+import { draw, repair } from '../../../packages/matching/draw.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createRoomCommands } from './commands.ts';
+import { publicationKey } from '../../publisher/job.ts';
+import { nextVersion, preparePending, resultFor, verifiedCondition } from './anchor.ts';
 import { close, isLocked } from './progress.ts';
 import { encodeRoom, id, key, num, parseState, RoomError, roomKey, str, type Edge, type Item, type RoomState } from './rooms.ts';
 
@@ -19,39 +21,50 @@ function hold(state: RoomState, now: number) {
   }
 }
 
-// Keep the last visible obligations intact until the entire replacement can commit.
-function solve(state: RoomState, now: number) {
+// Plan replacements from the last visible graph, never an unexposed candidate.
+function plan(state: RoomState, version: number): Edge[] | undefined {
   const previous = state.edges ?? [];
   const byGiver = new Map(previous.map(e => [e.giver, e]));
-  const departed = state.exitQueue ?? [];
   const survivors = state.seats.filter(s => s.active);
-  if (!state.activeVersion || state.activeVersion >= 0xffffffff || state.untrackedPurchase ||
-      !departed.length || new Set(departed).size !== departed.length ||
-      previous.some(e => e.version !== state.activeVersion) ||
-      previous.length !== survivors.length + departed.length ||
-      survivors.some(s => !byGiver.has(s.seat) || departed.includes(s.seat))) return hold(state, now);
-
-  const exclusions = survivors.flatMap(s => s.avoidSeatIds.filter(v => byGiver.has(v)).map(v => [s.seat, v] as const));
+  const alive = new Set(survivors.map(s => s.seat));
+  if (version > 0xffffffff || state.untrackedPurchase) return;
   let result;
   try {
-    result = repair({ previous: previous.map(pair), exclusions, departed, locks: previous.filter(isLocked).map(pair) });
+    if (state.activeVersion === null && state.terms.settlement === 'solana-devnet-memo' && state.settledHead) {
+      result = draw([...alive], survivors.flatMap(s => s.avoidSeatIds.filter(v => alive.has(v)).map(v => [s.seat, v] as const)));
+    } else {
+      const departed = previous.filter(e => !alive.has(e.giver)).map(e => e.giver);
+      if (!state.activeVersion || !departed.length || new Set(departed).size !== departed.length ||
+          previous.some(e => e.version !== state.activeVersion) ||
+          previous.length !== survivors.length + departed.length ||
+          survivors.some(s => !byGiver.has(s.seat))) return;
+      const queued = state.exitQueue ?? [];
+      if (state.terms.settlement === 'server-only' &&
+          (queued.length !== departed.length || new Set(queued).size !== queued.length ||
+            queued.some(seat => !departed.includes(seat)))) return;
+      const exclusions = survivors.flatMap(s => s.avoidSeatIds.filter(v => byGiver.has(v)).map(v => [s.seat, v] as const));
+      result = repair({ previous: previous.map(pair), exclusions, departed, locks: previous.filter(isLocked).map(pair) });
+    }
   } catch (error) {
-    // Invalid saved permutations or exclusions must not block the rest of a recovery page.
-    if (error instanceof TypeError || error instanceof RangeError) return hold(state, now);
+    if (error instanceof TypeError || error instanceof RangeError) return;
     throw error;
   }
-  if (result.kind === 'hold') return hold(state, now);
-
-  const version = state.activeVersion + 1;
-  state.edges = result.edges.map(([giver, receiver]) => {
-    const old = byGiver.get(giver)!;
-    const same = old.receiver === receiver;
-    const seat = survivors.find(s => s.seat === giver)!;
-    seat.notice = { id: id(), type: same ? 'UNCHANGED' : 'CHECK_AGAIN', version,
-      createdAt: new Date(now).toISOString(), requiresAck: true };
+  if (result.kind !== 'draw') return;
+  return result.edges.map(([giver, receiver]) => {
+    const old = byGiver.get(giver);
     return { giver, receiver, version, assignmentId: id(), incomingRef: id(),
-      status: same && isLocked(old) ? old.status : 'unseen', openedVersion: null, ackVersion: null };
+      status: old && old.receiver === receiver && isLocked(old) ? old.status : 'unseen', openedVersion: null, ackVersion: null };
   });
+}
+function activate(state: RoomState, edges: Edge[], now: number) {
+  const version = edges[0].version;
+  for (const edge of edges) {
+    const old = state.edges?.find(e => e.giver === edge.giver);
+    const seat = state.seats.find(s => s.active && s.seat === edge.giver)!;
+    if (old) seat.notice = { id: id(), type: old.receiver === edge.receiver ? 'UNCHANGED' : 'CHECK_AGAIN', version,
+      createdAt: new Date(now).toISOString(), requiresAck: true };
+  }
+  state.edges = edges;
   state.activeVersion = version;
   state.phase = 'active';
   delete state.nextActionAt;
@@ -89,7 +102,7 @@ export function fenceSeat(state: RoomState, subject: string, now: number, untrac
           hold(state, now);
         } else {
           state.phase = 'repairing';
-          if (state.terms.settlement === 'server-only') state.nextActionAt = new Date(now).toISOString();
+          state.nextActionAt = new Date(now).toISOString();
         }
       }
     }
@@ -124,17 +137,46 @@ export function createRepairService(client: DynamoDBClient, TableName: string, c
     const item = await get(roomKey(rid));
     if (!item) return false;
     const state = parseState(item), now = clock();
-    if (state.id !== rid || state.phase !== 'repairing' || state.terms.settlement !== 'server-only' ||
+    if (state.id !== rid || !['repairing', 'pending'].includes(state.phase) ||
         !state.nextActionAt || Date.parse(state.nextActionAt) > now || Date.parse(state.expiresAt) <= now) return false;
-    solve(state, now);
+    const extra: TransactWriteItem[] = [];
+    if (state.phase === 'pending') {
+      if (state.terms.settlement !== 'solana-devnet-memo') return false;
+      const pending = state.pending;
+      const result = resultFor(state, pending ? await get(publicationKey(pending.job)) : undefined, now);
+      if (result.kind === 'wait') return false;
+      if (result.kind === 'hold' || !pending) hold(state, now);
+      else {
+        extra.push(verifiedCondition(TableName, state, result.signature));
+        state.settledHead = { version: pending.job.version, root: pending.job.root };
+        delete state.pending;
+        if (state.exitQueue?.length || state.untrackedPurchase ||
+            pending.edges.some(e => !state.seats.some(s => s.active && s.seat === e.giver))) {
+          // The record exists publicly, but its private graph was never made visible.
+          state.phase = 'repairing';
+          state.nextActionAt = new Date(now).toISOString();
+        } else {
+          state.anchor = { job: pending.job, witnesses: pending.witnesses, signature: result.signature };
+          activate(state, pending.edges, now);
+        }
+      }
+    } else {
+      const anchored = state.terms.settlement === 'solana-devnet-memo';
+      const edges = plan(state, anchored ? nextVersion(state) : (state.activeVersion ?? 0) + 1);
+      if (!edges) hold(state, now);
+      else if (anchored) extra.push(preparePending(TableName, state, edges, now));
+      else activate(state, edges, now);
+    }
     const revision = state.revision++;
+    const put = { TableName, Item: encodeRoom(state), ConditionExpression: 'revision = :rev AND expiresAt > :now',
+      ExpressionAttributeValues: { ':rev': num(revision), ':now': str(new Date(clock()).toISOString()) } };
     try {
-      await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state),
-        ConditionExpression: 'revision = :rev AND expiresAt > :now',
-        ExpressionAttributeValues: { ':rev': num(revision), ':now': str(new Date(clock()).toISOString()) } }));
+      if (extra.length) await client.send(new TransactWriteItemsCommand({ TransactItems: [{ Put: put }, ...extra] }));
+      else await client.send(new PutItemCommand(put));
       return true;
     } catch (error) {
-      if (error instanceof ConditionalCheckFailedException) return false;
+      if (error instanceof ConditionalCheckFailedException || (error instanceof TransactionCanceledException &&
+          error.CancellationReasons?.some(r => r.Code === 'ConditionalCheckFailed' || r.Code === 'TransactionConflict'))) return false;
       throw error;
     }
   }

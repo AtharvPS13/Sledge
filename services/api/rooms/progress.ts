@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { incoming as incomingSchema } from '../../../packages/contracts/index.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createRoomCommands } from './commands.ts';
+import { activeEvidence } from './anchor.ts';
 import { currentEdge, openedAssignment } from './draw.ts';
 import { RoomError, type RoomState, type Edge } from './rooms.ts';
 
@@ -25,7 +26,8 @@ function incomingFor(state: RoomState,p: Principal,now:number,ref?:string) {
   const seat=state.seats.find(s=>s.active&&s.subject===p.subject);
   if (!seat) throw new RoomError('UNAVAILABLE');
   if (Date.parse(state.expiresAt)<=now) throw new RoomError('EXPIRED');
-  if (state.phase!=='active'||state.terms.settlement!=='server-only') throw new RoomError('PAUSED');
+  if (state.phase!=='active') throw new RoomError('PAUSED');
+  activeEvidence(state);
   const edge=state.edges?.find(e=>e.receiver===seat.seat&&e.version===state.activeVersion&&
     (ref===undefined||e.incomingRef===ref));
   if (!edge || !['sent','received'].includes(edge.status)) throw new RoomError('UNAVAILABLE');
@@ -37,7 +39,7 @@ export function createProgressService(client:DynamoDBClient,TableName:string,clo
     const body=parse(edgeBody,input);
     await command(p,rid,k,revision,action,body,async(state,now)=>{
       const edge=currentEdge(state,p,body.version,now);
-      if (state.terms.settlement!=='server-only') throw new RoomError('PAUSED');
+      activeEvidence(state);
       if (edge.assignmentId!==body.assignmentId) throw new RoomError('STALE');
       if (edge.openedVersion!==body.version || edge.status==='unseen') throw new RoomError('PAUSED');
       if (action==='ack') {

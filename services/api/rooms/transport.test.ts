@@ -6,7 +6,8 @@ import { once } from 'node:events';
 import { DeleteTableCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { init, localStore } from '../../../infra/local/store.ts';
 import { createTransport } from './transport.ts';
-import { encodeRoom, key, num, parseState, roomKey, str } from './rooms.ts';
+import { createRoomService, encodeRoom, id, key, num, parseState, roomKey, str } from './rooms.ts';
+import { publicationKey } from '../../publisher/job.ts';
 import { createRoomCommands } from './commands.ts';
 
 const store = localStore({ FIXTURE_NAMESPACE: 'b9-' + uuid().slice(0, 8) });
@@ -170,4 +171,45 @@ test('trusted provisioning is conditional after signature validation and never r
   await client.send(new PutItemCommand({ TableName, Item: { ...Key, disabled: { BOOL: true }, sessionCutoff: num(0) } }));
   assert.equal((await call(token)).status, 401);
   assert.equal((await get(Key))?.disabled?.BOOL, true);
+});
+
+test('anchored receipt HTTP route is private, current-only and not a deployed anchor enable switch', async () => {
+  const people = await Promise.all(Array.from({ length: 5 }, actor)), owner = await actor(), token = bearer(owner);
+  const anchorTerms = { ...terms, plays: false, settlement: 'solana-devnet-memo' };
+  assert.equal((await request('/v1/rooms', 'POST', token, anchorTerms, command(0))).status, 409);
+  // Trusted service fixture only; HTTP cannot choose trusted pins or enable this mode.
+  const anchored = createRoomService(client, TableName, { anchoring: { network: 'devnet',
+    genesis: 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG', publisher: '11111111111111111111111111111111',
+    program: 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr' } });
+  const created = await anchored.create({ subject: owner, issuedAt: Math.floor(Date.now() / 1000) }, uuid(), anchorTerms);
+  const rid = created.data.id, path = '/v1/rooms/' + rid;
+  const state = parseState(await get(roomKey(rid)));
+  state.phase = 'confirming'; state.epoch = 1;
+  state.seats = people.map((subject, i) => ({ subject, seat: id(), display: 'Fixture ' + i, active: true,
+    readyEpoch: 1, wish: ['private'], avoidSeatIds: [] }));
+  await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state) }));
+  const drawn = await request(path + '/draw', 'POST', token, { epoch: 1 }, command(state.revision));
+  assert.equal(drawn.status, 200); assert.equal((await drawn.json()).data.phase, 'pending');
+  const member = bearer(people[0]);
+  assert.equal((await request(path + '/me/receipt', 'GET', member)).status, 409);
+  const pending = parseState(await get(roomKey(rid))).pending!;
+  const job = (await get(publicationKey(pending.job)))!, signature = '1'.repeat(64);
+  job.status = str('verified'); job.signature = str(signature); job.signatures = { L: [str(signature)] };
+  delete job.duePK; delete job.dueSK;
+  await client.send(new PutItemCommand({ TableName, Item: job }));
+  assert.equal(await transport.maintenance(), true);
+  const live = parseState(await get(roomKey(rid)));
+  assert.equal(live.activeVersion, 1);
+  assert.equal((await request(path + '/me/receipt', 'GET', member)).status, 404);
+  assert.equal((await request(path + '/me/open', 'POST', member, { version: 1 }, command(live.revision))).status, 200);
+  const receipt = await request(path + '/me/receipt', 'GET', member);
+  assert.equal(receipt.status, 200); assert.equal(receipt.headers.get('cache-control'), 'private, no-store');
+  const data = (await receipt.json()).data;
+  assert.equal(data.giver, state.seats[0].seat);
+  assert.equal(data.signature, signature);
+  assert.equal((await request(path + '/me/receipt', 'GET', bearer(people[1]))).status, 404);
+  assert.equal((await request(path + '/me/receipt', 'GET', token)).status, 404);
+  assert.equal((await request(path + '/me/receipt', 'GET')).status, 401);
+  assert.equal((await request(path + '/me/receipt?version=1', 'GET', member)).status, 400);
+  assert.ok(!JSON.stringify(entries).includes(data.salt));
 });
