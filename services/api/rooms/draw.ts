@@ -31,6 +31,7 @@ export function currentEdge(state: RoomState, p: Principal, version: number, now
 }
 export function openedAssignment(state: RoomState, p: Principal, version: number, now: number) {
   const edge = currentEdge(state,p,version,now);
+  if (state.terms.settlement !== 'server-only') throw new RoomError('PAUSED');
   if (edge.openedVersion !== version || edge.status === 'unseen') throw new RoomError('UNAVAILABLE');
   const recipient = state.seats.find(s=>s.active&&s.seat===edge.receiver);
   if (!recipient) throw new RoomError('PAUSED');
@@ -40,7 +41,9 @@ export function openedAssignment(state: RoomState, p: Principal, version: number
     data: { kind:'open', version, assignmentId:edge.assignmentId,
       recipient:{seat:recipient.seat,display:recipient.display,wish:recipient.wish},
       progress:edge.status, needsAck, verification: 'serverOnly',
-      can: ['hide', ...(needsAck ? ['ack'] : edge.status === 'acknowledged' ? ['reserve'] : [])] },
+      can: ['hide', ...(needsAck ? ['ack'] : edge.status === 'acknowledged' ? ['reserve']
+        : edge.status === 'reserved' ? ['bought', ...(state.terms.giftMode === 'handmade' ? ['sent'] : [])]
+        : edge.status === 'bought' ? ['sent'] : [])] },
   });
 }
 
