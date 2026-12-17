@@ -12,7 +12,7 @@ This copy preserves the supplied proposal apart from trailing whitespace. Change
 | [Draw](proposal.md#12-draw-mathematics) · [Repair](proposal.md#13-recovery) · [Purchase decision](../docs/adr/0001-purchase-protection.md) | Count legal draws, preserve protected obligations and pause when necessary. |
 | [Receipts](proposal.md#15-commitments-and-browser-checks) · [Settlement decision](../docs/adr/0002-settlement-boundary.md) · [Failures](proposal.md#17-failure-handling) | Understand what a verifier can conclude and how an interrupted publication resumes. |
 | [Safety](proposal.md#19-public-safety) · [AWS](proposal.md#20-aws-and-costs) · [Runbook and variables](proposal.md#21-repository-and-local-runbook) | Keep discovery preview-only and test identities isolated. Setup commands are planned until C3 lands. |
-| [Owners](proposal.md#22-ownership) · [All 53 tickets](proposal.md#24-implementation-backlog) · [Execution](execution.md) | Track the 36 minimum and nine gated tickets once. Leave the eight stretch items in the proposal. |
+| [Owners](proposal.md#22-ownership) · [All 53 tickets](proposal.md#24-implementation-backlog) · [Live issues](issues.md) · [Execution](execution.md) | Track the 36 minimum and nine gated tickets once. Leave the eight stretch items in the proposal. |
 | [Release tests](proposal.md#25-verification-plan) · [Deployment](proposal.md#26-deployment-and-release) · [Film](proposal.md#27-film-and-submission) | Capture real AWS behaviour and distinguish working features from future work. |
 
 ## The acceptance story
