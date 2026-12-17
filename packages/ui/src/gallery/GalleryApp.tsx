@@ -9,6 +9,7 @@ import {
   DateLine,
   Display,
   ExitAndRevisionScreen,
+  FestivalThemesScreen,
   Greeting,
   Heading,
   HostRoomScreen,
@@ -31,6 +32,7 @@ import {
   WelcomeScreen,
   WishAndVetoScreen,
   type EntryIntent,
+  type FestivalThemesIntent,
   type PurchaseExitIntent,
   type RevealIntent,
   type RevealLetterView,
@@ -44,6 +46,7 @@ import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
 import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
 import { U6_PURCHASE_EXIT_FIXTURES, type U6FixtureId } from '../fixtures/u6PurchaseExit';
+import { U7_THEMES_FIXTURES, type U7FixtureId } from '../fixtures/u7Themes';
 import { U8_SAFETY_FIXTURES, type U8FixtureId } from '../fixtures/u8Safety';
 
 type GalleryViewId =
@@ -53,6 +56,7 @@ type GalleryViewId =
   | U4FixtureId
   | U5FixtureId
   | U6FixtureId
+  | U7FixtureId
   | U8FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
@@ -111,6 +115,10 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'revisionProtectedUnchanged', label: 'U6 · Revision unchanged' },
   { id: 'revisionReassignedSealed', label: 'U6 · Revision sealed' },
   { id: 'protectionHold', label: 'U6 · Protection hold' },
+  { id: 'themesBrowseAll', label: 'U7 · Themes browse all' },
+  { id: 'themesFilteredHandmade', label: 'U7 · Themes handmade' },
+  { id: 'themesEmptyResult', label: 'U7 · Themes empty' },
+  { id: 'themesLoadingOrError', label: 'U7 · Themes error' },
   { id: 'safetyAccountEligible', label: 'U8 · Safety account' },
   { id: 'safetyDeletionBlocked', label: 'U8 · Deletion blocked' },
   { id: 'safetyDeletionRetryError', label: 'U8 · Deletion retry' },
@@ -161,10 +169,14 @@ function formatIntentLabel(
     | WishWaitIntent
     | RevealIntent
     | PurchaseExitIntent
+    | FestivalThemesIntent
     | SafetyIntent,
 ): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
+  }
+  if (intent.type === 'use-theme-for-private-room') {
+    return `${intent.type} (${intent.category})`;
   }
   return intent.type;
 }
@@ -478,6 +490,7 @@ export function GalleryApp() {
       | WishWaitIntent
       | RevealIntent
       | PurchaseExitIntent
+      | FestivalThemesIntent
       | SafetyIntent,
   ) => {
     setLastIntent(formatIntentLabel(intent));
@@ -556,6 +569,8 @@ export function GalleryApp() {
     activeView in U6_PURCHASE_EXIT_FIXTURES
       ? U6_PURCHASE_EXIT_FIXTURES[activeView as U6FixtureId]
       : null;
+  const u7Entry =
+    activeView in U7_THEMES_FIXTURES ? U7_THEMES_FIXTURES[activeView as U7FixtureId] : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
@@ -595,6 +610,8 @@ export function GalleryApp() {
           ) : (
             <ExitAndRevisionScreen view={u6Entry.view} onIntent={handleIntent} />
           )
+        ) : u7Entry !== null ? (
+          <FestivalThemesScreen view={u7Entry.view} onIntent={handleIntent} />
         ) : activeU8View !== null ? (
           <SafetySurfacesScreen view={activeU8View} onIntent={handleIntent} />
         ) : (

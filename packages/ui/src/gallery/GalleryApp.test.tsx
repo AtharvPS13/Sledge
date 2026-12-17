@@ -183,6 +183,40 @@ describe('GalleryApp', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('switches cleanly across U7 festival theme fixtures and wires live filter + reset + private-room intent cleanly', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await selectFixture(user, 'U7 · Themes browse all');
+    expect(screen.getByRole('heading', { level: 1, name: 'Festival gift themes' })).toBeInTheDocument();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    await user.click(
+      screen.getByRole('button', { name: 'Use style in a private room: Indie Makers & Small Press' }),
+    );
+    expect(screen.getByText(/use-theme-for-private-room \(indie\)/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U7 · Themes handmade');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 3, name: 'Handmade Post & Tea Craft' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U7 · Themes empty');
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'No sample themes match these filters' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Reset filters' }));
+    expect(screen.getByRole('button', { name: 'All' })).toHaveFocus();
+    expect(screen.getAllByRole('article')).toHaveLength(3);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U7 · Themes error');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Could not load festival theme previews' }),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('switches cleanly across U8 safety fixtures and wires report + deletion dialogs cleanly', async () => {
     const user = userEvent.setup();
     const { container } = render(<GalleryApp />);
