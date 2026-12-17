@@ -20,6 +20,8 @@ export function normalizeBudgetInr(value: number): number {
 
 export interface TermsStripProps {
   terms: RoomTerms;
+  /** Uses non-admission "Sample …" labels when shown inside read-only theme previews. */
+  isExample?: boolean;
   className?: string;
 }
 
@@ -27,7 +29,7 @@ export interface TermsStripProps {
  * Reusable room terms strip displaying tabular INR budget (including ₹0),
  * IST join/send/open deadlines, gift mode, and settlement commitment mode (§7).
  */
-export function TermsStrip({ terms, className = '' }: TermsStripProps) {
+export function TermsStrip({ terms, isExample = false, className = '' }: TermsStripProps) {
   const safeBudget = normalizeBudgetInr(terms.budgetInr);
   const giftLabel = GIFT_MODE_LABELS[terms.giftMode];
   const settlementLabel =
@@ -43,7 +45,7 @@ export function TermsStrip({ terms, className = '' }: TermsStripProps) {
         .join(' ')}
     >
       <div className="flex flex-col gap-0.5">
-        <dt className="text-sm leading-5 text-pine/85">Gift budget</dt>
+        <dt className="text-sm leading-5 text-pine/85">{isExample ? 'Example budget' : 'Gift budget'}</dt>
         <dd className="text-pine">
           <Amount amountInr={safeBudget} />
           {safeBudget === 0 ? (
@@ -58,21 +60,21 @@ export function TermsStrip({ terms, className = '' }: TermsStripProps) {
       </div>
 
       <div className="flex flex-col gap-0.5">
-        <dt className="text-sm leading-5 text-pine/85">Join by</dt>
+        <dt className="text-sm leading-5 text-pine/85">{isExample ? 'Sample RSVP cutoff' : 'Join by'}</dt>
         <dd className="text-pine">
           <DateLine value={terms.joinByIso} includeTime />
         </dd>
       </div>
 
       <div className="flex flex-col gap-0.5">
-        <dt className="text-sm leading-5 text-pine/85">Send by</dt>
+        <dt className="text-sm leading-5 text-pine/85">{isExample ? 'Sample send by' : 'Send by'}</dt>
         <dd className="text-pine">
           <DateLine value={terms.sendByIso} includeTime />
         </dd>
       </div>
 
       <div className="flex flex-col gap-0.5">
-        <dt className="text-sm leading-5 text-pine/85">Open letters</dt>
+        <dt className="text-sm leading-5 text-pine/85">{isExample ? 'Sample open letters' : 'Open letters'}</dt>
         <dd className="text-pine">
           <DateLine value={terms.openAtIso} includeTime />
         </dd>

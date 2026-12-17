@@ -847,3 +847,160 @@ test.describe('U8 Safety surfaces gallery views', () => {
     expect(zoomedOverflow).toBe(false);
   });
 });
+
+const U7_E2E_VIEWS = [
+  {
+    buttonName: 'U7 · Themes browse all',
+    heading: 'Festival gift themes',
+    screenshot: 'u7-themes-all',
+  },
+  {
+    buttonName: 'U7 · Themes handmade',
+    heading: 'Festival gift themes',
+    screenshot: 'u7-themes-handmade',
+  },
+  {
+    buttonName: 'U7 · Themes empty',
+    heading: 'Festival gift themes',
+    screenshot: 'u7-themes-empty',
+  },
+  {
+    buttonName: 'U7 · Themes error',
+    heading: 'Could not load festival theme previews',
+  },
+] as const;
+
+test.describe('U7 Festival themes gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U7 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U7_E2E_VIEWS) {
+        await selectGalleryView(page, view.buttonName);
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: /Switch fixture/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await getSmallTouchTargets(page);
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard filter Books -> Indie -> Handmade -> empty -> Reset filters with focus on All, non-joinable cues, 200% zoom, and reduced motion', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await selectGalleryView(page, 'U7 · Themes browse all');
+
+    const cards = page.locator('article[data-preview-only="true"]');
+    await expect(cards).toHaveCount(3);
+    for (let index = 0; index < 3; index += 1) {
+      const card = cards.nth(index);
+      await expect(card).toHaveAttribute('data-joinable', 'false');
+      await expect(card.getByText('Preview only · Not joinable')).toBeVisible();
+      await expect(card.getByText('Example terms')).toBeVisible();
+      await expect(card.getByRole('button', { name: /Use style in a private room/ })).toBeVisible();
+      const text = await card.textContent();
+      expect(text).not.toMatch(/\b(Join|Enroll|Claim seat)\b/i);
+    }
+
+    const allButton = page.getByRole('button', { name: 'All', exact: true });
+    const booksButton = page.getByRole('button', { name: 'Books', exact: true });
+    const indieButton = page.getByRole('button', { name: 'Indie', exact: true });
+    const handmadeButton = page.getByRole('button', { name: 'Handmade', exact: true });
+
+    await booksButton.focus();
+    await expect(booksButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(booksButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(1);
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Winter Paperbacks & Zines' }),
+    ).toBeVisible();
+
+    await indieButton.focus();
+    await expect(indieButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(indieButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(1);
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Indie Makers & Small Press' }),
+    ).toBeVisible();
+
+    await handmadeButton.focus();
+    await expect(handmadeButton).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(handmadeButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(1);
+    await expect(
+      page.getByRole('heading', { level: 3, name: 'Handmade Post & Tea Craft' }),
+    ).toBeVisible();
+
+    const searchInput = page.getByLabel('Filter by keyword');
+    await searchInput.focus();
+    await searchInput.fill('ceramics');
+    await expect(cards).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'No sample themes match these filters' }),
+    ).toBeVisible();
+
+    const resetButton = page.getByRole('button', { name: 'Reset filters', exact: true });
+    await resetButton.focus();
+    await expect(resetButton).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(allButton).toBeFocused();
+    await expect(allButton).toHaveAttribute('aria-pressed', 'true');
+    await expect(cards).toHaveCount(3);
+    await expect(page.getByText('Showing 3 of 3 theme previews.')).toBeVisible();
+
+    // 200% zoom check (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Festival gift themes' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
