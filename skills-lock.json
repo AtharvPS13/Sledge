@@ -1,0 +1,116 @@
+{
+  "skills": {
+    "aws-iam": {
+      "commit": "00984871346280e7766d78cd22c28c2126a4e65f",
+      "computedHash": "3b8e5838dda1d49e2f59ca9cb1ea4e1389f50c4b950747cf41ff79da7b755e40",
+      "skillPath": "skills/core-skills/aws-iam/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "aws-investigation": {
+      "commit": "00984871346280e7766d78cd22c28c2126a4e65f",
+      "computedHash": "29750d82f4e7782927911db94e2b236768392ffab4b578c0aeb448d2fbd56f85",
+      "skillPath": "skills/core-skills/aws-investigation/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "domain-modeling": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "2d8afb403cc79dc694a35dfd0c8dabe5f47b04c7b104e8291cf0dbbb9fe41d2e",
+      "ref": "v1.1.0",
+      "skillPath": "skills/engineering/domain-modeling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
+    "grilling": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "2653d3b83a0ee29430e1cd143d5e64168e0e807df87ae4022f936ccacd5caf7b",
+      "ref": "v1.1.0",
+      "skillPath": "skills/productivity/grilling/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "ponytail": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "56d72677aca02689ac89bd48734e8c19b40ab86716d1257eaf5f1238b43cda6b",
+      "skillPath": "skills/ponytail/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-audit": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "20dca08a5d047285c61702d496317eb84f501bbd573a45f3c8f93fdb3cecde4c",
+      "skillPath": "skills/ponytail-audit/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "d3129d8175cfd80911ffae9c0ee8685688a679dbe5c02428fc2bbce6de8e900d",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "prototype": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "4cafdbb4fa5b58fbd2227c2b2b28c43f80cc1cb503eb575ecb8a90f8fc0e26cc",
+      "ref": "v1.1.0",
+      "skillPath": "skills/engineering/prototype/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "signing-in-to-aws": {
+      "commit": "00984871346280e7766d78cd22c28c2126a4e65f",
+      "computedHash": "758f7152dbed7bd82c6db95e0dbf5fb523779b24233a8375a602a5431852d6d5",
+      "skillPath": "skills/core-skills/signing-in-to-aws/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "solana-dev": {
+      "commit": "a21c280e4e4175a496169fd8c63660da1ccf724d",
+      "computedHash": "7359a021d2488b94605c34aa014d5d24d7dc823bea755f0c6d85bfb0271c3cb2",
+      "skillPath": "skills/solana-dev/SKILL.md",
+      "source": "solana-foundation/solana-dev-skill",
+      "sourceType": "github"
+    },
+    "to-spec": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "96ba5155dd00169152f69f0f55a26c77b97919987b5a7619e9eda219ede6deea",
+      "ref": "v1.1.0",
+      "skillPath": "skills/engineering/to-spec/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "to-tickets": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "c50e9f16d1e047d6b578835257c00359269cd7e7ce381e8a4a8692bda122d630",
+      "ref": "v1.1.0",
+      "skillPath": "skills/engineering/to-tickets/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "wayfinder": {
+      "commit": "d574778f94cf620fcc8ce741584093bc650a61d3",
+      "computedHash": "7935b7fd5f3c1935e392ad081a2320142141e2be39a71be0dcd99a4229b3201d",
+      "ref": "v1.1.0",
+      "skillPath": "skills/engineering/wayfinder/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
