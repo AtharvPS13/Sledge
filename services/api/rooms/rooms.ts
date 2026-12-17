@@ -5,12 +5,12 @@ import { roomResponse, pins as pinsSchema, type Pins, type RoomVM } from '../../
 import type { Principal } from '../auth/principal.ts';
 
 const second = 1000, hour = 3600 * second, day = 24 * hour;
-const id = () => randomBytes(16).toString('base64url');
-const key = (pk: string, sk: string) => ({ PK: { S: pk }, SK: { S: sk } });
-const num = (n: number) => ({ N: String(n) });
-const str = (s: string) => ({ S: s });
-const profileKey = (p: Principal) => key('U#' + p.subject, 'PROFILE');
-const roomKey = (rid: string) => key('R#' + rid, 'STATE');
+export const id = () => randomBytes(16).toString('base64url');
+export const key = (pk: string, sk: string) => ({ PK: { S: pk }, SK: { S: sk } });
+export const num = (n: number) => ({ N: String(n) });
+export const str = (s: string) => ({ S: s });
+export const profileKey = (p: Principal) => key('U#' + p.subject, 'PROFILE');
+export const roomKey = (rid: string) => key('R#' + rid, 'STATE');
 const ledgerKey = (p: Principal, k: string) => key('U#' + p.subject, 'CMD#CREATE#' + k);
 const time = z.iso.datetime({ offset: true }).transform(s => new Date(s).toISOString());
 const termsSchema = z.strictObject({
@@ -21,32 +21,33 @@ const termsSchema = z.strictObject({
   settlement: z.enum(['server-only', 'solana-devnet-memo']),
 });
 export type CreateRoom = z.input<typeof termsSchema>;
-type Seat = { seat: string; subject: string; display: string; active: boolean; readyEpoch: number | null; wish: string[]; avoidSeatIds: string[] };
+export type Seat = { seat: string; subject: string; display: string; active: boolean; readyEpoch: number | null; wish: string[]; avoidSeatIds: string[] };
 export type RoomState = {
   id: string; owner: string; terms: z.output<typeof termsSchema>; termsDigest: string;
   phase: RoomVM['phase']; revision: number; epoch: number; activeVersion: number | null;
   expiresAt: string; seats: Seat[]; pins?: Pins;
+  invites?: { id: string; digest: string; emailMac: string; expiresAt: string }[];
 };
-type Item = Record<string, AttributeValue>;
+export type Item = Record<string, AttributeValue>;
 export class RoomError extends Error {
-  readonly code: 'INVALID'|'UNAUTHENTICATED'|'UNAVAILABLE'|'EXPIRED'|'KEY_REUSED'|'RETRY'|'PAUSED';
+  readonly code: 'INVALID'|'UNAUTHENTICATED'|'UNAVAILABLE'|'EXPIRED'|'KEY_REUSED'|'RETRY'|'PAUSED'|'STALE'|'FORBIDDEN'|'RATE_LIMITED';
   constructor(code: RoomError['code']) { super(code); this.code = code; }
 }
-function validPrincipal(p: Principal) {
+export function validPrincipal(p: Principal) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(p.subject) || !Number.isSafeInteger(p.issuedAt) || p.issuedAt <= 0) {
     throw new RoomError('UNAUTHENTICATED');
   }
 }
-function enabled(item: Item | undefined, p: Principal) {
+export function enabled(item: Item | undefined, p: Principal) {
   const cutoff = Number(item?.sessionCutoff?.N);
   if (item?.disabled?.BOOL !== false || !Number.isSafeInteger(cutoff) || cutoff < 0 || cutoff >= p.issuedAt) {
     throw new RoomError('UNAUTHENTICATED');
   }
 }
-function digest(value: unknown) {
+export function digest(value: unknown) {
   return createHash('sha256').update(JSON.stringify(value)).digest('base64url');
 }
-function parseState(item: Item | undefined): RoomState {
+export function parseState(item: Item | undefined): RoomState {
   if (!item?.state?.S) throw new RoomError('UNAVAILABLE');
   // The state is written only by trusted typed services; never deserialize a request into it.
   const state = JSON.parse(item.state.S) as RoomState;
@@ -86,6 +87,7 @@ export function project(state: RoomState, subject: string, now: number) {
     can: state.phase === 'open' ? ['createInvite','revokeInvite','freeze','close','leave','report']
       : state.phase === 'confirming' ? ['draw','close','leave','report'] : ['close','report','leave'],
     ...(preDraw ? { readiness: active.map(s => ({ seat: s.seat, display: s.display, ready: ready(s) })) } : {}),
+    ...(state.phase === 'open' ? { unusedInvites: (state.invites ?? []).filter(i => Date.parse(i.expiresAt) > now).map(i => ({ id: i.id, expiresAt: i.expiresAt })) } : {}),
   } : {
     ...common, role: 'participant',
     can: preDraw ? ['saveCard','ready','leave','report'] : state.phase === 'active' ? ['open','leave','report'] : ['leave','report'],
@@ -96,13 +98,14 @@ export function project(state: RoomState, subject: string, now: number) {
   };
   return roomResponse.parse({ data, revision: state.revision, activeVersion: state.activeVersion, serverTime: new Date(now).toISOString() });
 }
+export const authCondition = (TableName: string, p: Principal) => ({
+    TableName, Key: profileKey(p), ConditionExpression: 'disabled = :no AND sessionCutoff >= :zero AND sessionCutoff < :issued',
+    ExpressionAttributeValues: { ':no': { BOOL: false }, ':zero': num(0), ':issued': num(p.issuedAt) },
+});
+
 export function createRoomService(client: DynamoDBClient, TableName: string,
   options: { clock?: () => number; anchoring?: Omit<Pins, 'handle'> } = {}) {
   const clock = options.clock ?? Date.now;
-  const authCondition = (p: Principal) => ({
-    TableName, Key: profileKey(p), ConditionExpression: 'disabled = :no AND sessionCutoff >= :zero AND sessionCutoff < :issued',
-    ExpressionAttributeValues: { ':no': { BOOL: false }, ':zero': num(0), ':issued': num(p.issuedAt) },
-  });
   async function get(Key: Item) {
     return (await client.send(new GetItemCommand({ TableName, Key, ConsistentRead: true }))).Item;
   }
@@ -150,7 +153,7 @@ export function createRoomService(client: DynamoDBClient, TableName: string,
       purgeAtEpoch: num(Math.ceil((now + day) / second)) };
     try {
       await client.send(new TransactWriteItemsCommand({ TransactItems: [
-        { ConditionCheck: authCondition(p) },
+        { ConditionCheck: authCondition(TableName, p) },
         { Put: { TableName, Item: encodeRoom(state), ConditionExpression: 'attribute_not_exists(PK)' } },
         { Put: { TableName, Item: pointer, ConditionExpression: 'attribute_not_exists(PK)' } },
         { Put: { TableName, Item: ledger, ConditionExpression: 'attribute_not_exists(PK) OR #until <= :now',
