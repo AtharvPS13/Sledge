@@ -19,7 +19,7 @@ export type FinalizedMemo = Omit<Pins, 'handle'> & {
   finalized: boolean
   success: boolean
 }
-type ReadMemo = (signature: string) => Promise<FinalizedMemo | null>
+type ReadMemo = (signature: string) => Promise<FinalizedMemo | 'mismatch' | null>
 export type Verdict = 'included' | 'historical' | 'mismatch' | 'unavailable'
 
 function bytes(value: string) {
@@ -78,6 +78,7 @@ export async function verifyReceipt(value: unknown, expected: Binding, readMemo:
   } catch {
     return 'unavailable'
   }
+  if (memo === 'mismatch') return 'mismatch'
   if (!memo || memo.finalized === false) return 'unavailable'
   const record = ['SLEDGE1', hex(bytes(w.handle)), w.version.toString(16).padStart(8, '0'),
     hex(bytes(w.previousRoot)), hex(bytes(w.root))].join(':')

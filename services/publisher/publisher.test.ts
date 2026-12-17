@@ -5,7 +5,7 @@ import {
   createTransactionMessage, generateKeyPairSigner, getBase64EncodedWireTransaction,
   getSignatureFromTransaction, pipe, setTransactionMessageFeePayerSigner,
   setTransactionMessageLifetimeUsingBlockhash, signTransactionMessageWithSigners,
-  type KeyPairSigner, type RpcTransport,
+  type Address, type KeyPairSigner, type RpcTransport,
 } from '@solana/kit'
 import { getAddMemoInstruction } from '@solana-program/memo'
 import { buildTree, encodeRecord } from '../../packages/verification/index.ts'
@@ -83,20 +83,22 @@ test('unsigned simulation, journal before send, exact finalized observation and 
   }, id => readMemo(rpc, publisher, id))
   assert.equal(actual, 'included')
   assert.equal((params.get('getSignatureStatuses')![1] as { searchTransactionHistory: boolean }).searchTransactionHistory, true)
+  // Kit omits finalized on the wire because it is the server default.
   assert.deepEqual(params.get('getTransaction'), [signature,
-    { encoding: 'base64', commitment: 'finalized', maxSupportedTransactionVersion: 0 }])
+    { encoding: 'base64', maxSupportedTransactionVersion: 0 }])
 })
 
 test('dry run needs no signer and refuses a private payload, another network or unsafe cost', async () => {
   const { rpc, calls } = fixture()
   await assert.rejects(simulateMemo(rpc, { ...job, witnesses } as typeof job, publisher, 5000n))
-  assert.deepEqual(calls, [])
+  assert.equal(calls.length, 0)
   const preview = await simulateMemo(rpc, job, publisher, 5000n)
   assert.equal(preview.fee, 5000n)
   assert.equal(preview.record, record)
   assert.ok(!calls.includes('sendTransaction'))
   for (const fault of [
     { getGenesisHash: '1'.repeat(32) }, { getFeeForMessage: { value: null } },
+    { getFeeForMessage: {} }, { getLatestBlockhash: { value: { blockhash: lifetime.blockhash } } },
     { getFeeForMessage: { value: 5001n } }, { simulateTransaction: { value: { err: 'failed' } } },
     { getBlockHeight: 101n },
   ]) {
@@ -117,7 +119,7 @@ test('wrong signer, storage failure and divergent submission ID cannot report su
   assert.equal(other.attempts.length, 1)
 })
 
-async function signed(payer: KeyPairSigner, memo = record, target = program, required = true, extra = false) {
+async function signed(payer: KeyPairSigner, memo = record, target: Address = program, required = true, extra = false) {
   const ix = getAddMemoInstruction({ memo, signers: required ? [payer] : [] }, { programAddress: target })
   const message = pipe(createTransactionMessage({ version: 0 }),
     m => setTransactionMessageFeePayerSigner(payer, m),
@@ -151,9 +153,10 @@ test('bad signature, missing or failed metadata, and wrong genesis fail closed',
 })
 
 test('missing history, pending status and null transaction stay unverified', async () => {
-  const { id } = await signed(signer)
+  const { id, wire } = await signed(signer)
   for (const fault of [
     { getSignatureStatuses: { value: [null] } }, { getTransaction: null },
+    { getTransaction: { ...landed(wire), version: 1 } },
     { getSignatureStatuses: { value: [{ confirmationStatus: 'confirmed', err: null }] } },
   ]) assert.equal(await checkPublication(fixture(fault).rpc, publisher, job, id), 'pending')
 })
