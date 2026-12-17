@@ -2,12 +2,14 @@ name: B1 backend
 
 on:
   pull_request:
-    paths:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &backend_paths
       - 'infra/**'
       - 'tests/backend/**'
       - '.github/workflows/backend-b1.yml'
   push:
-    branches: ['feature/11-*']
+    branches: [main, 'feature/11-*']
+    paths: *backend_paths
 
 permissions:
   contents: read
