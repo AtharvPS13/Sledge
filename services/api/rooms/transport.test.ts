@@ -155,3 +155,19 @@ test('invite preview and join use verified provider email, never request identit
   assert.equal((await request(path, 'GET', bearer(stranger))).status, 404);
   assert.ok(!JSON.stringify(entries).includes(token));
 });
+
+test('trusted provisioning is conditional after signature validation and never resurrects disabled tombstones', async () => {
+  const provisioned = createTransport(client, TableName, { cognito, allowedOrigin, emailMacKey: Buffer.alloc(32, 1), provisionProfiles: true });
+  provisioned.verifier.cacheJwks({ keys: [jwk] });
+  const subject = uuid(), Key = key('U#' + subject, 'PROFILE');
+  const call = (token: string) => provisioned.handle(new Request(allowedOrigin + '/v1/me/rooms', { headers: { authorization: token } }));
+  assert.equal((await call(bearer(subject, { token_use: 'id' }))).status, 401);
+  assert.equal(await get(Key), undefined);
+  const token = bearer(subject);
+  const first = await Promise.all([call(token), call(token)]);
+  assert.deepEqual(first.map(r => r.status), [200, 200]);
+  assert.equal((await get(Key))?.disabled?.BOOL, false);
+  await client.send(new PutItemCommand({ TableName, Item: { ...Key, disabled: { BOOL: true }, sessionCutoff: num(0) } }));
+  assert.equal((await call(token)).status, 401);
+  assert.equal((await get(Key))?.disabled?.BOOL, true);
+});
