@@ -10,6 +10,8 @@ import {
   Display,
   Greeting,
   Heading,
+  HostRoomScreen,
+  InviteAcceptScreen,
   isAaTextAccessible,
   LetterShell,
   Notice,
@@ -17,14 +19,17 @@ import {
   Secondary,
   SignInRecoveryScreen,
   Stamp,
+  TermsEditorScreen,
   TextArea,
   TextField,
   WelcomeScreen,
   type EntryIntent,
+  type RoomSetupIntent,
 } from '../index';
 import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
+import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 
-type GalleryViewId = 'u1-letter-kit' | U2FixtureId;
+type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -37,6 +42,17 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'wrongInbox', label: 'U2 · Wrong inbox' },
   { id: 'quotaCooldown', label: 'U2 · Quota cooldown' },
   { id: 'expiredSession', label: 'U2 · Expired session' },
+  { id: 'termsCreate700', label: 'U3 · Terms ₹700' },
+  { id: 'termsUnorderedDates', label: 'U3 · Unordered dates' },
+  { id: 'hostEmptyRoster', label: 'U3 · Host empty roster' },
+  { id: 'hostReadyPlaying', label: 'U3 · Host ready playing' },
+  { id: 'hostCopyFallback', label: 'U3 · Host copy fallback' },
+  { id: 'inviteOfferZero', label: 'U3 · Invite ₹0 offer' },
+  { id: 'inviteOffer700', label: 'U3 · Invite ₹700 offer' },
+  { id: 'inviteFullRoom', label: 'U3 · Invite full room' },
+  { id: 'inviteRevoked', label: 'U3 · Invite revoked' },
+  { id: 'inviteUnavailable', label: 'U3 · Invite unavailable' },
+  { id: 'inviteWrongInbox', label: 'U3 · Invite wrong inbox' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -72,8 +88,11 @@ const CONTRAST_PAIRS = [
   },
 ] as const;
 
-function formatIntentLabel(intent: EntryIntent): string {
-  return intent.type === 'open-room' ? `${intent.type} (${intent.roomId})` : intent.type;
+function formatIntentLabel(intent: EntryIntent | RoomSetupIntent): string {
+  if ('roomId' in intent && intent.roomId) {
+    return `${intent.type} (${intent.roomId})`;
+  }
+  return intent.type;
 }
 
 function U1LetterKitGallery({ onOpenU2 }: { onOpenU2: () => void }) {
@@ -337,26 +356,37 @@ export function GalleryApp() {
   const [activeView, setActiveView] = useState<GalleryViewId>('u1-letter-kit');
   const [lastIntent, setLastIntent] = useState<string>('none');
 
-  const handleIntent = (intent: EntryIntent) => {
+  const handleIntent = (intent: EntryIntent | RoomSetupIntent) => {
     setLastIntent(formatIntentLabel(intent));
   };
 
-  const u2Entry = activeView === 'u1-letter-kit' ? null : U2_ENTRY_FIXTURES[activeView];
+  const u2Entry = activeView in U2_ENTRY_FIXTURES ? U2_ENTRY_FIXTURES[activeView as U2FixtureId] : null;
+  const u3Entry = activeView in U3_ROOM_FIXTURES ? U3_ROOM_FIXTURES[activeView as U3FixtureId] : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
       <div className="flex-1 [&>*]:min-h-full">
-        {u2Entry === null ? (
+        {u2Entry !== null ? (
+          u2Entry.screen === 'welcome' ? (
+            <WelcomeScreen view={u2Entry.view} onIntent={handleIntent} />
+          ) : (
+            <SignInRecoveryScreen view={u2Entry.view} onIntent={handleIntent} />
+          )
+        ) : u3Entry !== null ? (
+          u3Entry.screen === 'terms-editor' ? (
+            <TermsEditorScreen view={u3Entry.view} onIntent={handleIntent} />
+          ) : u3Entry.screen === 'host-room' ? (
+            <HostRoomScreen view={u3Entry.view} onIntent={handleIntent} />
+          ) : (
+            <InviteAcceptScreen view={u3Entry.view} onIntent={handleIntent} />
+          )
+        ) : (
           <U1LetterKitGallery
             onOpenU2={() => {
               setActiveView('newVisitor');
               setLastIntent('none');
             }}
           />
-        ) : u2Entry.screen === 'welcome' ? (
-          <WelcomeScreen view={u2Entry.view} onIntent={handleIntent} />
-        ) : (
-          <SignInRecoveryScreen view={u2Entry.view} onIntent={handleIntent} />
         )}
       </div>
 
@@ -369,7 +399,7 @@ export function GalleryApp() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <Heading as="h2">Gallery fixture switcher</Heading>
             <Secondary aria-live="polite" className="text-pine/85">
-              Last U2 intent: <span className="font-medium text-pine">{lastIntent}</span>
+              Last gallery intent: <span className="font-medium text-pine">{lastIntent}</span>
             </Secondary>
           </div>
 

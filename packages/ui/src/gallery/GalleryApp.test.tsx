@@ -53,4 +53,27 @@ describe('GalleryApp', () => {
       screen.getByRole('heading', { level: 1, name: 'Winter post office letter kit' }),
     ).toBeInTheDocument();
   });
+
+  it('switches cleanly across U3 room setup and invite fixtures without router', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await user.click(screen.getByRole('button', { name: 'U3 · Unordered dates' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Update room terms' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Send-by deadline must be after the join-by cutoff.'),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U3 · Host ready playing' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Monsoon Book Club' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Run gift draw' }));
+    expect(screen.getByText(/run-draw \(room-kerala-books\)/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U3 · Invite ₹0 offer' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Studio Chai Circle' })).toBeInTheDocument();
+    expect(screen.getByText('₹0')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

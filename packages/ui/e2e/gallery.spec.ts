@@ -199,3 +199,120 @@ test.describe('U2 Welcome and return gallery views', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'My letters' })).toBeVisible();
   });
 });
+
+const U3_E2E_VIEWS = [
+  { buttonName: 'U3 · Terms ₹700', heading: 'Set up room terms', screenshot: 'u3-terms-700' },
+  { buttonName: 'U3 · Unordered dates', heading: 'Update room terms', screenshot: 'u3-unordered-dates' },
+  { buttonName: 'U3 · Host empty roster', heading: 'Studio Chai Circle' },
+  { buttonName: 'U3 · Host ready playing', heading: 'Monsoon Book Club', screenshot: 'u3-host-ready-playing' },
+  { buttonName: 'U3 · Host copy fallback', heading: 'North Wing Winter Post' },
+  { buttonName: 'U3 · Invite ₹0 offer', heading: 'Studio Chai Circle', screenshot: 'u3-invite-zero-offer' },
+  { buttonName: 'U3 · Invite ₹700 offer', heading: 'Monsoon Book Club', screenshot: 'u3-invite-700-offer' },
+  { buttonName: 'U3 · Invite full room', heading: 'Monsoon Book Club is full', screenshot: 'u3-invite-full-room' },
+  { buttonName: 'U3 · Invite revoked', heading: 'This invitation was revoked', screenshot: 'u3-invite-revoked' },
+  { buttonName: 'U3 · Invite unavailable', heading: 'This invitation could not be opened' },
+  { buttonName: 'U3 · Invite wrong inbox', heading: 'Wrong inbox for this invite' },
+] as const;
+
+test.describe('U3 Host and accept gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U3 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U3_E2E_VIEWS) {
+        await page.getByRole('button', { name: view.buttonName }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await page.evaluate(() => {
+          const controls = Array.from(
+            document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
+          );
+          return controls
+            .map((el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                text: (el.textContent ?? '').trim(),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+            })
+            .filter(
+              (item) =>
+                item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48),
+            );
+        });
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard navigation, ConfirmDialog Escape restoration, 200% zoom, and reduced motion across U3 screens', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'U3 · Host empty roster' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
+    ).toBeVisible();
+
+    // Open Freeze admissions ConfirmDialog via keyboard and restore focus on Escape
+    const freezeTrigger = page.getByRole('button', { name: 'Freeze admissions' });
+    await freezeTrigger.focus();
+    await expect(freezeTrigger).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const freezeDialog = page.getByRole('dialog', { name: 'Freeze room admissions?' });
+    await expect(freezeDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(freezeDialog).toBeHidden();
+    await expect(freezeTrigger).toBeFocused();
+
+    // 200% zoom check across U3 screen (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await page.getByRole('button', { name: 'U3 · Invite ₹0 offer' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
