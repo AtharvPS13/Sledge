@@ -1,6 +1,7 @@
 import { CognitoJwtVerifier } from 'aws-jwt-verify';
 
 export type Principal = Readonly<{ subject: string; issuedAt: number }>;
+export type FreshPrincipal = Principal & Readonly<{ authenticatedAt: number }>;
 export type Profile = Readonly<{ disabled: boolean; sessionCutoff: number }>;
 export class AuthError extends Error {
   constructor() { super('Sign in again'); }
@@ -26,13 +27,20 @@ export function createPrincipalAdapter(settings: CognitoSettings,
     const current = await profile(claims.sub);
     if (!current || current.disabled !== false || !Number.isSafeInteger(current.sessionCutoff) ||
         current.sessionCutoff < 0 || claims.iat <= current.sessionCutoff) throw new AuthError();
-    return { token, principal: Object.freeze({ subject: claims.sub, issuedAt: claims.iat }) };
+    return { token, authenticatedAt: claims.auth_time, principal: Object.freeze({ subject: claims.sub, issuedAt: claims.iat }) };
   }
   return {
     // Warm the provider's keys; also useful for isolated signed-token tests.
     verifier,
     async principal(header: string | undefined): Promise<Principal> {
       return (await authenticate(header)).principal;
+    },
+    async freshPrincipal(header: string | undefined): Promise<FreshPrincipal> {
+      const { principal, authenticatedAt } = await authenticate(header);
+      const now = Math.floor(Date.now() / 1000);
+      if (typeof authenticatedAt !== 'number' || !Number.isSafeInteger(authenticatedAt) ||
+          authenticatedAt <= 0 || authenticatedAt > principal.issuedAt || now - authenticatedAt > 300) throw new AuthError();
+      return Object.freeze({ ...principal, authenticatedAt });
     },
     async verifiedEmail(header: string | undefined): Promise<Principal & { email: string }> {
       const { token, principal } = await authenticate(header);

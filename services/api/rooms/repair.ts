@@ -58,6 +58,45 @@ function solve(state: RoomState, now: number) {
   delete state.exitQueue;
 }
 
+// Shared fence for confirmed exits and disabled-account cleanup. No public admin removal route.
+export function fenceSeat(state: RoomState, subject: string, now: number, untrackedPurchase: boolean, TableName: string) {
+  const rid = state.id, seat = state.seats.find(s => s.active && s.subject === subject);
+  const host = state.owner === subject;
+  const extra = [{ Delete: { TableName, Key: key('U#' + subject, 'R#' + rid) } }];
+  if (host) state.owner = '';
+  if (state.phase === 'open' || state.phase === 'confirming') {
+    state.epoch++;
+    state.seats = state.seats.filter(s => s !== seat);
+    for (const other of state.seats) other.avoidSeatIds = other.avoidSeatIds.filter(v => v !== seat?.seat);
+    for (const invite of state.invites ?? []) {
+      extra.push({ Delete: { TableName, Key: key('R#' + rid, 'INV#' + invite.digest) } });
+    }
+    state.invites = [];
+    if (host) close(state, now, 'incomplete');
+  } else if (seat) {
+    seat.active = false;
+    seat.wish = [];
+    seat.display = '';
+    seat.avoidSeatIds = [];
+    delete seat.notice;
+    if (state.phase !== 'closed') {
+      (state.exitQueue ??= []).push(seat.seat);
+      if (untrackedPurchase) state.untrackedPurchase = true;
+      // Publication owns a pending snapshot. Queue the exit without modifying that snapshot.
+      if (state.phase !== 'pending' && state.phase !== 'hold') {
+        if (state.untrackedPurchase || state.edges?.some(e => isLocked(e) &&
+            (e.giver === seat.seat || e.receiver === seat.seat))) {
+          hold(state, now);
+        } else {
+          state.phase = 'repairing';
+          if (state.terms.settlement === 'server-only') state.nextActionAt = new Date(now).toISOString();
+        }
+      }
+    }
+  }
+  return extra;
+}
+
 export function createRepairService(client: DynamoDBClient, TableName: string, clock: () => number = Date.now) {
   const { withdraw, get } = createRoomCommands(client, TableName, clock);
 
@@ -71,38 +110,7 @@ export function createRepairService(client: DynamoDBClient, TableName: string, c
       if (!seat && !host) throw new RoomError('UNAVAILABLE');
       if (Date.parse(state.expiresAt) <= now) throw new RoomError('EXPIRED');
       if (revision < (seat?.joinedRevision ?? 0)) throw new RoomError('STALE');
-      const extra = [{ Delete: { TableName, Key: key('U#' + p.subject, 'R#' + rid) } }];
-      if (host) state.owner = '';
-      if (state.phase === 'open' || state.phase === 'confirming') {
-        state.epoch++;
-        state.seats = state.seats.filter(s => s !== seat);
-        for (const other of state.seats) other.avoidSeatIds = other.avoidSeatIds.filter(v => v !== seat?.seat);
-        for (const invite of state.invites ?? []) {
-          extra.push({ Delete: { TableName, Key: key('R#' + rid, 'INV#' + invite.digest) } });
-        }
-        state.invites = [];
-        if (host) close(state, now, 'incomplete');
-      } else if (seat) {
-        seat.active = false;
-        seat.wish = [];
-        seat.display = '';
-        seat.avoidSeatIds = [];
-        delete seat.notice;
-        if (state.phase !== 'closed') {
-          (state.exitQueue ??= []).push(seat.seat);
-          if (body.untrackedPurchase) state.untrackedPurchase = true;
-          // Publication owns a pending snapshot. Queue the exit without modifying that snapshot.
-          if (state.phase !== 'pending' && state.phase !== 'hold') {
-            if (state.untrackedPurchase || state.edges?.some(e => isLocked(e) &&
-                (e.giver === seat.seat || e.receiver === seat.seat))) {
-              hold(state, now);
-            } else {
-              state.phase = 'repairing';
-              if (state.terms.settlement === 'server-only') state.nextActionAt = new Date(now).toISOString();
-            }
-          }
-        }
-      }
+      const extra = fenceSeat(state, p.subject, now, body.untrackedPurchase, TableName);
       return { extra, value: null };
     });
     if (receipt.phase === 'repairing' || receipt.phase === 'pending') {

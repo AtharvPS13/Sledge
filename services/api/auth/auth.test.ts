@@ -144,3 +144,14 @@ test('nonce, ID issuer/client/expiry and returned scope/lifetime failures', asyn
     assert.equal(f.scrub, settings.callback);
   }
 });
+
+test('sensitive action requires a recent signed auth_time, not just a freshly minted token', async () => {
+  const adapter = createPrincipalAdapter(settings, async () => ({ disabled: false, sessionCutoff: 0 }));
+  adapter.verifier.cacheJwks({ keys: [jwk] });
+  assert.deepEqual(await adapter.freshPrincipal(bearer({ auth_time: now })), {
+    subject: 'user-1', issuedAt: now, authenticatedAt: now,
+  });
+  for (const auth_time of [undefined, now - 301, now + 1, String(now)]) {
+    await assert.rejects(adapter.freshPrincipal(bearer({ auth_time })), AuthError);
+  }
+});
