@@ -1,6 +1,7 @@
 """Keep the B1 checks attached to the PRs that introduce and update them."""
 
 import unittest
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import yaml
@@ -18,7 +19,8 @@ class BackendWorkflow(unittest.TestCase):
         defaults = {"opened", "synchronize", "reopened"}
         triggers = set(pr.get("types", defaults))
         self.assertFalse((defaults | {"ready_for_review"}) - triggers)
-        self.assertIn("main", events["push"]["branches"])
+        for branch in ("main", "feature/11-local-http", "feature/9-backend-visibility", "fix/11-ci"):
+            self.assertTrue(any(fnmatchcase(branch, pattern) for pattern in events["push"]["branches"]), branch)
         self.assertCountEqual(events["push"]["paths"], pr["paths"])
         for source in ("infra/**", "tests/backend/**", path):
             self.assertIn(source, pr["paths"])

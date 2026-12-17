@@ -1,0 +1,44 @@
+{
+  "seats": [
+    {"seat": "s_A", "display": "Pine", "ready": true},
+    {"seat": "s_B", "display": "Star", "ready": false},
+    {"seat": "s_C", "display": "Bell", "ready": false},
+    {"seat": "s_D", "display": "Snow", "ready": true}
+  ],
+  "roomFragments": {
+    "participant": {
+      "self": {"seat": "s_A"},
+      "roster": [
+        {"seat": "s_B", "display": "Star"},
+        {"seat": "s_C", "display": "Bell"},
+        {"seat": "s_D", "display": "Snow"}
+      ],
+      "ownDraft": {"wish": ["A notebook"], "avoidSeatIds": ["s_C"]}
+    },
+    "nonPlayingHost": {
+      "self": {"seat": null},
+      "readiness": [
+        {"seat": "s_A", "display": "Pine", "ready": true},
+        {"seat": "s_B", "display": "Star", "ready": false},
+        {"seat": "s_C", "display": "Bell", "ready": false},
+        {"seat": "s_D", "display": "Snow", "ready": true}
+      ]
+    },
+    "incomingSent": {"version": 3, "incomingRef": "in_Yz0Qvz8m6TkzbWNs"}
+  },
+  "nonOpenLetters": [
+    {"kind": "sealed", "action": "open"},
+    {"kind": "paused", "action": "retry"},
+    {"kind": "stale", "action": "retry"},
+    {"kind": "gone", "action": "retry"}
+  ],
+  "denied": {"status": 404, "body": {"error": {"code": "UNAVAILABLE", "action": "retry"}, "requestId": "req_1"}},
+  "witnessCases": [
+    {"viewer": "s_A", "opened": true,  "active": true,  "version": 3, "assignmentId": "edge_K", "allow": true},
+    {"viewer": "s_A", "opened": false, "active": true,  "version": 3, "assignmentId": "edge_K", "allow": false},
+    {"viewer": "s_A", "opened": true,  "active": false, "version": 3, "assignmentId": "edge_K", "allow": false},
+    {"viewer": "s_B", "opened": true,  "active": true,  "version": 3, "assignmentId": "edge_K", "allow": false},
+    {"viewer": "s_A", "opened": true,  "active": true,  "version": 2, "assignmentId": "edge_K", "allow": false},
+    {"viewer": "s_A", "opened": true,  "active": true,  "version": 3, "assignmentId": "edge_J", "allow": false}
+  ]
+}
