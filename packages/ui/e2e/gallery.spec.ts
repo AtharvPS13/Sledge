@@ -541,3 +541,134 @@ test.describe('U5 Open the letter and receipt gallery views', () => {
     expect(zoomedOverflow).toBe(false);
   });
 });
+
+const U6_E2E_VIEWS = [
+  { buttonName: 'U6 · Purchase unreserved', heading: 'Monsoon Book Club' },
+  {
+    buttonName: 'U6 · Purchase pending lock',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-purchase-pending',
+  },
+  {
+    buttonName: 'U6 · Purchase reserved protected',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-purchase-protected',
+  },
+  { buttonName: 'U6 · Purchase handmade sent', heading: 'Studio Chai Circle' },
+  { buttonName: 'U6 · Purchase blocked check', heading: 'Monsoon Book Club' },
+  { buttonName: 'U6 · Purchase received', heading: 'Monsoon Book Club' },
+  { buttonName: 'U6 · Exit prompt', heading: 'Monsoon Book Club' },
+  { buttonName: 'U6 · Exit blocked sent', heading: 'Monsoon Book Club' },
+  {
+    buttonName: 'U6 · Exit withdrawn',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-exit-withdrawn',
+  },
+  {
+    buttonName: 'U6 · Revision unchanged',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-revision-unchanged',
+  },
+  {
+    buttonName: 'U6 · Revision sealed',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-revision-affected-giver',
+  },
+  {
+    buttonName: 'U6 · Protection hold',
+    heading: 'Monsoon Book Club',
+    screenshot: 'u6-protection-hold',
+  },
+] as const;
+
+test.describe('U6 Purchase and exit gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U6 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U6_E2E_VIEWS) {
+        await selectGalleryView(page, view.buttonName);
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await getSmallTouchTargets(page);
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard ConfirmDialog Escape restoration, 200% zoom, and reduced motion across U6 screens', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await selectGalleryView(page, 'U6 · Purchase reserved protected');
+    const boughtBtn = page.getByRole('button', { name: 'Confirm gift bought', exact: true });
+    await boughtBtn.focus();
+    await expect(boughtBtn).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const boughtDialog = page.getByRole('dialog', { name: 'Lock gift as bought?' });
+    await expect(boughtDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(boughtDialog).toBeHidden();
+    await expect(boughtBtn).toBeFocused();
+
+    await selectGalleryView(page, 'U6 · Exit prompt');
+    const exitBtn = page.getByRole('button', { name: 'Leave exchange round', exact: true });
+    await exitBtn.focus();
+    await page.keyboard.press('Enter');
+
+    const exitDialog = page.getByRole('dialog', { name: 'Leave this exchange round?' });
+    await expect(exitDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(exitDialog).toBeHidden();
+    await expect(exitBtn).toBeFocused();
+
+    // 200% zoom check (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await selectGalleryView(page, 'U6 · Purchase handmade sent');
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});

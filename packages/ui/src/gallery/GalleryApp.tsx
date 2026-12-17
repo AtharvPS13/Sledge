@@ -8,6 +8,7 @@ import {
   contrastRatio,
   DateLine,
   Display,
+  ExitAndRevisionScreen,
   Greeting,
   Heading,
   HostRoomScreen,
@@ -16,6 +17,7 @@ import {
   LetterShell,
   Notice,
   PALETTE,
+  PurchaseProgressScreen,
   ReceiptDetailsScreen,
   RevealLetterScreen,
   Secondary,
@@ -28,6 +30,7 @@ import {
   WelcomeScreen,
   WishAndVetoScreen,
   type EntryIntent,
+  type PurchaseExitIntent,
   type RevealIntent,
   type RevealLetterView,
   type RoomSetupIntent,
@@ -37,8 +40,15 @@ import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
 import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
 import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
+import { U6_PURCHASE_EXIT_FIXTURES, type U6FixtureId } from '../fixtures/u6PurchaseExit';
 
-type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId | U4FixtureId | U5FixtureId;
+type GalleryViewId =
+  | 'u1-letter-kit'
+  | U2FixtureId
+  | U3FixtureId
+  | U4FixtureId
+  | U5FixtureId
+  | U6FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -84,6 +94,18 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'receiptUnavailable', label: 'U5 · Receipt unavailable' },
   { id: 'receiptMismatch', label: 'U5 · Receipt mismatch' },
   { id: 'receiptServerOnly', label: 'U5 · Receipt server-only' },
+  { id: 'purchaseUnreserved', label: 'U6 · Purchase unreserved' },
+  { id: 'purchasePendingLock', label: 'U6 · Purchase pending lock' },
+  { id: 'purchaseReservedProtected', label: 'U6 · Purchase reserved protected' },
+  { id: 'purchaseHandmadeSent', label: 'U6 · Purchase handmade sent' },
+  { id: 'purchaseBlockedByVerification', label: 'U6 · Purchase blocked check' },
+  { id: 'purchaseReceivedComplete', label: 'U6 · Purchase received' },
+  { id: 'exitPrompt', label: 'U6 · Exit prompt' },
+  { id: 'exitBlockedAlreadySent', label: 'U6 · Exit blocked sent' },
+  { id: 'exitWithdrawn', label: 'U6 · Exit withdrawn' },
+  { id: 'revisionProtectedUnchanged', label: 'U6 · Revision unchanged' },
+  { id: 'revisionReassignedSealed', label: 'U6 · Revision sealed' },
+  { id: 'protectionHold', label: 'U6 · Protection hold' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -120,7 +142,7 @@ const CONTRAST_PAIRS = [
 ] as const;
 
 function formatIntentLabel(
-  intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent,
+  intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent | PurchaseExitIntent,
 ): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
@@ -426,7 +448,7 @@ export function GalleryApp() {
   const [u5RevealOverride, setU5RevealOverride] = useState<'open' | 'sealed' | null>(null);
 
   const handleIntent = (
-    intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent,
+    intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent | PurchaseExitIntent,
   ) => {
     setLastIntent(formatIntentLabel(intent));
     if (intent.type === 'open-letter') {
@@ -451,6 +473,10 @@ export function GalleryApp() {
   const u4Entry =
     activeView in U4_WISH_WAIT_FIXTURES ? U4_WISH_WAIT_FIXTURES[activeView as U4FixtureId] : null;
   const u5Entry = activeView in U5_REVEAL_FIXTURES ? U5_REVEAL_FIXTURES[activeView as U5FixtureId] : null;
+  const u6Entry =
+    activeView in U6_PURCHASE_EXIT_FIXTURES
+      ? U6_PURCHASE_EXIT_FIXTURES[activeView as U6FixtureId]
+      : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
@@ -483,6 +509,12 @@ export function GalleryApp() {
             />
           ) : (
             <ReceiptDetailsScreen view={u5Entry.view} onIntent={handleIntent} />
+          )
+        ) : u6Entry !== null ? (
+          u6Entry.screen === 'purchase-progress' ? (
+            <PurchaseProgressScreen view={u6Entry.view} onIntent={handleIntent} />
+          ) : (
+            <ExitAndRevisionScreen view={u6Entry.view} onIntent={handleIntent} />
           )
         ) : (
           <U1LetterKitGallery

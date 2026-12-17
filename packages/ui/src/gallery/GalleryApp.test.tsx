@@ -151,4 +151,35 @@ describe('GalleryApp', () => {
     expect(screen.getByText(/The published commitment prefix does not match/i)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches cleanly across U6 purchase and exit/revision fixtures with zero axe violations', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await selectFixture(user, 'U6 · Purchase pending lock');
+    expect(
+      screen.getAllByText('Pending lock — wait before buying').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole('button', { name: 'Locking reservation…' })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U6 · Purchase reserved protected');
+    expect(
+      screen.getAllByText('Protected — locked against repair').length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U6 · Revision sealed');
+    expect(screen.getByText(/Reassigned — sealed:/)).toBeInTheDocument();
+    expect(container.textContent).not.toContain('Frosty Cardamom');
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U6 · Protection hold');
+    expect(screen.getByText(/Protection hold:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U6 · Exit withdrawn');
+    expect(screen.getByText(/Withdrawn:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });
