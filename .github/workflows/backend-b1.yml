@@ -8,7 +8,7 @@ on:
       - 'tests/backend/**'
       - '.github/workflows/backend-b1.yml'
   push:
-    branches: [main, 'feature/11-*']
+    branches: [main, 'feature/**', 'fix/**']
     paths: *backend_paths
 
 permissions:
