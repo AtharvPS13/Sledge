@@ -21,7 +21,10 @@ const termsSchema = z.strictObject({
   settlement: z.enum(['server-only', 'solana-devnet-memo']),
 });
 export type CreateRoom = z.input<typeof termsSchema>;
-export type Seat = { seat: string; subject: string; display: string; active: boolean; readyEpoch: number | null; wish: string[]; avoidSeatIds: string[] };
+export type Seat = {
+  seat: string; subject: string; display: string; active: boolean; readyEpoch: number | null;
+  wish: string[]; avoidSeatIds: string[]; joinedRevision?: number; notice?: RoomVM['self']['notice'];
+};
 export type Edge = { giver: string; receiver: string; assignmentId: string; incomingRef: string; version: number;
   status: 'unseen'|'opened'|'acknowledged'|'reserved'|'bought'|'sent'|'received'; openedVersion: number | null; ackVersion: number | null };
 export type RoomState = {
@@ -29,6 +32,7 @@ export type RoomState = {
   phase: RoomVM['phase']; revision: number; epoch: number; activeVersion: number | null;
   expiresAt: string; seats: Seat[]; pins?: Pins;
   invites?: { id: string; digest: string; emailMac: string; expiresAt: string }[];
+  exitQueue?: string[]; nextActionAt?: string; untrackedPurchase?: boolean;
   confirmBy?: string; edges?: Edge[]; closeReason?: 'complete'|'incomplete';
 };
 export type Item = Record<string, AttributeValue>;
@@ -62,7 +66,10 @@ export function parseState(item: Item | undefined): RoomState {
 export function encodeRoom(state: RoomState): Item {
   const body = JSON.stringify(state);
   if (Buffer.byteLength(body, 'utf8') > 120 * 1024) throw new RoomError('INVALID');
-  return { ...roomKey(state.id), state: str(body), revision: num(state.revision), expiresAt: str(state.expiresAt),
+  const due = state.nextActionAt;
+  return { ...roomKey(state.id), state: str(body),
+    ...(due ? { duePK: str('REPAIR'), dueSK: str(due + '#' + state.id) } : {}),
+    revision: num(state.revision), expiresAt: str(state.expiresAt),
     purgeAtEpoch: num(Math.floor(Date.parse(state.expiresAt) / second)) };
 }
 
@@ -82,7 +89,8 @@ export function project(state: RoomState, subject: string, now: number) {
     openAt: t.openAt, giftMode: t.giftMode, mode: t.settlement,
     ...(state.pins ? { pins: state.pins } : {}),
     summary: { active: active.length, ready: active.filter(ready).length },
-    self: { seat: self?.seat ?? null, ready: !!self && ready(self), notice: null },
+    self: { seat: self?.seat ?? null, ready: !!self && ready(self),
+      notice: state.phase === 'active' || state.phase === 'hold' ? self?.notice ?? null : null },
   };
   const preDraw = state.phase === 'open' || state.phase === 'confirming';
   const incoming = state.phase === 'active' && self && state.edges?.find(e => e.receiver === self.seat && e.version === state.activeVersion && e.status === 'sent');

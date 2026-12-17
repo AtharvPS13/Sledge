@@ -16,7 +16,7 @@ function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   if (!r.success) throw new RoomError('INVALID');
   return r.data;
 }
-function close(state: RoomState, now: number, reason: 'complete'|'incomplete') {
+export function close(state: RoomState, now: number, reason: 'complete'|'incomplete') {
   state.phase = 'closed'; state.closeReason = reason;
   state.expiresAt = new Date(Math.min(Date.parse(state.expiresAt),now+7*86_400_000)).toISOString();
   // Never drop or release a protected edge on close.
@@ -42,6 +42,8 @@ export function createProgressService(client:DynamoDBClient,TableName:string,clo
       if (edge.openedVersion!==body.version || edge.status==='unseen') throw new RoomError('PAUSED');
       if (action==='ack') {
         edge.ackVersion=body.version;
+        const seat=state.seats.find(s=>s.seat===edge.giver);
+        if(seat?.notice?.version===body.version)delete seat.notice;
         if(edge.status==='opened')edge.status='acknowledged';
       } else {
         if (edge.ackVersion!==body.version) throw new RoomError('PAUSED');

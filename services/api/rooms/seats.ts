@@ -126,7 +126,7 @@ export function createSeatService(client: DynamoDBClient, TableName: string,
           if (state.owner === p.subject || state.seats.some(s => s.subject === p.subject)) throw new RoomError('UNAVAILABLE');
           const active = state.seats.filter(s => s.active);
           if (active.length >= 12 || active.some(s => s.display.toLowerCase() === body.alias.toLowerCase())) throw new RoomError('UNAVAILABLE');
-          state.seats.push({ seat: id(), subject: p.subject, display: body.alias, active: true, readyEpoch: null,
+          state.seats.push({ joinedRevision: state.revision + 1, seat: id(), subject: p.subject, display: body.alias, active: true, readyEpoch: null,
             wish: [], avoidSeatIds: [] });
           state.epoch++;
           state.invites = state.invites!.filter(i => i !== ref);
