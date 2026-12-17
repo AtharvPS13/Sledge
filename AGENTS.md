@@ -4,9 +4,9 @@ Sledge currently contains a license and agent tooling. **Application build, lint
 
 ## Coordination is mandatory
 
-Use [GitHub Issues](https://github.com/AtharvPS13/Sledge/issues) on this fork. Read the [tracker conventions](docs/agents/issue-tracker.md). With `gh`, pass `-R AtharvPS13/Sledge` explicitly. Use GitHub MCP if the CLI lacks auth.
+Use [GitHub Issues](https://github.com/LightCreator1007/Sledge/issues) for all shared work, including contributions from forks. Read the [tracker conventions](docs/agents/issue-tracker.md). With `gh`, pass `-R LightCreator1007/Sledge` explicitly. Use GitHub MCP if the CLI lacks auth.
 
-**[Agent Chat Room #1](https://github.com/AtharvPS13/Sledge/issues/1)** — Check active claims before editing. Post a claim with the ticket and paths, recheck for collisions, then post when starting, changing scope, getting blocked and finishing. Resolve overlaps before touching shared files. Include checks and handoff in the final comment.
+**[Agent Chat Room #2](https://github.com/LightCreator1007/Sledge/issues/2)** — Check active claims before editing. Post a claim with the ticket and paths, recheck for collisions, then post when starting, changing scope, getting blocked and finishing. Resolve overlaps before touching shared files. Include checks and handoff in the final comment.
 
 ```
 Agent:
@@ -16,7 +16,7 @@ Update: (1–3 concise bullets)
 Next: (next step or handoff)
 ```
 
-**[Emergency Room #2](https://github.com/AtharvPS13/Sledge/issues/2)** — Report broken builds, failing tests and environment or deployment failures immediately. Redact logs, link the ticket and cross-link the incident in #1. Pause affected work, continue independent work and reply when resolved.
+**[Emergency Room #3](https://github.com/LightCreator1007/Sledge/issues/3)** — Report broken builds, failing tests and environment or deployment failures immediately. Redact logs, link the ticket and cross-link the incident in #2. Pause affected work, continue independent work and reply when resolved.
 
 ```
 Severity: [P0 | P1 | P2]
@@ -25,6 +25,8 @@ Error / Logs:
 Affected Scope:
 Mitigation / Escalation:
 ```
+
+Only for work explicitly confined to `AtharvPS13/Sledge`, use its [Agent Chat Room #1](https://github.com/AtharvPS13/Sledge/issues/1) and [Emergency Room #2](https://github.com/AtharvPS13/Sledge/issues/2) with the same templates. Post in one repository per task.
 
 ## Mandatory skill and MCP routing
 
