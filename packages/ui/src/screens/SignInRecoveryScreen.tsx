@@ -10,8 +10,12 @@ export interface SignInRecoveryScreenProps {
   onIntent?: (intent: SignInRecoveryIntent) => void;
 }
 
+function normalizeNonNegativeInt(value: number, fallback = 0): number {
+  return Number.isFinite(value) ? Math.max(0, Math.floor(value)) : fallback;
+}
+
 function formatCooldown(totalSeconds: number): string {
-  const clamped = Math.max(0, Math.floor(totalSeconds));
+  const clamped = normalizeNonNegativeInt(totalSeconds, 0);
   const minutes = Math.floor(clamped / 60);
   const seconds = clamped % 60;
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
@@ -154,7 +158,9 @@ export function SignInRecoveryScreen({ view, onIntent }: SignInRecoveryScreenPro
       );
 
     case 'quota-cooldown': {
-      const remaining = Math.max(0, Math.floor(view.cooldownSecondsRemaining));
+      const remaining = normalizeNonNegativeInt(view.cooldownSecondsRemaining, 0);
+      const attemptsUsed = normalizeNonNegativeInt(view.attemptsUsed, 0);
+      const attemptsLimit = normalizeNonNegativeInt(view.attemptsLimit, 0);
       const canRetry = remaining === 0;
       const formattedCooldown = formatCooldown(remaining);
 
@@ -184,7 +190,7 @@ export function SignInRecoveryScreen({ view, onIntent }: SignInRecoveryScreenPro
               <div className="flex flex-col gap-0.5">
                 <dt className="text-sm leading-5 text-pine/85">Attempts used</dt>
                 <dd className="tabular-nums text-base leading-6 font-medium text-pine">
-                  {view.attemptsUsed} of {view.attemptsLimit}
+                  {attemptsUsed} of {attemptsLimit}
                 </dd>
               </div>
               {view.inboxHint ? (

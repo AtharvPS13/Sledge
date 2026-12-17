@@ -129,5 +129,8 @@ describe('WelcomeScreen', () => {
     await user.click(screen.getByRole('button', { name: 'Retry loading letters' }));
     expect(onIntent).toHaveBeenCalledWith({ type: 'retry-load' });
     expect(await axe(container)).toHaveNoViolations();
+
+    rerender(<WelcomeScreen view={{ kind: 'loading', skeletonCount: Number.NaN }} onIntent={onIntent} />);
+    expect(container.querySelectorAll('[aria-busy="true"] [aria-hidden="true"] .sledge-fold')).toHaveLength(2);
   });
 });

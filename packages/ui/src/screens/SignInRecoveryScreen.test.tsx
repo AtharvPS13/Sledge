@@ -76,6 +76,20 @@ describe('SignInRecoveryScreen', () => {
     await user.click(readyRetry);
     expect(onIntent).toHaveBeenCalledWith({ type: 'retry-resend' });
     expect(await axe(container)).toHaveNoViolations();
+
+    rerender(
+      <SignInRecoveryScreen
+        view={{
+          kind: 'quota-cooldown',
+          cooldownSecondsRemaining: Number.NaN,
+          attemptsUsed: Number.NaN,
+          attemptsLimit: Number.POSITIVE_INFINITY,
+        }}
+        onIntent={onIntent}
+      />,
+    );
+    expect(screen.getByText('00:00')).toHaveClass('tabular-nums');
+    expect(screen.getByText('0 of 0')).toHaveClass('tabular-nums');
   });
 
   it('renders expired-session and callback-mismatch recovery states without inputs', async () => {

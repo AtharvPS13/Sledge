@@ -176,7 +176,8 @@ function RoomSummaryCard({
 }
 
 function LoadingSkeleton({ skeletonCount = 2 }: { skeletonCount?: number }) {
-  const cardCount = Math.min(4, Math.max(1, Math.floor(skeletonCount)));
+  const safeCount = Number.isFinite(skeletonCount) ? Math.floor(skeletonCount) : 2;
+  const cardCount = Math.min(4, Math.max(1, safeCount));
 
   return (
     <div aria-busy="true" className="flex flex-col gap-6">
