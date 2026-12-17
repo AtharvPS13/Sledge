@@ -37,3 +37,36 @@ curl -i -X POST -H 'If-Match: "0"' http://127.0.0.1:3001/fixture
 ```
 
 Use the quoted ETag returned by GET. A fresh fixture starts at revision 0. One POST advances it to 1. Reusing the old tag returns 412. Missing or expired fixtures return 404 on GET. Writes require a current revision and an unexpired row. The integration tests use a separate ephemeral port.
+
+## Staging SAM assembly (B9 / #33)
+
+The existing `template.yaml` provisions the table; `auth.yaml` provisions managed Cognito. `infra/api.yaml` connects their outputs to Node 24 API Gateway JWT authorization and two Lambda entrypoints. The HTTP transport independently verifies access JWTs and conditionally creates a minimal profile after verification; disabled profiles are never overwritten. Configure an exact HTTPS static origin, a pinned Cognito domain and an existing SSM SecureString containing a canonical base64url-encoded 32-byte MAC key under `/sledge/<stage>/invite-mac`. Do not put secret values in templates, Vite config, shell history or PRs. The scheduler is disabled by default; its private handler requires the fixed maintenance event and does not read the MAC secret. Liveness at /v1/health checks only the runtime, not database or parameter readiness.
+
+From the repository root:
+
+```sh
+SAM_CLI_TELEMETRY=0 AWS_EC2_METADATA_DISABLED=true sam validate --lint -t infra/api.yaml --region ap-south-1
+sam build -t infra/api.yaml
+python -B -m unittest discover -s tests/backend -v
+```
+
+The B9 SAM assembly workflow invokes the built API Lambda locally with the checked-in synthetic health event. It uses fake parameters only, no SSM read, no cloud write. The Room transactions workflow separately exercises real loopback HTTP, actual DynamoDB Local transactions and maintenance recovery with synthetic signed JWTs. SAM local invocation needs Docker. Run it with the synthetic overrides in the workflow if Docker is available. Do not claim a cloud deployment from these checks.
+
+### Review-only IAM candidates
+
+**Policy was NOT validated — manual review required before attachment.** IAM Policy Autopilot 0.5.0 generated baseline actions for the SDK call sites. Generate again from updated source, then narrow the baseline using the review script. Example commands (all arguments are placeholders for an explicitly approved staging environment; no role is created or attached):
+
+```sh
+DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@0.5.0 generate-policies services/api/rooms/{rooms,commands,seats,draw,progress,repair,privacy,transport,lambda}.ts --pretty > /tmp/sledge-api-baseline.json
+DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@0.5.0 generate-policies services/publisher/settlement.ts --pretty > /tmp/sledge-publisher-baseline.json
+python infra/iam-review.py --api-baseline /tmp/sledge-api-baseline.json --publisher-baseline /tmp/sledge-publisher-baseline.json --account "$APPROVED_ACCOUNT" --region ap-south-1 --table "$TABLE_NAME" --stack "$STACK_NAME" --parameter "$INVITE_MAC_PARAMETER" --kms-key "$INVITE_KMS_KEY_ID" --output /tmp/sledge-review
+for policy in /tmp/sledge-review/*.json; do
+  aws accessanalyzer validate-policy --policy-document "file://$policy" --policy-type IDENTITY_POLICY --region ap-south-1
+done
+```
+
+Inspect all findings, confirm trust policies limited to Lambda, simulate both allow and deny actions with the real account/resource ARNs, and approve the execution roles separately. The API role may get its own MAC SecureString with a dedicated KMS key; it has no Scan or publisher signer access. The maintenance role may Scan for bounded cleanup, but has no parameter access. The publisher candidate only covers the existing settlement worker's J# writes and the DUE index query; a future authorized signing adapter needs a separate secret-review step. The API stack receives distinct already-reviewed API and maintenance role ARNs and creates no IAM roles. Live policy validation, role creation, signing and deployment are not part of local CI.
+
+### Budget and deployment gate
+
+Use an approved account in ap-south-1, approved reviewed roles, existing Cognito pool, table, dedicated invite KMS/parameter and static HTTPS origin. The template caps API concurrency at five and HTTP API throttle at 10 requests/second (30 burst); maintenance concurrency is one and scheduling starts disabled. Log groups retain seven days. These settings reduce risk but do not cap spend. Estimate requests, Lambda duration, DynamoDB transaction item sizes, Cognito active users, SSM/KMS requests, hosting, logging and egress with the regional pricing calculator. A minute schedule adds up to 1,440 invocations/day per enabled environment. Set the agreed budget alert (proposal: $5) and check account plan/credits before enablement. No paid upgrade, deployment, scheduling or Cognito deletion command has been run. Authorized IdP removal and publisher configuration are separate gates.

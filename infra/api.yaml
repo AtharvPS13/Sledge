@@ -1,0 +1,157 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Sledge server-only staging API and private recovery. Requires pre-reviewed execution roles.
+Parameters:
+  TableName:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9_.-]{3,255}$'
+  ApiRoleArn:
+    Type: String
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$'
+  MaintenanceRoleArn:
+    Type: String
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$'
+  UserPoolId:
+    Type: String
+    AllowedPattern: '^[a-z]{2}-[a-z]+-[0-9]_[A-Za-z0-9]+$'
+  ClientId:
+    Type: String
+    AllowedPattern: '^[a-z0-9]+$'
+  HostedOrigin:
+    Type: String
+    AllowedPattern: '^https://[a-z0-9-]+\.auth\.[a-z0-9-]+\.amazoncognito\.com$'
+  AllowedOrigin:
+    Type: String
+    AllowedPattern: '^https://[A-Za-z0-9.-]+$'
+  InviteMacParameter:
+    Type: String
+    AllowedPattern: '^/sledge/[a-z0-9-]+/invite-mac$'
+  StewardSubjects:
+    Type: String
+    Default: ''
+    AllowedPattern: '^([A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128})*)?$'
+  EnableMaintenance:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+
+Rules:
+  SeparateExecutionRoles:
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ApiRoleArn, !Ref MaintenanceRoleArn]]
+        AssertDescription: API and maintenance roles must be different.
+
+Globals:
+  Function:
+    Runtime: nodejs24.x
+    CodeUri: ..
+    MemorySize: 256
+    Architectures: [x86_64]
+    Environment:
+      Variables:
+        STAGE: staging
+        TABLE_NAME: !Ref TableName
+        USER_POOL_ID: !Ref UserPoolId
+        CLIENT_ID: !Ref ClientId
+        HOSTED_ORIGIN: !Ref HostedOrigin
+        ALLOWED_ORIGIN: !Ref AllowedOrigin
+        INVITE_MAC_PARAMETER: !Ref InviteMacParameter
+        STEWARDS: !Ref StewardSubjects
+
+Resources:
+  Gateway:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: '$default'
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 30
+        ThrottlingRateLimit: 10
+      CorsConfiguration:
+        AllowOrigins: [!Ref AllowedOrigin]
+        AllowMethods: [GET, POST, PUT, DELETE, OPTIONS]
+        AllowHeaders: [authorization, content-type, if-match, idempotency-key]
+      Auth:
+        DefaultAuthorizer: Cognito
+        Authorizers:
+          Cognito:
+            JwtConfiguration:
+              issuer: !Sub 'https://cognito-idp.${AWS::Region}.amazonaws.com/${UserPoolId}'
+              audience: [!Ref ClientId]
+            IdentitySource: '$request.header.Authorization'
+            AuthorizationScopes: [openid]
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-api'
+      Handler: handler.http
+      Timeout: 10
+      Role: !Ref ApiRoleArn
+      ReservedConcurrentExecutions: 5
+      Events:
+        Rooms:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Gateway
+            Path: /v1/{proxy+}
+            Method: ANY
+            PayloadFormatVersion: '2.0'
+        Health:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Gateway
+            Path: /v1/health
+            Method: GET
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: NONE
+        Preflight:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref Gateway
+            Path: /v1/{proxy+}
+            Method: OPTIONS
+            PayloadFormatVersion: '2.0'
+            Auth:
+              Authorizer: NONE
+
+  MaintenanceFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-maintenance'
+      Handler: handler.maintenance
+      Timeout: 55
+      Role: !Ref MaintenanceRoleArn
+      ReservedConcurrentExecutions: 1
+      Events:
+        Minute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            Enabled: !If [MaintenanceEnabled, true, false]
+            Input: '{"kind":"maintenance"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+              MaximumEventAgeInSeconds: 60
+
+  ApiLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-api'
+      RetentionInDays: 7
+  MaintenanceLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-maintenance'
+      RetentionInDays: 7
+
+Conditions:
+  MaintenanceEnabled: !Equals [!Ref EnableMaintenance, 'true']
+
+Outputs:
+  ApiOrigin:
+    Value: !Sub 'https://${Gateway}.execute-api.${AWS::Region}.amazonaws.com'

@@ -1,0 +1,59 @@
+name: B9 SAM assembly
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &paths
+      - 'infra/**'
+      - 'services/api/**'
+      - 'services/publisher/**'
+      - 'packages/contracts/**'
+      - 'packages/matching/**'
+      - 'tests/backend/**'
+      - 'Makefile'
+      - '.github/workflows/backend-sam.yml'
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  sam:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      AWS_EC2_METADATA_DISABLED: 'true'
+      SAM_CLI_TELEMETRY: '0'
+      AWS_REGION: ap-south-1
+      AWS_ACCESS_KEY_ID: local
+      AWS_SECRET_ACCESS_KEY: local
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install aws-sam-cli==1.175.0 PyYAML==6.0.3
+      - run: sam validate --lint --region ap-south-1 --template-file infra/api.yaml
+      - run: python -B -m unittest discover -s tests/backend -v
+      - run: sam build --template-file infra/api.yaml
+      - name: Local SAM liveness with synthetic settings (no cloud operations)
+        run: |
+          sam local invoke ApiFunction -t .aws-sam/build/template.yaml -e tests/backend/sam_health.json \
+            --region ap-south-1 --parameter-overrides \
+            TableName=sledge-fixture ApiRoleArn=arn:aws:iam::000000000000:role/fixture-api \
+            MaintenanceRoleArn=arn:aws:iam::000000000000:role/fixture-maintenance \
+            UserPoolId=ap-south-1_fixture ClientId=fixture \
+            HostedOrigin=https://fixture.auth.ap-south-1.amazoncognito.com AllowedOrigin=https://sledge.example.test \
+            InviteMacParameter=/sledge/staging/invite-mac > /tmp/sledge-sam-response.json
+          python - <<'PY'
+          import json
+          with open('/tmp/sledge-sam-response.json') as f:
+              response = json.load(f)
+          assert response['statusCode'] == 200
+          assert json.loads(response['body']) == {'ok': True}
+          assert response['headers']['cache-control'] == 'private, no-store'
+          PY

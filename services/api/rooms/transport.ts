@@ -41,12 +41,24 @@ async function json(req: Request): Promise<unknown> {
 type Log = { requestId: string; action: string; status: number; latencyMs: number };
 export function createTransport(client: DynamoDBClient, TableName: string,
   options: { cognito: CognitoSettings; allowedOrigin: string; emailMacKey: Uint8Array;
-    stewards?: readonly string[]; fetchUserInfo?: typeof fetch; log?: (entry: Log) => void }) {
+    stewards?: readonly string[]; provisionProfiles?: boolean; fetchUserInfo?: typeof fetch; log?: (entry: Log) => void }) {
   const origin = new URL(options.allowedOrigin);
   if (origin.protocol !== 'https:' || origin.origin !== options.allowedOrigin) throw new Error('Invalid static origin');
   const { get } = createRoomCommands(client, TableName);
   const auth = createPrincipalAdapter(options.cognito, async subject => {
-    const profile = await get(key('U#' + subject, 'PROFILE'));
+    const Key = key('U#' + subject, 'PROFILE');
+    let profile = await get(Key);
+    // This callback runs only after signature, issuer, audience, scope and expiry checks.
+    // Never recreate a disabled tombstone, including during concurrent first sign-ins.
+    if (!profile && options.provisionProfiles === true) {
+      try {
+        await client.send(new PutItemCommand({ TableName, Item: { ...Key, disabled: { BOOL: false }, sessionCutoff: num(0) },
+          ConditionExpression: 'attribute_not_exists(PK)' }));
+      } catch (error) {
+        if (!(error instanceof ConditionalCheckFailedException)) throw error;
+      }
+      profile = await get(Key);
+    }
     return { disabled: profile?.disabled?.BOOL !== false, sessionCutoff: Number(profile?.sessionCutoff?.N) };
   }, options.fetchUserInfo);
   const rooms = createRoomService(client, TableName), seats = createSeatService(client, TableName, { emailMacKey: options.emailMacKey });
@@ -146,8 +158,15 @@ export function createTransport(client: DynamoDBClient, TableName: string,
     }
   }
 
+  const maintenance = createMaintenance(client, TableName);
+  return { handle, maintenance, verifier: auth.verifier };
+}
+
+export function createMaintenance(client: DynamoDBClient, TableName: string) {
+  const { get } = createRoomCommands(client, TableName);
+  const repair = createRepairService(client, TableName), privacy = createPrivacyService(client, TableName);
   // Invoke from the private scheduler only; never dispatch based on an HTTP path or body.
-  async function maintenance() {
+  return async function maintenance() {
     const Key = key('SYS#MAINT', 'CURSOR'), before = await get(Key);
     const revision = Number(before?.revision?.N ?? 0);
     const [repairCursor, accountCursor, expiryCursor] = [
@@ -165,6 +184,5 @@ export function createTransport(client: DynamoDBClient, TableName: string,
       if (error instanceof ConditionalCheckFailedException) return false;
       throw error;
     }
-  }
-  return { handle, maintenance, verifier: auth.verifier };
+  };
 }
