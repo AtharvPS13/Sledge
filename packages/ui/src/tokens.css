@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --color-pine: #14352F;
+  --color-paper: #FFF9E9;
+  --color-wax: #A72338;
+  --color-brass: #F7CB66;
+  --color-mist: #DCECE9;
+
+  --font-sans: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", system-ui, -apple-system, sans-serif;
+  --font-greeting: Georgia, "Times New Roman", serif;
+
+  --radius-fold: 12px;
+  --motion-flap: 220ms;
+  --motion-slide: 160ms;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-paper);
+    color: var(--color-pine);
+    font-family: var(--font-sans);
+    scroll-padding-bottom: 6.5rem;
+    -webkit-tap-highlight-color: rgb(20 53 47 / 0.14);
+  }
+
+  @media (pointer: fine) {
+    html {
+      overscroll-behavior: none;
+    }
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background-color: var(--color-paper);
+    color: var(--color-pine);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    overflow-x: clip;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-wax);
+    outline-offset: 2px;
+  }
+
+  [data-surface="pine"] :focus-visible,
+  [data-surface="pine"]:focus-visible {
+    outline-color: var(--color-brass);
+  }
+
+  dialog::backdrop {
+    background-color: rgb(20 53 47 / 0.62);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* Post-office perforated divider and folded paper surface utilities */
+.sledge-fold {
+  border-radius: var(--radius-fold);
+  border: 1.5px solid rgb(20 53 47 / 0.24);
+  background-color: var(--color-paper);
+}
+
+.sledge-perforated {
+  border-top: 2px dashed rgb(20 53 47 / 0.28);
+}
+
+/* Static landing snowfall dot texture only; never animated or placed over forms/proofs */
+.sledge-landing-texture {
+  background-image:
+    radial-gradient(circle at 18px 18px, rgb(20 53 47 / 0.06) 1.5px, transparent 1.5px),
+    radial-gradient(circle at 46px 38px, rgb(167 35 56 / 0.04) 1px, transparent 1px);
+  background-size: 64px 56px;
+}

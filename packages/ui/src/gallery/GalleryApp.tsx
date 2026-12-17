@@ -1,0 +1,308 @@
+import { useState } from 'react';
+import {
+  Amount,
+  Body,
+  Button,
+  CheckboxField,
+  ConfirmDialog,
+  contrastRatio,
+  DateLine,
+  Display,
+  Greeting,
+  Heading,
+  isAaTextAccessible,
+  LetterShell,
+  Notice,
+  PALETTE,
+  Secondary,
+  Stamp,
+  TextArea,
+  TextField,
+} from '../index';
+
+const CONTRAST_PAIRS = [
+  {
+    name: 'Pine on Paper',
+    fg: PALETTE.pine,
+    bg: PALETTE.paper,
+    usage: 'Primary letter ink and body copy',
+  },
+  {
+    name: 'Wax on Paper',
+    fg: PALETTE.wax,
+    bg: PALETTE.paper,
+    usage: 'Postmark accents, alerts, and inline errors',
+  },
+  {
+    name: 'Brass on Pine',
+    fg: PALETTE.brass,
+    bg: PALETTE.pine,
+    usage: 'Protected badges and focus rings on Pine',
+  },
+  {
+    name: 'Pine on Mist',
+    fg: PALETTE.pine,
+    bg: PALETTE.mist,
+    usage: 'Audience hints and calm status banners',
+  },
+  {
+    name: 'Brass on Paper (Banned)',
+    fg: PALETTE.brass,
+    bg: PALETTE.paper,
+    usage: 'Banned for text; sample shows Pine text instead',
+  },
+] as const;
+
+export function GalleryApp() {
+  const [alias, setAlias] = useState('Thiruvananthapuram-Venkateshwaran · Åsa Østergaard');
+  const [wish, setWish] = useState('Wool socks in forest green, or a paperback mystery.');
+  const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [showError, setShowError] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+  const aliasError =
+    showError || alias.trim().length === 0
+      ? 'Enter a display name your friends will recognise.'
+      : undefined;
+
+  return (
+    <LetterShell
+      brandSubtitle="U1 · Letter kit gallery"
+      headerActions={
+        <>
+          <Button
+            variant="ghost"
+            onClick={() => {
+              document.getElementById('contrast-heading')?.scrollIntoView({ behavior: 'smooth' });
+              setStatusMessage('Jumped to contrast matrix.');
+            }}
+          >
+            Palette
+          </Button>
+          <Button
+            variant="secondary"
+            onClick={() => setIsBusy((prev) => !prev)}
+            busy={isBusy}
+            busyLabel="Checking…"
+          >
+            Check busy state
+          </Button>
+        </>
+      }
+      aside={
+        <section aria-labelledby="schedule-heading" className="sledge-fold flex flex-col gap-4 p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <Heading as="h2" id="schedule-heading">
+                Room terms
+              </Heading>
+              <Secondary className="mt-1 text-pine/85">Fixture preview only</Secondary>
+            </div>
+            <Stamp dateLabel="22 DEC" officeLabel="SLEDGE POST" />
+          </div>
+
+          <dl className="sledge-perforated flex flex-col gap-3 pt-4 text-base leading-6">
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm leading-5 text-pine/85">Gift budget</dt>
+              <dd>
+                <Amount amountInr={700} suffix="incl. shipping" />
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm leading-5 text-pine/85">Zero-cost room</dt>
+              <dd>
+                <Amount amountInr={0} />
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm leading-5 text-pine/85">Send by</dt>
+              <dd>
+                <DateLine value="2026-12-22T12:30:00Z" includeTime />
+              </dd>
+            </div>
+          </dl>
+
+          <div className="sledge-perforated flex flex-col gap-3 pt-4">
+            <Stamp dateLabel="SEALED" officeLabel="WINTER OFFICE" variant="wax-seal" decorative />
+            <Secondary className="text-pine/85">
+              Zero router, API, auth, or secrets in this standalone gallery.
+            </Secondary>
+          </div>
+        </section>
+      }
+      stickyAction={
+        <>
+          <Secondary className="text-pine/90">
+            Keyboard: Tab, Shift+Tab, Enter, Space, and Escape.
+          </Secondary>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setShowError((prev) => !prev)}>
+              {showError ? 'Clear sample error' : 'Preview field error'}
+            </Button>
+            <Button variant="wax" onClick={() => setDialogOpen(true)}>
+              Confirm action
+            </Button>
+          </div>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-8">
+        <section aria-labelledby="gallery-hero" className="sledge-fold flex flex-col gap-4 p-6">
+          <Display id="gallery-hero">Winter post office letter kit</Display>
+          <Greeting>Dear friend across the snow,</Greeting>
+          <Body measure>
+            Somewhere, a friend wrote this for you. This standalone gallery verifies contrast,
+            keyboard focus order, safe-area sticky controls, and accessible form semantics across
+            mobile and desktop viewports.
+          </Body>
+          {statusMessage ? (
+            <Notice tone="info" verb="Updated">
+              {statusMessage}
+            </Notice>
+          ) : null}
+        </section>
+
+        <section aria-labelledby="notices-heading" className="flex flex-col gap-3">
+          <Heading id="notices-heading">Status notices</Heading>
+          <Notice tone="info" verb="Ready">
+            Your wish note stays private until your giver opens their letter.
+          </Notice>
+          <Notice
+            tone="protected"
+            verb="Protected"
+            action={
+              <Button variant="brass" onClick={() => setStatusMessage('Protection details viewed.')}>
+                View receipt
+              </Button>
+            }
+          >
+            This assignment is locked before purchase.
+          </Notice>
+          <Notice tone="warning" verb="Check">
+            Dates changed by the host need your review before shopping.
+          </Notice>
+          <Notice tone="hold" verb="Hold">
+            Shopping is paused until the room resolves a withdrawal.
+          </Notice>
+        </section>
+
+        <section aria-labelledby="fields-heading" className="sledge-fold flex flex-col gap-5 p-6">
+          <Heading id="fields-heading">Fields and actions</Heading>
+
+          <TextField
+            name="display-name"
+            label="Your room name"
+            value={alias}
+            onChange={(event) => setAlias(event.target.value)}
+            required
+            placeholder="e.g. Meera K…"
+            audience={{
+              audience: 'shared',
+              text: 'Shown to everyone in this exchange room.',
+            }}
+            hint="Long multilingual names wrap cleanly without clipping."
+            error={aliasError}
+          />
+
+          <TextArea
+            name="wish-note"
+            label="Gift note"
+            value={wish}
+            onChange={(event) => setWish(event.target.value)}
+            placeholder="Tea, warm socks, or a book under ₹700…"
+            audience={{
+              audience: 'private',
+              text: 'Only your matched giver sees this after the draw.',
+            }}
+            hint="Paste links or notes freely; paste is never blocked."
+          />
+
+          <CheckboxField
+            name="consent"
+            label="I understand my commitment"
+            hint="Single-target checkbox row with at least 48 px height."
+            checked={acceptedTerms}
+            onChange={(event) => setAcceptedTerms(event.target.checked)}
+            audience={{
+              audience: 'host',
+              text: 'Host sees readiness status only, never your secrets.',
+            }}
+          />
+
+          <div className="flex flex-wrap gap-3 pt-1">
+            <Button variant="primary" onClick={() => setStatusMessage('Draft saved locally.')}>
+              Save draft
+            </Button>
+            <Button variant="secondary" onClick={() => setIsBusy((prev) => !prev)}>
+              Toggle busy header
+            </Button>
+            <Button
+              variant="wax"
+              onClick={() => setDialogOpen(true)}
+              busy={isBusy}
+              busyLabel="Opening…"
+            >
+              Open confirmation
+            </Button>
+          </div>
+        </section>
+
+        <section aria-labelledby="contrast-heading" className="sledge-fold flex flex-col gap-4 p-6">
+          <Heading id="contrast-heading">Palette and WCAG AA contrast</Heading>
+          <Secondary className="text-pine/85">
+            Calculated directly from the kit contrast helper. Brass text on Paper is banned.
+          </Secondary>
+
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {CONTRAST_PAIRS.map((pair) => {
+              const ratio = contrastRatio(pair.fg, pair.bg);
+              const passes = isAaTextAccessible(pair.fg, pair.bg);
+              return (
+                <li
+                  key={pair.name}
+                  className="flex flex-col justify-between gap-2 rounded-[12px] border border-pine/25 bg-paper p-4"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{pair.name}</span>
+                    <span className="tabular-nums text-sm font-medium">
+                      {ratio.toFixed(2)}:1 · {passes ? 'AA pass' : 'Banned'}
+                    </span>
+                  </div>
+                  <div
+                    className="rounded-[8px] border border-pine/20 px-3 py-2 text-sm font-medium"
+                    style={{
+                      backgroundColor: pair.bg,
+                      color: passes ? pair.fg : PALETTE.pine,
+                    }}
+                  >
+                    {passes ? 'Sample readable text' : 'Pine fallback (Brass text banned here)'}
+                  </div>
+                  <Secondary className="text-pine/85">{pair.usage}</Secondary>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+
+      <ConfirmDialog
+        open={dialogOpen}
+        title="Confirm room confirmation?"
+        description="Pressing Escape or choosing Keep as is restores focus to the button you activated."
+        confirmLabel="Confirm now"
+        cancelLabel="Keep as is"
+        tone="wax"
+        onConfirm={() => {
+          setDialogOpen(false);
+          setStatusMessage('Confirmed in gallery preview.');
+        }}
+        onCancel={() => {
+          setDialogOpen(false);
+          setStatusMessage('Cancelled; focus restored.');
+        }}
+      />
+    </LetterShell>
+  );
+}
