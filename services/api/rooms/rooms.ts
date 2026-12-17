@@ -22,15 +22,18 @@ const termsSchema = z.strictObject({
 });
 export type CreateRoom = z.input<typeof termsSchema>;
 export type Seat = { seat: string; subject: string; display: string; active: boolean; readyEpoch: number | null; wish: string[]; avoidSeatIds: string[] };
+export type Edge = { giver: string; receiver: string; assignmentId: string; incomingRef: string; version: number;
+  status: 'unseen'|'opened'|'acknowledged'|'reserved'|'bought'|'sent'|'received'; openedVersion: number | null; ackVersion: number | null };
 export type RoomState = {
   id: string; owner: string; terms: z.output<typeof termsSchema>; termsDigest: string;
   phase: RoomVM['phase']; revision: number; epoch: number; activeVersion: number | null;
   expiresAt: string; seats: Seat[]; pins?: Pins;
   invites?: { id: string; digest: string; emailMac: string; expiresAt: string }[];
+  confirmBy?: string; edges?: Edge[];
 };
 export type Item = Record<string, AttributeValue>;
 export class RoomError extends Error {
-  readonly code: 'INVALID'|'UNAUTHENTICATED'|'UNAVAILABLE'|'EXPIRED'|'KEY_REUSED'|'RETRY'|'PAUSED'|'STALE'|'FORBIDDEN'|'RATE_LIMITED';
+  readonly code: 'INVALID'|'UNAUTHENTICATED'|'UNAVAILABLE'|'EXPIRED'|'KEY_REUSED'|'RETRY'|'PAUSED'|'STALE'|'FORBIDDEN'|'RATE_LIMITED'|'INFEASIBLE'|'LOCKED';
   constructor(code: RoomError['code']) { super(code); this.code = code; }
 }
 export function validPrincipal(p: Principal) {
