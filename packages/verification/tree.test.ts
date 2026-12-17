@@ -70,9 +70,9 @@ test('§15 roots, public tuples and all 19 directed paths match the frozen draws
 
 test('live salts rotate across draws and unchanged edges on repair', () => {
   const first = buildTree(initial)
-  const retry = buildTree(initial)
+  const separateDraw = buildTree(initial)
   const second = buildTree({ handle, version: 2, previousRoot: first.job.root, edges: repaired })
-  const all = [...first.witnesses, ...retry.witnesses, ...second.witnesses]
+  const all = [...first.witnesses, ...separateDraw.witnesses, ...second.witnesses]
   assert.equal(new Set(all.map(w => w.salt)).size, 29)
   for (const w of all) {
     assert.equal(bytes(w.salt).length, 32)
@@ -106,6 +106,13 @@ test('reject malformed trees before committing any private data', () => {
   for (const patch of bad) {
     assert.throws(() => buildTree({ ...initial, ...patch } as typeof initial))
   }
+})
+
+test('a public handle cannot expose a seat and arrays cannot carry extra fields', () => {
+  assert.throws(() => buildTree({ ...initial, handle: id(2) }))
+  assert.throws(() => buildTree({ ...initial, edges: Object.assign([...edges], { wish: 'private' }) }))
+  const pair = Object.assign([id(1), id(4)] as const, { salt: zero })
+  assert.throws(() => buildTree({ ...initial, edges: [pair, ...edges.slice(1)] }))
 })
 
 test('only canonical public fields and exact lowercase ASCII records are accepted', () => {
