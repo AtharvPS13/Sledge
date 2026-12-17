@@ -22,14 +22,18 @@ import {
   TermsEditorScreen,
   TextArea,
   TextField,
+  WaitingProgressScreen,
   WelcomeScreen,
+  WishAndVetoScreen,
   type EntryIntent,
   type RoomSetupIntent,
+  type WishWaitIntent,
 } from '../index';
 import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
 import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
+import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
 
-type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId;
+type GalleryViewId = 'u1-letter-kit' | U2FixtureId | U3FixtureId | U4FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -53,6 +57,14 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'inviteRevoked', label: 'U3 · Invite revoked' },
   { id: 'inviteUnavailable', label: 'U3 · Invite unavailable' },
   { id: 'inviteWrongInbox', label: 'U3 · Invite wrong inbox' },
+  { id: 'wishEditorDefault', label: 'U4 · Wish default' },
+  { id: 'wishEditorRosterChanged', label: 'U4 · Wish roster changed' },
+  { id: 'wishEditorLongMultilingualAliases', label: 'U4 · Wish long aliases' },
+  { id: 'waitingReady9of10', label: 'U4 · Waiting 9 of 10' },
+  { id: 'waitingSealing', label: 'U4 · Waiting sealing' },
+  { id: 'waitingInfeasible', label: 'U4 · Waiting infeasible' },
+  { id: 'waitingForcedHold', label: 'U4 · Waiting forced hold' },
+  { id: 'waitingRetryError', label: 'U4 · Waiting retry error' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -88,7 +100,7 @@ const CONTRAST_PAIRS = [
   },
 ] as const;
 
-function formatIntentLabel(intent: EntryIntent | RoomSetupIntent): string {
+function formatIntentLabel(intent: EntryIntent | RoomSetupIntent | WishWaitIntent): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
   }
@@ -356,12 +368,14 @@ export function GalleryApp() {
   const [activeView, setActiveView] = useState<GalleryViewId>('u1-letter-kit');
   const [lastIntent, setLastIntent] = useState<string>('none');
 
-  const handleIntent = (intent: EntryIntent | RoomSetupIntent) => {
+  const handleIntent = (intent: EntryIntent | RoomSetupIntent | WishWaitIntent) => {
     setLastIntent(formatIntentLabel(intent));
   };
 
   const u2Entry = activeView in U2_ENTRY_FIXTURES ? U2_ENTRY_FIXTURES[activeView as U2FixtureId] : null;
   const u3Entry = activeView in U3_ROOM_FIXTURES ? U3_ROOM_FIXTURES[activeView as U3FixtureId] : null;
+  const u4Entry =
+    activeView in U4_WISH_WAIT_FIXTURES ? U4_WISH_WAIT_FIXTURES[activeView as U4FixtureId] : null;
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
@@ -379,6 +393,12 @@ export function GalleryApp() {
             <HostRoomScreen view={u3Entry.view} onIntent={handleIntent} />
           ) : (
             <InviteAcceptScreen view={u3Entry.view} onIntent={handleIntent} />
+          )
+        ) : u4Entry !== null ? (
+          u4Entry.screen === 'wish-veto' ? (
+            <WishAndVetoScreen view={u4Entry.view} onIntent={handleIntent} />
+          ) : (
+            <WaitingProgressScreen view={u4Entry.view} onIntent={handleIntent} />
           )
         ) : (
           <U1LetterKitGallery

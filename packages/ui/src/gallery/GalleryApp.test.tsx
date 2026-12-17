@@ -76,4 +76,31 @@ describe('GalleryApp', () => {
     expect(screen.getByText('₹0')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches cleanly across U4 wish and waiting fixtures without router', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await user.click(screen.getByRole('button', { name: 'U4 · Wish default' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Monsoon Book Club' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(screen.getByText(/save-wish-draft \(room-kerala-books\)/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U4 · Wish roster changed' }));
+    expect(
+      screen.getByText('Room membership changed since your last confirmation.'),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U4 · Waiting 9 of 10' }));
+    expect(screen.getAllByText('9 of 10 ready').length).toBeGreaterThanOrEqual(1);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('button', { name: 'U4 · Waiting forced hold' }));
+    expect(
+      screen.getByText('Draw paused to protect assignment privacy.'),
+    ).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

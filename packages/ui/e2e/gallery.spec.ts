@@ -316,3 +316,125 @@ test.describe('U3 Host and accept gallery views', () => {
     expect(zoomedOverflow).toBe(false);
   });
 });
+
+const U4_E2E_VIEWS = [
+  { buttonName: 'U4 · Wish default', heading: 'Monsoon Book Club' },
+  { buttonName: 'U4 · Wish roster changed', heading: 'North Wing Winter Post' },
+  {
+    buttonName: 'U4 · Wish long aliases',
+    heading: 'Coastal Winter Letter Circle',
+    screenshot: 'u4-wish-long-aliases',
+  },
+  { buttonName: 'U4 · Waiting 9 of 10', heading: 'December Post Office Exchange' },
+  { buttonName: 'U4 · Waiting sealing', heading: 'Monsoon Book Club' },
+  { buttonName: 'U4 · Waiting infeasible', heading: 'Studio Chai Circle' },
+  {
+    buttonName: 'U4 · Waiting forced hold',
+    heading: 'North Wing Winter Post',
+    screenshot: 'u4-waiting-forced-hold',
+  },
+  { buttonName: 'U4 · Waiting retry error', heading: 'Could not load waiting room status' },
+] as const;
+
+test.describe('U4 Wish and wait gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U4 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U4_E2E_VIEWS) {
+        await page.getByRole('button', { name: view.buttonName }).click();
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await page.evaluate(() => {
+          const controls = Array.from(
+            document.querySelectorAll<HTMLElement>('button, a[href]:not(.sr-only)'),
+          );
+          return controls
+            .map((el) => {
+              const rect = el.getBoundingClientRect();
+              return {
+                text: (el.textContent ?? '').trim(),
+                width: Math.round(rect.width),
+                height: Math.round(rect.height),
+              };
+            })
+            .filter(
+              (item) =>
+                item.width > 0 && item.height > 0 && (item.width < 48 || item.height < 48),
+            );
+        });
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard navigation, ConfirmDialog Escape restoration, 200% zoom, and reduced motion across U4 screens', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await page.getByRole('button', { name: 'U4 · Waiting forced hold' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'North Wing Winter Post' }),
+    ).toBeVisible();
+
+    // Open End room incomplete ConfirmDialog via keyboard and restore focus on Escape
+    const endTrigger = page.getByRole('button', { name: 'End room incomplete' });
+    await endTrigger.focus();
+    await expect(endTrigger).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const endDialog = page.getByRole('dialog', { name: 'End this room incomplete?' });
+    await expect(endDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(endDialog).toBeHidden();
+    await expect(endTrigger).toBeFocused();
+
+    // 200% zoom check across U4 wish editor (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await page.getByRole('button', { name: 'U4 · Wish long aliases' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Coastal Winter Letter Circle' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
