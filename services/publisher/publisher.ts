@@ -8,6 +8,8 @@ import { encodeRecord, type PublicJob } from '../../packages/verification/index.
 import { genesis, memoMessage } from './message.ts'
 import { readMemo } from './reader.ts'
 
+export class IntegrityError extends Error {}
+
 export type Attempt = {
   signature: Signature
   wire: Base64EncodedWireTransaction
@@ -25,7 +27,7 @@ type Options = {
 export async function simulateMemo(rpc: Rpc<SolanaRpcApi>, job: PublicJob, publisher: Address, maxFee: bigint) {
   const record = encodeRecord(job)
   if (typeof maxFee !== 'bigint' || maxFee <= 0n) throw new Error('Invalid fee limit')
-  if (await rpc.getGenesisHash().send() !== genesis) throw new Error('Wrong cluster')
+  if (await rpc.getGenesisHash().send() !== genesis) throw new IntegrityError('Wrong cluster')
   const { value: lifetime } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send()
   if (typeof lifetime.lastValidBlockHeight !== 'bigint') throw new Error('Missing expiry height')
   const tx = compileTransaction(memoMessage(createNoopSigner(publisher), record, lifetime))
@@ -45,21 +47,25 @@ export async function simulateMemo(rpc: Rpc<SolanaRpcApi>, job: PublicJob, publi
 
 export async function publishOnce(rpc: Rpc<SolanaRpcApi>, job: PublicJob, options: Options) {
   const { publisher, signer, maxFee, saveAttempt } = options
-  if (signer.address !== publisher) throw new Error('Wrong publisher')
+  if (signer.address !== publisher) throw new IntegrityError('Wrong publisher')
   const { record, lifetime, message } = await simulateMemo(rpc, job, publisher, maxFee)
   const tx = await signTransactionMessageWithSigners(memoMessage(signer, record, lifetime))
   const bytes = tx.signatures[publisher]
   if (!bytes || getBase64Decoder().decode(tx.messageBytes) !== message ||
       !await verifySignature(await getPublicKeyFromAddress(publisher), bytes, tx.messageBytes)) {
-    throw new Error('Invalid signed attempt')
+    throw new IntegrityError('Invalid signed attempt')
   }
   const wire = getBase64EncodedWireTransaction(tx)
   const signature = getSignatureFromTransaction(tx)
   await saveAttempt({ record, wire, signature, lastValidBlockHeight: lifetime.lastValidBlockHeight })
+  return submit(rpc, wire, signature)
+}
+
+export async function submit(rpc: Rpc<SolanaRpcApi>, wire: Base64EncodedWireTransaction, signature: Signature) {
   const submitted = await rpc.sendTransaction(wire, {
     encoding: 'base64', preflightCommitment: 'confirmed', skipPreflight: false, maxRetries: 0n,
   }).send()
-  if (submitted !== signature) throw new Error('Unexpected submission signature')
+  if (submitted !== signature) throw new IntegrityError('Unexpected submission signature')
   return signature
 }
 

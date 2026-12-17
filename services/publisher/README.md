@@ -2,11 +2,12 @@
 
 ## Checks
 
-Run in `services/publisher` with Node 24. The tests use ephemeral keys, synthetic jobs and an in-memory Kit transport. They never contact a cluster.
+Run in `services/publisher` with Node 24 and Docker. Start `npm --prefix ../../infra/local run db:local` in another terminal. Tests use a random DynamoDB Local table, ephemeral keys, synthetic jobs and an in-memory Kit transport. They never contact a cluster.
 
 ```sh
 npm ci --prefix ../../packages/contracts --ignore-scripts
 npm ci --prefix ../../packages/verification --ignore-scripts
+npm ci --prefix ../../infra/local --ignore-scripts
 npm ci --ignore-scripts
 npm run check
 npm test
@@ -19,8 +20,18 @@ Use a dedicated, low-balance Devnet publisher and a trusted RPC configured outsi
 
 1. Load the committed `PublicJob` by job key from the pending store. Verify the caller holds the lease. Never accept text or instructions from a client. Use synthetic data for the first rehearsal. The handle, version, roots, publisher and timing are public and linkable.
 2. Call `simulateMemo(rpc, job, publisher, maxFee)` with an approved positive bigint limit in lamports. It requires no signer. Review the quoted fee, Devnet genesis and exact record. The worker uses the §16 v0 fallback for a single Memo until v1 support is verified end to end. It explicitly selects the program pinned in C1.
-3. With separate live approval, call `publishOnce(rpc, job, { publisher, signer, maxFee, saveAttempt })`. It repeats the simulation before signing and verifies that the signed bytes match. The mandatory `saveAttempt` callback must durably and conditionally journal the attempt under that job before resolving. Reject lost leases and competing attempts. Treat the signed wire as sensitive. V7 supplies this storage and recovery logic.
+3. With separate live approval, call `publishOnce(rpc, job, { publisher, signer, maxFee, saveAttempt })`. It repeats the simulation before signing and verifies that the signed bytes match. The mandatory `saveAttempt` callback must durably and conditionally journal the attempt under that job before resolving. Reject lost leases and competing attempts. Treat the signed wire as sensitive.
 4. Poll `checkPublication(rpc, publisher, job, signature)` from the journal. Only `verified` matches the exact finalized tuple. Hold on `mismatch`. On `pending`, an RPC exception or an ambiguous send, reconcile the saved signature before considering a retry. Preserve the same public job. Submission alone never activates a draw.
+
+## Durable worker
+
+Use [settlement.ts](settlement.ts) for jobs authorized for retries. A one-send approval does not cover this worker. All times below are Unix milliseconds.
+
+1. B8 includes `{ Put: publicationPut(TableName, job, publisher, now, expires) }` in its pending draw transaction. A second write to the same handle and version fails. Keep private witnesses in the room store. Restrict access to the journal and never log signed bytes.
+2. On wake, call `settle({ client, TableName }, key, { rpc, publisher, signer, maxFee })`. Pass only the job's DynamoDB key. Each invocation conditionally leases a due row for 30 seconds, increments its fencing counter and rechecks the saved publisher and tuple. A lost race returns `idle` or `stale`.
+3. Each minute, iterate `duePublications(store, Date.now())` and process returned keys the same way. A crash leaves the job indexed for takeover. Pending jobs back off for 5, 15, 45, 120 and then 300 seconds plus up to 20% jitter. Surface `needsReview` to an operator after ten minutes or on integrity hold.
+4. The worker checks every saved signature. It sends identical signed bytes at most three times per blockhash. A fresh signature requires a finalized height beyond expiry and explicit misses from status history and the finalized transaction lookup. A known signature with a missing record stays pending. After three expired attempts the job goes on hold. Duplicate Memos for the same tuple remain possible.
+5. B8 must strongly read the terminal job, verify the exact tuple, check expiry and queued exits, and conditionally activate against its own pending reference. Only `verified` is eligible. The publisher has no room activation authority. Scheduler deployment, operator notifications and retention cleanup are separate integration work.
 
 ## Independent reader
 
