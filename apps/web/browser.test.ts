@@ -15,6 +15,7 @@ test('keyboard open, hide, tab loss, restore and focus never auto-open', async t
     const errors: string[] = [], requests: string[] = []
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
     page.on('pageerror', e => errors.push(e.message))
+    await page.clock.install()
     let revision = example.room.revision
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname
@@ -48,6 +49,10 @@ test('keyboard open, hide, tab loss, restore and focus never auto-open', async t
     const open = page.getByRole('button', { name: 'Open privately' })
     const name = page.getByText(example.letter.recipient.display)
     await page.waitForSelector('button:enabled:first-child')
+    const tick = page.waitForResponse(response => response.url().endsWith('/status'))
+    await page.clock.fastForward(17_000)
+    await tick
+    assert.deepEqual(requests, ['/v1/rooms/r_lantern', '/v1/rooms/r_lantern/status'])
     await page.keyboard.press('Tab')
     await page.keyboard.press('Enter')
     await name.waitFor({ timeout: 3000 })
@@ -59,6 +64,8 @@ test('keyboard open, hide, tab loss, restore and focus never auto-open', async t
       await page.evaluate(type => window.dispatchEvent(new Event(type)), loss)
       assert.equal(await page.locator('p').textContent(), '')
       const before = requests.length
+      await page.clock.fastForward(60_000)
+      assert.equal(requests.length, before)
       await page.evaluate(type => window.dispatchEvent(new Event(type)), resume)
       await page.waitForSelector('button:enabled:first-child')
       assert.ok(requests.length > before)

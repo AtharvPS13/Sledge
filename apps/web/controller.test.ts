@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import example from '../../packages/contracts/fixtures/serverOnly.json' with { type: 'json' }
 import picker from '../../packages/contracts/fixtures/wish.json' with { type: 'json' }
+import anchored from '../../packages/contracts/fixtures/checking.json' with { type: 'json' }
 import { createController, pollDelay, type View } from './controller.ts'
 
 const { room, letter } = example
@@ -166,4 +167,57 @@ test('focused polling uses jitter, bounded fast settlement polling and backoff',
   }
   const normal = pollDelay('active', 0)
   assert.ok(normal >= 14000 && normal <= 16000)
+})
+
+test('a playing host loads only their own draft and retries a transient save with the same key', async t => {
+  const { controller: c, calls, replies, last } = harness(t)
+  const { roster, ownDraft, ...fields } = picker.room
+  const host = { ...fields, role: 'playing-host', can: ['freeze'],
+    readiness: roster.map(r => ({ ...r, ready: true })) }
+  const first = envelope(host, 4, null)
+  const own = { ...ownDraft, rosterEpoch: 0 }
+  replies.push(first, own, first, Response.json({ error: { code: 'RETRY', action: 'retry' }, requestId: 'y' },
+    { status: 503 }), envelope({ ...host, revision: 5 }, 5, null), own)
+  await c.enter(host.id, 'player')
+  const view = last().room
+  assert.ok(view?.role === 'participant')
+  assert.deepEqual(view.roster, roster)
+  assert.deepEqual(view.ownDraft, ownDraft)
+  await c.act({ type: 'saveCard', revision: 4, draft: ownDraft })
+  assert.equal(last().room?.revision, 5)
+  assert.equal(calls[3].headers.get('idempotency-key'), calls[4].headers.get('idempotency-key'))
+  assert.equal(await calls[3].text(), await calls[4].text())
+})
+
+test('changing from player to host projection at the same version invalidates an in-flight open', async t => {
+  const { controller: c, replies, calls, views } = harness(t)
+  const host = { ...room, role: 'playing-host', can: ['close'] }
+  replies.push(envelope(room), envelope(host), opened, envelope({ ...host, revision: 15 }, 15))
+  await c.enter(room.id, 'player')
+  await c.act(open)
+  assert.ok(views.every(v => !v.letter))
+  assert.ok(calls.every(r => r.method === 'GET'))
+})
+
+test('a pending proof stays checking and cannot authorize a purchase or show a server-only badge', async t => {
+  const { controller: c, replies, last } = harness(t)
+  const initial = envelope(anchored.room)
+  replies.push(initial, initial, envelope({ ...anchored.letter, can: ['check', 'hide', 'bought'] }, 15),
+    envelope({ ...anchored.room, revision: 15 }, 15))
+  await c.enter(anchored.room.id, 'player')
+  await c.act(open)
+  assert.equal(last().letter?.verification, 'checking')
+  assert.deepEqual(last().letter?.can, ['check', 'hide'])
+})
+
+test('a focus refresh cannot replace the player seat until the shell explicitly switches context', async t => {
+  const { controller: c, replies, last } = harness(t)
+  const different = envelope({ ...room, self: { ...room.self, seat: 'other' } })
+  replies.push(envelope(room), different, different)
+  await c.enter(room.id, 'player')
+  c.suspend()
+  await c.resume()
+  assert.deepEqual(last(), { error: 'STALE' })
+  await c.enter(room.id, 'player')
+  assert.equal(last().room?.self.seat, 'other')
 })
