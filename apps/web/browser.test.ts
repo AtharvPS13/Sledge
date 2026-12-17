@@ -17,32 +17,52 @@ test('keyboard open, hide, tab loss, restore and focus never auto-open', async t
     page.on('pageerror', e => errors.push(e.message))
     await page.clock.install()
     let revision = example.room.revision
+    let held = false
     await page.route('**/*', async route => {
       const path = new URL(route.request().url()).pathname
       if (path === '/') return route.fulfill({ contentType: 'text/html', body:
-        '<main><button disabled>Open privately</button><button>Hide</button><p></p></main>' })
+        '<main><button disabled>Open privately</button><button>Hide</button><button hidden>Confirm letter</button><button hidden>Protect gift</button><p></p><output></output></main>' })
       requests.push(path)
       const open = path.endsWith('/me/open')
+      if (path.endsWith('/me/ack')) return route.fulfill({ json: {
+        revision: ++revision, activeVersion: 1, serverTime: example.room.joinBy,
+        data: { ...example.letter, progress: 'acknowledged', needsAck: false, can: ['hide','reserve'] },
+      } })
+      if (path.endsWith('/me/reserve')) {
+        held = true
+        revision++
+        return route.fulfill({ status: 409, json: {
+          error: { code: 'PAUSED', action: 'refresh' }, requestId: 'conflict',
+        } })
+      }
       if (open) revision++
-      await route.fulfill({ json: { data: open ? example.letter : { ...example.room, revision },
+      const room = held ? { ...example.room, phase: 'hold', can: ['report'] } : example.room
+      await route.fulfill({ json: { data: open ? example.letter : { ...room, revision },
         revision, activeVersion: 1, serverTime: example.room.joinBy } })
     })
     await page.goto('https://web.example/')
     await page.addScriptTag({ content: bundle.outputFiles[0].text })
     // Independent test controls until the D1 screens are connected in C8.
     await page.addScriptTag({ content: `
-      const [openButton, hideButton] = document.querySelectorAll('button')
-      let current
+      const [openButton, hideButton, ack, reserve] = document.querySelectorAll('button')
+      let current, letter
       const c = web.createController({
         origin: location.origin, accessToken: () => 'test',
         render(view) {
           current = view.room
-          openButton.disabled = !current || Boolean(view.busy)
+          letter = view.letter
+          openButton.disabled = !current?.can.includes('open') || Boolean(view.busy)
+          ack.hidden = !letter?.can.includes('ack')
+          reserve.hidden = !letter?.can.includes('reserve')
+          document.querySelector('output').textContent = current?.phase ?? ''
           document.querySelector('p').textContent = view.letter?.recipient.display ?? ''
         }
       })
       openButton.onclick = () => c.act({type:'open', revision:current.revision})
       hideButton.onclick = () => c.hide()
+      const advance = type => c.act({type, revision:current.revision, version:letter.version, assignmentId:letter.assignmentId})
+      ack.onclick = () => advance('ack')
+      reserve.onclick = () => advance('reserve')
       web.bindLifecycle(c)
       c.enter('r_lantern', 'player')
     ` })
@@ -73,6 +93,13 @@ test('keyboard open, hide, tab loss, restore and focus never auto-open', async t
     }
     assert.equal(requests.filter(p => p.endsWith('/me/open')).length, 3)
     assert.deepEqual(errors, [])
+    await open.press('Enter')
+    await page.getByRole('button', { name: 'Confirm letter' }).press('Enter', { timeout: 3000 })
+    await page.getByRole('button', { name: 'Protect gift' }).press('Enter', { timeout: 3000 })
+    await page.getByText('hold', { exact: true }).waitFor({ timeout: 3000 })
+    assert.equal(await page.locator('p').textContent(), '')
+    assert.equal(await page.getByRole('button', { name: 'Protect gift' }).count(), 0)
+    assert.ok(errors.every(message => /^Failed to load resource: .*409/.test(message)))
     await page.close()
   }
 })

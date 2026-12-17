@@ -221,3 +221,164 @@ test('a focus refresh cannot replace the player seat until the shell explicitly 
   await c.enter(room.id, 'player')
   assert.equal(last().room?.self.seat, 'other')
 })
+
+const at = (revision: number) => envelope({ ...room, revision, can: ['open','report','leave'] }, revision)
+const edge = { assignmentId: letter.assignmentId, version: 1 }
+const acknowledged = { ...letter, progress: 'acknowledged', needsAck: false, can: ['reserve', 'hide'] }
+const reserved = { ...acknowledged, progress: 'reserved', can: ['bought', 'hide'] }
+
+async function privateView(t: TestContext, initial = acknowledged) {
+  const h = harness(t)
+  h.replies.push(at(14), at(14), envelope(initial, 15), at(15))
+  await h.controller.enter(room.id, 'player')
+  await h.controller.act(open)
+  return h
+}
+
+test('ack, reserve, bought and sent use the current private edge and wait for a durable reply', async t => {
+  const { controller: c, replies, calls, last } = await privateView(t, letter)
+  const steps = [
+    ['ack', acknowledged], ['reserve', reserved],
+    ['bought', { ...reserved, progress: 'bought', can: ['hide','sent'] }],
+    ['sent', { ...reserved, progress: 'sent', can: ['hide'] }],
+  ] as const
+  let revision = 15
+  for (const [type, result] of steps) {
+    const response = Promise.withResolvers<unknown>()
+    replies.push(at(revision), response.promise, at(revision + 1))
+    const write = c.act({ type, revision, ...edge })
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(last().letter, undefined)
+    assert.equal(last().busy, type)
+    const req = calls.at(-1)!
+    assert.equal(req.url, base + '/me/' + type)
+    assert.equal(req.headers.get('if-match'), '"' + revision + '"')
+    assert.deepEqual(await req.json(), edge)
+    response.resolve(envelope(result, ++revision))
+    await write
+    assert.deepEqual(last().letter, result)
+  }
+})
+
+test('a lost reserve refreshes status without retrying or re-opening, then an explicit open can confirm the lock', async t => {
+  const { controller: c, replies, calls, last } = await privateView(t)
+  replies.push(at(15), new Response('truncated'), at(16))
+  await c.act({ type: 'reserve', revision: 15, ...edge })
+  assert.equal(last().error, 'RETRY')
+  assert.equal(last().letter, undefined)
+  assert.equal(last().room?.revision, 16)
+  assert.equal(calls.at(-1)?.url, base)
+  await c.act({ type: 'bought', revision: 16, ...edge })
+  assert.equal(calls.filter(r => r.method === 'POST').length, 2)
+  replies.push(at(16), envelope(reserved, 17), at(17))
+  await c.act({ type: 'open', revision: 16 })
+  assert.deepEqual(last().letter, reserved)
+})
+
+for (const code of ['STALE','LOCKED','PAUSED','KEY_REUSED']) {
+  test('409 ' + code + ' after an exit removes purchase actions and refreshes the hold', async t => {
+    const { controller: c, replies, calls, last } = await privateView(t)
+    const hold = { ...current, phase: 'hold', revision: 16, can: ['leave','report'] }
+    replies.push(at(15), Response.json({ error: { code, action: 'refresh' }, requestId: 'x' },
+      { status: 409 }), envelope(hold, 16))
+    await c.act({ type: 'reserve', revision: 15, ...edge })
+    assert.equal(last().error, code)
+    assert.equal(last().room?.phase, 'hold')
+    assert.equal(last().letter, undefined)
+    await c.act({ type: 'reserve', revision: 16, ...edge })
+    assert.equal(calls.filter(r => r.url.endsWith('/reserve')).length, 1)
+  })
+}
+
+test('old version or assignment and a late successful reserve after hide cannot grant purchase controls', async t => {
+  const { controller: c, replies, calls, last } = await privateView(t)
+  await c.act({ type: 'reserve', revision: 15, ...edge, version: 2 })
+  await c.act({ type: 'reserve', revision: 15, ...edge, assignmentId: 'different' })
+  assert.equal(calls.length, 4)
+  const late = Promise.withResolvers<unknown>()
+  replies.push(at(15), late.promise)
+  const write = c.act({ type: 'reserve', revision: 15, ...edge })
+  await new Promise(resolve => setImmediate(resolve))
+  c.hide()
+  late.resolve(envelope(reserved, 16))
+  await write
+  assert.equal(last().letter, undefined)
+  assert.equal(calls.at(-1)?.url, base + '/me/reserve')
+})
+
+test('received uses only a receiver-owned incoming reference and supports auto-close', async t => {
+  const { controller: c, replies, calls, last } = harness(t)
+  const incoming = { version: 1, incomingRef: 'incoming' }
+  const offered = envelope({ ...room, incoming, can: ['received'] })
+  replies.push(envelope(room), offered, offered, envelope({ ...current, phase: 'closed', can: [] }, 15))
+  await c.enter(room.id, 'player')
+  await c.act({ type: 'received', revision: 14, ...incoming })
+  assert.equal(calls.length, 1)
+  await c.refresh()
+  await c.act({ type: 'received', revision: 14, ...incoming, incomingRef: 'other' })
+  await c.act({ type: 'received', revision: 14, ...incoming })
+  assert.deepEqual(await calls.at(-1)!.json(), incoming)
+  assert.equal(calls.at(-1)?.url, base + '/me/received')
+  assert.equal(last().room?.phase, 'closed')
+})
+
+test('playing host explicitly requests their own incoming reference in player mode', async t => {
+  const { controller: c, replies, last, calls } = harness(t)
+  const host = envelope({ ...room, role: 'playing-host', can: ['report','leave'] })
+  const incoming = { version: 1, incomingRef: 'mine' }
+  replies.push(host, host, incoming, host, envelope({ ...current, role: 'playing-host', can: ['report'] }, 15))
+  await c.enter(room.id, 'player')
+  await c.act({ type: 'checkIncoming', revision: 14 })
+  const player = last().room
+  assert.ok(player?.role === 'participant')
+  assert.deepEqual(player.incoming, incoming)
+  await c.act({ type: 'received', revision: 14, ...incoming })
+  assert.equal(calls[2].url, base + '/me/incoming')
+  assert.deepEqual(await calls.at(-1)!.json(), incoming)
+})
+
+for (const status of [200, 202]) {
+  test('confirmed exit ' + status + ' removes room access even while repair is pending', async t => {
+    const { controller: c, replies, calls, last } = await privateView(t, reserved)
+    const action = { type: 'leave', confirm: true, untrackedPurchase: true, revision: 15 } as const
+    replies.push(at(15), status === 200 ? { withdrawn: true, hold: true } :
+      Response.json({ operationId: 'op', phase: 'repairing', pollAfterMs: 1000 }, { status }))
+    await c.act(action)
+    assert.equal(calls.at(-1)?.url, base + '/me/leave')
+    assert.deepEqual(await calls.at(-1)!.json(), { confirm: true, untrackedPurchase: true })
+    assert.deepEqual(last(), { withdrawn: status === 200 ? 'hold' : 'pending' })
+    await c.refresh()
+    assert.equal(calls.length, 6)
+  })
+}
+
+test('reports use the visible reference and keep only a safe case ID after refresh', async t => {
+  const { controller: c, replies, calls, last } = await privateView(t)
+  replies.push(at(15), Response.json({ caseId: 'case_1' }, { status: 201 }), at(16))
+  await c.act({ type: 'report', revision: 15, target: 'letter', reason: 'privacy-concern' })
+  assert.deepEqual(await calls.at(-2)!.json(), { reason: 'privacy-concern', contentRef: edge.assignmentId })
+  assert.equal(calls.at(-2)?.url, base + '/reports')
+  assert.equal(last().caseId, 'case_1')
+  assert.equal(last().letter, undefined)
+})
+
+test('account deletion requires explicit confirmation, a purchase answer and the same fresh session', async t => {
+  const { controller: c, replies, calls, last, token } = harness(t)
+  const confirm = { confirm: true, untrackedPurchase: false } as const
+  const old = c.prepareDeletion()
+  token('fresh')
+  await old(confirm)
+  assert.equal(calls.length, 0)
+  const remove = c.prepareDeletion()
+  await remove({ ...confirm, confirm: false })
+  assert.equal(calls.length, 0)
+  replies.push(Response.json({ disabled: true, cleanupPending: true }, { status: 202 }))
+  await remove(confirm)
+  assert.equal(calls[0].url, 'https://api.example/v1/me')
+  assert.equal(calls[0].method, 'DELETE')
+  assert.deepEqual(await calls[0].json(), confirm)
+  assert.equal(calls[0].headers.get('authorization'), 'Bearer fresh')
+  assert.deepEqual(last(), { cleanupPending: true })
+  await remove(confirm)
+  assert.equal(calls.length, 1)
+})
