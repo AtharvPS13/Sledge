@@ -29,7 +29,7 @@ export type RoomState = {
   phase: RoomVM['phase']; revision: number; epoch: number; activeVersion: number | null;
   expiresAt: string; seats: Seat[]; pins?: Pins;
   invites?: { id: string; digest: string; emailMac: string; expiresAt: string }[];
-  confirmBy?: string; edges?: Edge[];
+  confirmBy?: string; edges?: Edge[]; closeReason?: 'complete'|'incomplete';
 };
 export type Item = Record<string, AttributeValue>;
 export class RoomError extends Error {
@@ -85,6 +85,7 @@ export function project(state: RoomState, subject: string, now: number) {
     self: { seat: self?.seat ?? null, ready: !!self && ready(self), notice: null },
   };
   const preDraw = state.phase === 'open' || state.phase === 'confirming';
+  const incoming = state.phase === 'active' && self && state.edges?.find(e => e.receiver === self.seat && e.version === state.activeVersion && e.status === 'sent');
   const data = host ? {
     ...common, role: self ? 'playing-host' : 'non-playing-host',
     can: state.phase === 'open' ? ['createInvite','revokeInvite','freeze','close','leave','report']
@@ -93,7 +94,8 @@ export function project(state: RoomState, subject: string, now: number) {
     ...(state.phase === 'open' ? { unusedInvites: (state.invites ?? []).filter(i => Date.parse(i.expiresAt) > now).map(i => ({ id: i.id, expiresAt: i.expiresAt })) } : {}),
   } : {
     ...common, role: 'participant',
-    can: preDraw ? ['saveCard','ready','leave','report'] : state.phase === 'active' ? ['open','leave','report'] : ['leave','report'],
+    ...(incoming ? { incoming: { version: incoming.version, incomingRef: incoming.incomingRef } } : {}),
+    can: preDraw ? ['saveCard','ready','leave','report'] : state.phase === 'active' ? ['open','leave','report',...(incoming ? ['received'] : [])] : ['leave','report'],
     ...(preDraw ? {
       roster: active.filter(s => s !== self).map(s => ({ seat: s.seat, display: s.display })),
       ownDraft: { wish: self!.wish, avoidSeatIds: self!.avoidSeatIds },
