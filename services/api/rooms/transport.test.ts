@@ -1,0 +1,157 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, randomUUID as uuid, sign } from 'node:crypto';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import { DeleteTableCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
+import { init, localStore } from '../../../infra/local/store.ts';
+import { createTransport } from './transport.ts';
+import { encodeRoom, key, num, parseState, roomKey, str } from './rooms.ts';
+import { createRoomCommands } from './commands.ts';
+
+const store = localStore({ FIXTURE_NAMESPACE: 'b9-' + uuid().slice(0, 8) });
+const { client, TableName } = store, { get } = createRoomCommands(client, TableName);
+const signing = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...signing.publicKey.export({ format: 'jwk' }), kty: 'RSA', kid: 'fixture', alg: 'RS256', use: 'sig' };
+const cognito = { userPoolId: 'ap-south-1_fixture', clientId: 'fixture', hostedOrigin: 'https://fixture.auth.ap-south-1.amazoncognito.com' };
+const allowedOrigin = 'https://sledge.example.test', issuer = 'https://cognito-idp.ap-south-1.amazonaws.com/' + cognito.userPoolId;
+const entries: unknown[] = [];
+const transport = createTransport(client, TableName, { cognito, allowedOrigin, emailMacKey: Buffer.alloc(32, 1),
+  log: entry => { entries.push(entry); },
+  // Fixture Cognito userInfo endpoint; JWT checks still use the real signature verifier.
+  fetchUserInfo: async (_url, init) => {
+    const token = new Headers(init?.headers).get('authorization')!;
+    const sub = JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).sub;
+    return Response.json({ sub, email: sub + '@example.test', email_verified: true });
+  } });
+transport.verifier.cacheJwks({ keys: [jwk] });
+const server = createServer(async (req, res) => {
+  // Test-only loopback HTTP bridge; real adapter must impose its own body size limit.
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk);
+  const body = Buffer.concat(chunks);
+  const result = await transport.handle(new Request('http://127.0.0.1' + req.url, {
+    method: req.method, headers: req.headers as Record<string, string>, ...(body.length ? { body } : {}),
+  }));
+  res.writeHead(result.status, Object.fromEntries(result.headers));
+  res.end(Buffer.from(await result.arrayBuffer()));
+});
+let base: string;
+before(async () => {
+  await init(store);
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw Error('No fixture listener');
+  base = 'http://127.0.0.1:' + address.port;
+});
+after(async () => {
+  server.close(); await once(server, 'close');
+  await client.send(new DeleteTableCommand({ TableName })); client.destroy();
+});
+async function actor() {
+  const subject = uuid();
+  await client.send(new PutItemCommand({ TableName, Item: { ...key('U#' + subject, 'PROFILE'),
+    disabled: { BOOL: false }, sessionCutoff: num(0) } }));
+  return subject;
+}
+function bearer(subject: string, patch: object = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const message = b64({ alg: 'RS256', kid: 'fixture' }) + '.' + b64({ sub: subject, iss: issuer,
+    iat: now, exp: now + 600, auth_time: now, client_id: cognito.clientId, token_use: 'access', scope: 'openid', ...patch });
+  return 'Bearer ' + message + '.' + sign('RSA-SHA256', Buffer.from(message), signing.privateKey).toString('base64url');
+}
+async function request(path: string, method = 'GET', token?: string, data?: unknown, headers: Record<string,string> = {}) {
+  return fetch(base + path, { method, headers: { origin: allowedOrigin, ...(token ? { authorization: token } : {}),
+    ...(data === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
+    ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
+}
+const day = (n: number) => new Date(Date.now() + 86_400_000 * n).toISOString();
+const terms = { title: 'PRIVATE-TRANSPORT-CANARY', budgetINR: 700, plays: true, giftMode: 'bought', settlement: 'server-only',
+  joinBy: day(1), sendBy: day(2), openAt: day(3) };
+const command = (revision: number) => ({ 'if-match': '"' + revision + '"', 'idempotency-key': uuid() });
+
+test('real HTTP CORS, JWT verification and exact private role checks; no private identifiers in logs', async () => {
+  const owner = await actor(), other = await actor(), token = bearer(owner);
+  const denied = await request('/v1/health', 'GET', undefined, undefined, { origin: 'https://evil.test' });
+  assert.equal(denied.status, 403); assert.equal(denied.headers.get('access-control-allow-origin'), null);
+  const preflight = await request('/v1/rooms', 'OPTIONS', undefined, undefined, {
+    'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type, if-match',
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), allowedOrigin);
+  assert.equal((await request('/v1/rooms', 'OPTIONS', undefined, undefined, {
+    'access-control-request-method': 'POST', 'access-control-request-headers': 'x-test-subject',
+  })).status, 403);
+  assert.equal((await request('/v1/me/rooms', 'GET', undefined, undefined, { 'x-test-subject': owner })).status, 401);
+  assert.equal((await request('/v1/me/rooms', 'GET', bearer(owner, { token_use: 'id' }))).status, 401);
+  assert.equal((await request('/v1/rooms', 'POST', token, { ...terms, owner: other }, command(0))).status, 400);
+  const created = await request('/v1/rooms', 'POST', token, terms, command(0));
+  assert.equal(created.status, 201); assert.equal(created.headers.get('cache-control'), 'private, no-store');
+  const rid = (await created.json()).data.id, path = '/v1/rooms/' + rid;
+  assert.equal((await request(path, 'GET', bearer(other))).status, 404);
+  assert.equal((await request(path + '/freeze', 'POST', bearer(other), { epoch: 0 }, command(0))).status, 404);
+  assert.equal((await request(path + '/freeze', 'POST', token, { epoch: 0 }, command(0))).status, 200);
+  const stale = await request(path + '/me/card', 'PUT', token, { rosterEpoch: 1, wish: ['tea'], avoidSeatIds: [] }, command(0));
+  assert.equal(stale.status, 409); assert.equal((await stale.json()).error.code, 'STALE');
+  assert.equal((await request(path + '/me/card', 'PUT', token, { rosterEpoch: 1, wish: ['x'.repeat(17000)], avoidSeatIds: [] }, command(1))).status, 400);
+  const list = await request('/v1/me/rooms', 'GET', token);
+  assert.ok((await list.json()).data.some((r: { id: string }) => r.id === rid));
+  assert.equal((await request('/v1/maintenance', 'POST', token, {})).status, 404);
+  assert.equal((await request(path + '/cases/fake', 'GET', token)).status, 404);
+  const serialized = JSON.stringify(entries);
+  for (const secret of [owner, other, token, rid, terms.title]) assert.ok(!serialized.includes(secret));
+  assert.ok(entries.every(e => Object.keys(e as object).sort().join(',') === 'action,latencyMs,requestId,status'));
+});
+
+test('private scheduler recovers a fenced room and deletion, while HTTP requires fresh identity', async () => {
+  const people = await Promise.all(Array.from({ length: 5 }, actor));
+  const token = bearer(people[0]), created = await request('/v1/rooms', 'POST', token, terms, command(0));
+  const rid = (await created.json()).data.id, path = '/v1/rooms/' + rid;
+  const state = parseState(await get(roomKey(rid)));
+  state.phase = 'active'; state.revision = state.activeVersion = state.epoch = 1;
+  state.seats = people.map((subject, i) => ({ subject, seat: uuid(), display: 'Fixture ' + i, active: true,
+    readyEpoch: 1, wish: [], avoidSeatIds: [] }));
+  state.edges = state.seats.map((s, i) => ({ giver: s.seat, receiver: state.seats[(i + 1) % 5].seat,
+    version: 1, assignmentId: uuid(), incomingRef: uuid(), status: 'acknowledged', openedVersion: 1, ackVersion: 1 }));
+  await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state) }));
+  const leaving = bearer(people[2]);
+  const receipt = await request(path + '/me/leave', 'POST', leaving, { confirm: true, untrackedPurchase: false }, command(1));
+  assert.equal(receipt.status, 202);
+  assert.equal((await request(path, 'GET', leaving)).status, 404);
+  assert.equal((await request(path + '/me/open', 'POST', token, { version: 1 }, command(2))).status, 409);
+  assert.equal(await transport.maintenance(), true);
+  assert.equal((await (await request(path, 'GET', token)).json()).activeVersion, 2);
+  const deleteBody = { confirm: true, untrackedPurchase: false };
+  const staleLogin = bearer(people[1], { auth_time: Math.floor(Date.now() / 1000) - 301 });
+  assert.equal((await request('/v1/me', 'DELETE', staleLogin, deleteBody)).status, 401);
+  const deleting = bearer(people[1]);
+  assert.equal((await request('/v1/me', 'DELETE', deleting, deleteBody)).status, 202);
+  assert.equal((await request(path, 'GET', deleting)).status, 401);
+  for (let i = 0; i < 20 && await get(key('U#' + people[1], 'PURGE')); i++) await transport.maintenance();
+  assert.equal(await get(key('U#' + people[1], 'PURGE')), undefined);
+  const cleaned = parseState(await get(roomKey(rid)));
+  assert.ok(!cleaned.seats.some(s => s.subject === people[1]));
+  assert.ok(await get(key('SYS#MAINT', 'CURSOR')));
+});
+
+test('invite preview and join use verified provider email, never request identity', async () => {
+  const host = await actor(), member = await actor(), stranger = await actor();
+  const ownerToken = bearer(host), invitedToken = bearer(member);
+  const create = await request('/v1/rooms', 'POST', ownerToken, terms, command(0));
+  assert.equal(create.status, 201);
+  const rid = (await create.json()).data.id, path = '/v1/rooms/' + rid;
+  const invite = await request(path + '/invites', 'POST', ownerToken, { email: member + '@example.test' }, command(0));
+  assert.equal(invite.status, 200);
+  const { token } = (await invite.json()).invite;
+  assert.equal((await request(path + '/preview', 'POST', bearer(stranger), { token })).status, 404);
+  assert.equal((await request(path + '/preview', 'POST', bearer(stranger), { token, email: member + '@example.test' })).status, 400);
+  const preview = await request(path + '/preview', 'POST', invitedToken, { token });
+  assert.equal(preview.status, 200);
+  const { termsDigest, revision } = await preview.json();
+  const join = { token, alias: 'Friend', termsDigest, consent: true };
+  assert.equal((await request(path + '/join', 'POST', invitedToken, join, command(revision))).status, 200);
+  assert.equal((await request(path, 'GET', invitedToken)).status, 200);
+  assert.equal((await request(path, 'GET', bearer(stranger))).status, 404);
+  assert.ok(!JSON.stringify(entries).includes(token));
+});
