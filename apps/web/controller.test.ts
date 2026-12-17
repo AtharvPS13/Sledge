@@ -250,6 +250,7 @@ test('ack, reserve, bought and sent use the current private edge and wait for a 
     await new Promise(resolve => setImmediate(resolve))
     assert.equal(last().letter, undefined)
     assert.equal(last().busy, type)
+    assert.ok(!last().canOrder)
     const req = calls.at(-1)!
     assert.equal(req.url, base + '/me/' + type)
     assert.equal(req.headers.get('if-match'), '"' + revision + '"')
@@ -257,6 +258,7 @@ test('ack, reserve, bought and sent use the current private edge and wait for a 
     response.resolve(envelope(result, ++revision))
     await write
     assert.deepEqual(last().letter, result)
+    assert.equal(!!last().canOrder, type === 'reserve')
   }
 })
 
@@ -273,6 +275,7 @@ test('a lost reserve refreshes status without retrying or re-opening, then an ex
   replies.push(at(16), envelope(reserved, 17), at(17))
   await c.act({ type: 'open', revision: 16 })
   assert.deepEqual(last().letter, reserved)
+  assert.equal(last().canOrder, true)
 })
 
 for (const code of ['STALE','LOCKED','PAUSED','KEY_REUSED']) {
@@ -381,4 +384,43 @@ test('account deletion requires explicit confirmation, a purchase answer and the
   assert.deepEqual(last(), { cleanupPending: true })
   await remove(confirm)
   assert.equal(calls.length, 1)
+})
+
+test('no incoming delivery is not a room revocation for a playing host', async t => {
+  const { controller: c, replies, last } = harness(t)
+  const host = envelope({ ...room, role: 'playing-host', can: ['leave','report'] })
+  replies.push(host, host, Response.json({ error: { code: 'UNAVAILABLE', action: 'refresh' },
+    requestId: 'none' }, { status: 404 }), host)
+  await c.enter(room.id, 'player')
+  await c.act({ type: 'checkIncoming', revision: 14 })
+  assert.equal(last().room?.role, 'participant')
+  assert.ok(!last().room?.can.some(a => a === 'received'))
+})
+
+test('report case survives a failed room refresh without re-submission', async t => {
+  const { controller: c, replies, calls, last } = await privateView(t)
+  replies.push(at(15), Response.json({ caseId: 'case_2' }, { status: 201 }), new Response('offline'))
+  await c.act({ type: 'report', revision: 15, target: 'room', reason: 'other' })
+  assert.equal(last().caseId, 'case_2')
+  assert.equal(last().letter, undefined)
+  assert.equal(calls.filter(r => r.url.endsWith('/reports')).length, 1)
+})
+
+test('a stale reservation reply for another assignment never enables orders', async t => {
+  const { controller: c, replies, last } = await privateView(t)
+  replies.push(at(15), envelope({ ...reserved, assignmentId: 'swapped' }, 16), at(16))
+  await c.act({ type: 'reserve', revision: 15, ...edge })
+  assert.equal(last().letter, undefined)
+  assert.ok(!last().canOrder)
+})
+
+test('a stale session cannot report a successful deletion or retain private controls', async t => {
+  const { controller: c, replies, views, last } = await privateView(t)
+  const remove = c.prepareDeletion()
+  assert.deepEqual(last(), {})
+  replies.push(Response.json({ error: { code: 'UNAUTHENTICATED', action: 'signIn' },
+    requestId: 'fresh-login' }, { status: 401 }))
+  await remove({ confirm: true, untrackedPurchase: true })
+  assert.deepEqual(last(), { error: 'UNAUTHENTICATED' })
+  assert.ok(views.every(v => !v.cleanupPending))
 })

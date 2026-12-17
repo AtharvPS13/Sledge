@@ -35,5 +35,8 @@ jobs:
       - run: npm ci --prefix ../../packages/contracts --ignore-scripts
       - run: npm ci --ignore-scripts
       - run: npm run check
+      - name: Controller, reservation and account races
+        run: node --test controller.test.ts
       - run: npx --no-install playwright install --with-deps --only-shell chromium
-      - run: npm test
+      - name: Keyboard reveal and purchase conflict in Chromium
+        run: node --test browser.test.ts

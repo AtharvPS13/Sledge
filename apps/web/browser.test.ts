@@ -4,7 +4,7 @@ import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import example from '../../packages/contracts/fixtures/serverOnly.json' with { type: 'json' }
 
-test('keyboard open, hide, tab loss, restore and focus never auto-open', async t => {
+test('keyboard reveal stays private across focus changes and a purchase conflict clears controls', async t => {
   const bundle = await build({ entryPoints: ['controller.ts'], platform: 'browser', bundle: true,
     write: false, globalName: 'web', metafile: true })
   assert.ok(!Object.keys(bundle.metafile.inputs).some(p => /fixtures|services|matching/.test(p)))
