@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { countAssignments, draw } from './draw.ts'
+import { countAssignments, draw, repair } from './draw.ts'
 
 const four = ['a', 'b', 'c', 'd']
 
@@ -106,4 +106,113 @@ test('real randomness returns a full legal draw at the room limit', () => {
     assert.notEqual(from, to)
     assert.ok(!(['1', '2'].includes(from) && ['1', '2'].includes(to)))
   }
+})
+
+const rehearsal = {
+  previous: [
+    ['1', '4'], ['2', '8'], ['3', '6'], ['4', '7'], ['5', '10'],
+    ['6', '9'], ['7', '2'], ['8', '5'], ['9', '1'], ['10', '3'],
+  ],
+  exclusions: [['1', '7'], ['2', '5'], ['3', '9'], ['6', '10']],
+  departed: ['4'],
+  locks: [['2', '8'], ['5', '10']],
+} as const
+
+test('each optimal repair matches independent enumeration of the ten-person example', () => {
+  const { previous, exclusions, locks, departed } = rehearsal
+  const old = new Map<string, string>(previous)
+  const fixed = new Map<string, string>(locks)
+  const survivors = [...old.keys()].filter(id => id !== departed[0]).sort()
+  const free = survivors.filter(id => !fixed.has(id))
+  const targets = survivors.filter(id => !locks.some(([, to]) => id === to))
+  const legal = (from: string, to: string) => from !== to && !exclusions.some(
+    ([a, b]) => (a === from && b === to) || (a === to && b === from))
+  assert.ok(previous.every(([from, to]) => legal(from, to)))
+
+  const candidates = permutations(targets)
+  assert.equal(candidates.length, 5040)
+  const histogram = Array(survivors.length + 1).fill(0)
+  const optimal = []
+  for (const order of candidates) {
+    if (!free.every((from, i) => legal(from, order[i]))) continue
+    const changes = free.filter((from, i) => old.get(from) !== order[i]).length
+    histogram[changes]++
+    if (changes === 2) {
+      optimal.push(survivors.map(id => [id, fixed.get(id) ?? order[free.indexOf(id)]]))
+    }
+  }
+  assert.deepEqual(histogram, [0, 0, 4, 16, 74, 210, 378, 334, 0, 0])
+  assert.equal(histogram.reduce((a, b) => a + b), 1016)
+
+  for (const [rank, edges] of optimal.entries()) {
+    const result = repair(rehearsal, limit => {
+      assert.equal(limit, 4)
+      return rank
+    })
+    assert.deepEqual(result, { kind: 'draw', edges, cost: 2, optimalCount: 4 })
+  }
+})
+
+const cycle = {
+  previous: [['1', '2'], ['2', '3'], ['3', '4'], ['4', '5'], ['5', '1']],
+  exclusions: [],
+  locks: [['4', '5']],
+  departed: ['3'],
+} as const
+
+test('one change suffices after a five-person exit and a protected gift stays put', () => {
+  assert.deepEqual(repair(cycle), {
+    kind: 'draw', cost: 1, optimalCount: 1,
+    edges: [['1', '2'], ['2', '4'], ['4', '5'], ['5', '1']],
+  })
+})
+
+test('a departure at either end of a lock holds before sampling', () => {
+  for (const id of ['2', '8', '5', '10']) {
+    assert.deepEqual(repair({ ...rehearsal, departed: [id] }, noRandomness), { kind: 'hold' })
+  }
+})
+
+test('hold when fewer than four remain or locks leave no legal repair', () => {
+  assert.deepEqual(repair({ ...cycle, departed: ['2', '3'] }, noRandomness), { kind: 'hold' })
+  assert.deepEqual(repair({
+    ...cycle, exclusions: [['2', '4']], locks: [['1', '2'], ['4', '5'], ['5', '1']],
+  }, noRandomness), { kind: 'hold' })
+})
+
+test('multiple departures are repaired against the last visible draw in one pass', () => {
+  const result = repair({ ...rehearsal, departed: ['4', '9'] })
+  assert.equal(result.kind, 'draw')
+  // Giver 1 cannot take either freed recipient (self or veto), so a third change is necessary.
+  assert.equal(result.cost, 3)
+  assert.equal(result.optimalCount, 6)
+  assert.equal(result.edges.length, 8)
+  assert.ok(result.edges.every(([a, b]) => ![a, b].includes('4') && ![a, b].includes('9')))
+})
+
+test('a third protected giver can reduce the number of optima without forcing a hold', () => {
+  const result = repair({ ...rehearsal, locks: [...rehearsal.locks, ['8', '5']] })
+  assert.equal(result.kind, 'draw')
+  assert.equal(result.optimalCount, 3)
+  assert.equal(result.cost, 2)
+  assert.equal(new Map(result.edges).get('8'), '5')
+})
+
+test('reject invalid previous draws before removing departed players', () => {
+  assert.throws(() => repair({ ...rehearsal,
+    exclusions: [['1', '4'], ...rehearsal.exclusions.slice(1)] }), TypeError)
+  assert.throws(() => repair({ ...cycle, previous: [...cycle.previous, ['1', '2']] }), TypeError)
+  for (const to of ['1', '3', 'unknown']) {
+    assert.throws(() => repair({ ...cycle, previous: [['1', to], ...cycle.previous.slice(1)] }), TypeError)
+  }
+  assert.throws(() => repair({ ...cycle, exclusions: [['3', 'unknown']] }), TypeError)
+  assert.throws(() => repair({ ...cycle, departed: ['unknown'] }), TypeError)
+})
+
+test('reject duplicate or invented locks instead of silently replacing obligations', () => {
+  assert.throws(() => repair({ ...cycle, locks: [...cycle.locks, ...cycle.locks] }), TypeError)
+  assert.throws(() => repair({ ...cycle, locks: [['1', '4']] }), TypeError)
+  assert.throws(() => repair({ ...cycle, locks: [['unknown', '2']] }), TypeError)
+  // @ts-expect-error incomplete backend input cannot be treated as an empty lock set
+  assert.throws(() => repair({ ...cycle, locks: undefined }), TypeError)
 })
