@@ -1,0 +1,24 @@
+{
+  "name": "@sledge/auth",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test *.test.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    "./principal": "./principal.ts",
+    "./browser": "./browser.ts"
+  },
+  "dependencies": {
+    "aws-jwt-verify": "5.2.1",
+    "openid-client": "6.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "typescript": "7.0.2"
+  }
+}
