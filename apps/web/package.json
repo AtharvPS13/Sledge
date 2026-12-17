@@ -1,0 +1,16 @@
+{
+  "name": "@sledge/web",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test *.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.0",
+    "typescript": "7.0.2"
+  }
+}

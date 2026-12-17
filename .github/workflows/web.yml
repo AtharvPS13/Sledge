@@ -1,0 +1,39 @@
+name: Web controller
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &web_paths
+      - 'apps/web/**'
+      - 'packages/contracts/**'
+      - 'services/api/auth/browser.ts'
+      - 'services/api/rooms/**'
+      - '.github/workflows/web.yml'
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths: *web_paths
+
+permissions:
+  contents: read
+
+jobs:
+  ready-reveal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+    defaults:
+      run:
+        working-directory: apps/web
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --prefix ../../packages/contracts --ignore-scripts
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: npm test
