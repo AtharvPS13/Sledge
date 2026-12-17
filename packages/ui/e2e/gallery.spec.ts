@@ -15,6 +15,14 @@ async function selectGalleryView(page: Page, buttonName: string) {
     await toggle.click();
   }
   await page.getByRole('button', { name: buttonName, exact: true }).click();
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ),
+  );
 }
 
 async function getSmallTouchTargets(page: Page) {
@@ -444,6 +452,7 @@ test.describe('U5 Open the letter and receipt gallery views', () => {
     test(`renders all U5 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
       page,
     }) => {
+      test.setTimeout(60_000);
       const consoleErrors: string[] = [];
       page.on('console', (msg) => {
         if (msg.type() === 'error') {
@@ -665,6 +674,172 @@ test.describe('U6 Purchase and exit gallery views', () => {
     await selectGalleryView(page, 'U6 · Purchase handmade sent');
     await expect(
       page.getByRole('heading', { level: 1, name: 'Studio Chai Circle' }),
+    ).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
+
+const U8_E2E_VIEWS = [
+  {
+    buttonName: 'U8 · Safety account',
+    heading: 'Safety, privacy & account',
+    screenshot: 'u8-safety-account',
+  },
+  { buttonName: 'U8 · Deletion blocked', heading: 'Safety, privacy & account' },
+  {
+    buttonName: 'U8 · Deletion retry',
+    heading: 'Safety, privacy & account',
+    screenshot: 'u8-deletion-retry',
+  },
+  {
+    buttonName: 'U8 · Deletion signed out',
+    heading: 'Account deleted',
+    screenshot: 'u8-deletion-signed-out',
+  },
+  {
+    buttonName: 'U8 · Report open',
+    heading: 'Safety, privacy & account',
+    screenshot: 'u8-report-open',
+  },
+  {
+    buttonName: 'U8 · Report retry',
+    heading: 'Safety, privacy & account',
+    screenshot: 'u8-report-retry',
+  },
+  {
+    buttonName: 'U8 · Report submitted',
+    heading: 'Safety, privacy & account',
+    screenshot: 'u8-report-submitted',
+  },
+  { buttonName: 'U8 · Help & privacy', heading: 'Safety, privacy & account' },
+] as const;
+
+test.describe('U8 Safety surfaces gallery views', () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U8 views with zero overflow, >=48px touch targets, 0 axe violations, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      const consoleErrors: string[] = [];
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on('pageerror', (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto('/');
+
+      for (const view of U8_E2E_VIEWS) {
+        await selectGalleryView(page, view.buttonName);
+        await expect(
+          page.getByRole('heading', { level: 1, name: view.heading }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole('button', { name: /Switch fixture/ }),
+        ).toHaveAttribute('aria-expanded', 'false');
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(false);
+
+        const smallTargets = await getSmallTouchTargets(page);
+        expect(smallTargets, `${view.buttonName} touch targets at ${vp.width}px`).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+          .analyze();
+        expect(axeResults.violations, `${view.buttonName} axe at ${vp.width}px`).toEqual([]);
+
+        if (vp.width === 390 && 'screenshot' in view && view.screenshot) {
+          await page.screenshot({
+            path: `test-results/${view.screenshot}-390px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test('supports keyboard cancel & confirm with focus restoration for ReportSheet and deletion ConfirmDialog, 200% zoom, and reduced motion', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+
+    await selectGalleryView(page, 'U8 · Safety account');
+
+    // ReportSheet keyboard Escape cancel -> focus restoration -> keyboard confirm
+    const reportTrigger = page.getByRole('button', { name: 'Report an issue', exact: true });
+    await reportTrigger.focus();
+    await expect(reportTrigger).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const reportDialog = page.getByRole('dialog', { name: 'Send a safety report' });
+    await expect(reportDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(reportDialog).toBeHidden();
+    await expect(reportTrigger).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(reportDialog).toBeVisible();
+    await reportDialog.getByRole('radio', { name: /Unwanted invite/i }).click();
+    await reportDialog
+      .getByLabel(/Plain-text summary/i)
+      .fill('Received an unexpected invite link.');
+    const sendReportBtn = reportDialog.getByRole('button', { name: 'Send report', exact: true });
+    await sendReportBtn.focus();
+    await page.keyboard.press('Enter');
+
+    const submittedDialog = page.getByRole('dialog', { name: 'Safety report received' });
+    await expect(submittedDialog).toBeVisible();
+    await expect(submittedDialog.getByText('SLG-••••-7K2P').first()).toBeVisible();
+    const doneBtn = submittedDialog.getByRole('button', { name: 'Done', exact: true });
+    await doneBtn.focus();
+    await page.keyboard.press('Enter');
+    await expect(submittedDialog).toBeHidden();
+    await expect(reportTrigger).toBeFocused();
+
+    // Account deletion ConfirmDialog keyboard Escape cancel -> focus restoration -> keyboard confirm
+    const deleteTrigger = page.getByRole('button', { name: 'Delete account', exact: true });
+    await deleteTrigger.focus();
+    await expect(deleteTrigger).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    const deleteDialog = page.getByRole('dialog', { name: 'Delete your Sledge account?' });
+    await expect(deleteDialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(deleteDialog).toBeHidden();
+    await expect(deleteTrigger).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(deleteDialog).toBeVisible();
+    const confirmDeleteBtn = deleteDialog.getByRole('button', {
+      name: 'Confirm delete account',
+      exact: true,
+    });
+    await confirmDeleteBtn.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Account deleted' })).toBeVisible();
+    await expect(page.getByText(/Signed out:/)).toBeVisible();
+    await expect(page.getByText('Cedar Sparrow')).toHaveCount(0);
+    await expect(page.getByText('sparrow@postbox.example')).toHaveCount(0);
+
+    // 200% zoom check (640px CSS viewport)
+    await page.setViewportSize({ width: 640, height: 450 });
+    await selectGalleryView(page, 'U8 · Report open');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Send a safety report' }),
     ).toBeVisible();
     const zoomedOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

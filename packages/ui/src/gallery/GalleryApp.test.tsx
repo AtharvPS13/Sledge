@@ -182,4 +182,60 @@ describe('GalleryApp', () => {
     expect(screen.getByText(/Withdrawn:/)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches cleanly across U8 safety fixtures and wires report + deletion dialogs cleanly', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await selectFixture(user, 'U8 · Deletion blocked');
+    expect(screen.getByText(/Deletion blocked:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U8 · Deletion retry');
+    expect(screen.getByText(/Could not delete account yet:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U8 · Report retry');
+    expect(screen.getByText(/Report not sent:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U8 · Report submitted');
+    expect(screen.getAllByText('SLG-••••-7K2P').length).toBeGreaterThanOrEqual(1);
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U8 · Help & privacy');
+    expect(screen.getByRole('heading', { level: 2, name: 'Help & quick answers' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    // Interactive report dialog cancel + confirm
+    await selectFixture(user, 'U8 · Safety account');
+    const reportBtn = screen.getByRole('button', { name: 'Report an issue' });
+    await user.click(reportBtn);
+    expect(screen.getByRole('dialog', { name: 'Send a safety report' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(reportBtn).toHaveFocus();
+
+    await user.click(reportBtn);
+    await user.click(screen.getByRole('radio', { name: /Privacy concern/i }));
+    await user.type(screen.getByLabelText(/Plain-text summary/i), 'Checking redacted case ref.');
+    await user.click(screen.getByRole('button', { name: 'Send report' }));
+    expect(screen.getAllByText('SLG-••••-7K2P').length).toBeGreaterThanOrEqual(1);
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+
+    // Interactive account deletion ConfirmDialog cancel + confirm
+    const deleteBtn = screen.getByRole('button', { name: 'Delete account' });
+    await user.click(deleteBtn);
+    expect(screen.getByRole('dialog', { name: 'Delete your Sledge account?' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(deleteBtn).toHaveFocus();
+
+    await user.click(deleteBtn);
+    await user.click(screen.getByRole('button', { name: 'Confirm delete account' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Account deleted' })).toBeInTheDocument();
+    expect(screen.queryByText('Cedar Sparrow')).not.toBeInTheDocument();
+    expect(screen.queryByText('sparrow@postbox.example')).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });

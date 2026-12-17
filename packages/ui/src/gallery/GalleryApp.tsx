@@ -20,6 +20,7 @@ import {
   PurchaseProgressScreen,
   ReceiptDetailsScreen,
   RevealLetterScreen,
+  SafetySurfacesScreen,
   Secondary,
   SignInRecoveryScreen,
   Stamp,
@@ -34,6 +35,8 @@ import {
   type RevealIntent,
   type RevealLetterView,
   type RoomSetupIntent,
+  type SafetyIntent,
+  type SafetySurfacesView,
   type WishWaitIntent,
 } from '../index';
 import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
@@ -41,6 +44,7 @@ import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
 import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
 import { U6_PURCHASE_EXIT_FIXTURES, type U6FixtureId } from '../fixtures/u6PurchaseExit';
+import { U8_SAFETY_FIXTURES, type U8FixtureId } from '../fixtures/u8Safety';
 
 type GalleryViewId =
   | 'u1-letter-kit'
@@ -48,7 +52,8 @@ type GalleryViewId =
   | U3FixtureId
   | U4FixtureId
   | U5FixtureId
-  | U6FixtureId;
+  | U6FixtureId
+  | U8FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -106,6 +111,14 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'revisionProtectedUnchanged', label: 'U6 · Revision unchanged' },
   { id: 'revisionReassignedSealed', label: 'U6 · Revision sealed' },
   { id: 'protectionHold', label: 'U6 · Protection hold' },
+  { id: 'safetyAccountEligible', label: 'U8 · Safety account' },
+  { id: 'safetyDeletionBlocked', label: 'U8 · Deletion blocked' },
+  { id: 'safetyDeletionRetryError', label: 'U8 · Deletion retry' },
+  { id: 'safetyDeletionSignedOut', label: 'U8 · Deletion signed out' },
+  { id: 'safetyReportOpen', label: 'U8 · Report open' },
+  { id: 'safetyReportRetryError', label: 'U8 · Report retry' },
+  { id: 'safetyReportSubmitted', label: 'U8 · Report submitted' },
+  { id: 'safetyHelpAndPrivacy', label: 'U8 · Help & privacy' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -142,7 +155,13 @@ const CONTRAST_PAIRS = [
 ] as const;
 
 function formatIntentLabel(
-  intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent | PurchaseExitIntent,
+  intent:
+    | EntryIntent
+    | RoomSetupIntent
+    | WishWaitIntent
+    | RevealIntent
+    | PurchaseExitIntent
+    | SafetyIntent,
 ): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
@@ -446,15 +465,74 @@ export function GalleryApp() {
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [lastIntent, setLastIntent] = useState<string>('none');
   const [u5RevealOverride, setU5RevealOverride] = useState<'open' | 'sealed' | null>(null);
+  const [u8Override, setU8Override] = useState<SafetySurfacesView | null>(null);
+
+  const u8Entry =
+    activeView in U8_SAFETY_FIXTURES ? U8_SAFETY_FIXTURES[activeView as U8FixtureId] : null;
+  const activeU8View = u8Override ?? u8Entry?.view ?? null;
 
   const handleIntent = (
-    intent: EntryIntent | RoomSetupIntent | WishWaitIntent | RevealIntent | PurchaseExitIntent,
+    intent:
+      | EntryIntent
+      | RoomSetupIntent
+      | WishWaitIntent
+      | RevealIntent
+      | PurchaseExitIntent
+      | SafetyIntent,
   ) => {
     setLastIntent(formatIntentLabel(intent));
     if (intent.type === 'open-letter') {
       setU5RevealOverride('open');
     } else if (intent.type === 'hide-letter') {
       setU5RevealOverride('sealed');
+    } else if (intent.type === 'open-report-sheet' && activeU8View?.kind === 'safety-active') {
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'open',
+          presentation: 'dialog',
+          headline: 'Send a safety report',
+          audience: 'private',
+          audienceHintText:
+            'Sent only to Sledge safety moderators; never shown to room hosts or participants.',
+          maxSummaryChars: 500,
+          draft: {
+            category: intent.category ?? '',
+            summary: '',
+          },
+        },
+      });
+    } else if (intent.type === 'close-report-sheet' && activeU8View?.kind === 'safety-active') {
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'closed',
+          triggerLabel: 'Report an issue',
+        },
+      });
+    } else if (intent.type === 'submit-report' && activeU8View?.kind === 'safety-active') {
+      const presentation =
+        activeU8View.reportSheet.kind === 'open'
+          ? (activeU8View.reportSheet.presentation ?? 'panel')
+          : 'panel';
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'submitted',
+          presentation,
+          headline: 'Safety report received',
+          confirmationMessage:
+            'Your report was logged for safety review without exposing your inbox or room draw.',
+          category: intent.category,
+          redactedCaseRef: 'SLG-••••-7K2P',
+          submittedAtIso: '2026-12-22T10:15:00Z',
+        },
+      });
+    } else if (
+      intent.type === 'confirm-delete-account' ||
+      intent.type === 'retry-delete-account'
+    ) {
+      setU8Override(U8_SAFETY_FIXTURES.safetyDeletionSignedOut.view);
     }
   };
 
@@ -462,6 +540,7 @@ export function GalleryApp() {
     setActiveView(viewId);
     setLastIntent('none');
     setU5RevealOverride(null);
+    setU8Override(null);
     setSwitcherOpen(false);
   };
 
@@ -480,7 +559,7 @@ export function GalleryApp() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper text-pine">
-      <div className="flex-1 [&>*]:min-h-full">
+      <div key={activeView} className="flex-1 [&>*]:min-h-full">
         {u2Entry !== null ? (
           u2Entry.screen === 'welcome' ? (
             <WelcomeScreen view={u2Entry.view} onIntent={handleIntent} />
@@ -516,6 +595,8 @@ export function GalleryApp() {
           ) : (
             <ExitAndRevisionScreen view={u6Entry.view} onIntent={handleIntent} />
           )
+        ) : activeU8View !== null ? (
+          <SafetySurfacesScreen view={activeU8View} onIntent={handleIntent} />
         ) : (
           <U1LetterKitGallery
             onOpenU2={() => {
