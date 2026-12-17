@@ -1,0 +1,40 @@
+{
+  "screen": "hold",
+  "notice": "The exchange is paused. Wait for help before buying.",
+  "room": {
+    "id": "r_snow",
+    "title": "Snow Day Readers",
+    "phase": "hold",
+    "revision": 17,
+    "epoch": 1,
+    "activeVersion": 1,
+    "budgetINR": 700,
+    "giftMode": "either",
+    "joinBy": "2026-12-18T12:30:00Z",
+    "sendBy": "2026-12-22T12:30:00Z",
+    "openAt": "2026-12-25T03:30:00Z",
+    "mode": "solana-devnet-memo",
+    "pins": {
+      "handle": "AAAAAAAAAAAAAAAAAAAAAA",
+      "network": "devnet",
+      "genesis": "11111111111111111111111111111111",
+      "publisher": "2222222222222222222222222222222222222222222",
+      "program": "MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr"
+    },
+    "role": "participant",
+    "self": {
+      "seat": "s_frost",
+      "ready": true,
+      "notice": null
+    },
+    "summary": {
+      "active": 10,
+      "ready": 10
+    },
+    "can": ["retry"]
+  },
+  "letter": {
+    "kind": "paused",
+    "action": "retry"
+  }
+}

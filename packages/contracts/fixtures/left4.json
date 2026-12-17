@@ -1,0 +1,8 @@
+{
+  "screen": "withdrawn",
+  "notice": "You left the exchange. Your letter is no longer available.",
+  "letter": {
+    "kind": "gone",
+    "action": "retry"
+  }
+}
