@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode } from "react";
 
 export interface LetterShellProps {
   /** Top-right header actions (e.g. "My letters · Sign out"). */
@@ -32,11 +32,11 @@ export function LetterShell({
   return (
     <div
       className={[
-        'min-h-dvh flex flex-col bg-paper text-pine',
-        staticLandingTexture && 'sledge-landing-texture',
+        "min-h-dvh flex flex-col bg-paper text-pine",
+        staticLandingTexture && "sledge-landing-texture",
       ]
         .filter(Boolean)
-        .join(' ')}
+        .join(" ")}
     >
       <a
         href="#main-content"
@@ -52,7 +52,13 @@ export function LetterShell({
               translate="no"
               className="inline-flex min-h-10 items-center gap-2 rounded-[12px] bg-pine px-3.5 py-1.5 text-lg font-semibold tracking-tight text-paper"
             >
-              <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18" fill="none">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 20 20"
+                width="18"
+                height="18"
+                fill="none"
+              >
                 <path
                   d="M2.5 6.5h15v8h-15v-8Zm0 0 7.5 4.8L17.5 6.5"
                   stroke="#F7CB66"
@@ -64,12 +70,17 @@ export function LetterShell({
               Sledge
             </span>
             {brandSubtitle ? (
-              <span className="truncate text-sm leading-5 text-pine/85">{brandSubtitle}</span>
+              <span className="truncate text-sm leading-5 text-pine/85">
+                {brandSubtitle}
+              </span>
             ) : null}
           </div>
 
           {headerActions ? (
-            <nav aria-label="Letter navigation" className="flex flex-wrap items-center gap-2">
+            <nav
+              aria-label="Letter navigation"
+              className="flex flex-wrap items-center gap-2"
+            >
               {headerActions}
             </nav>
           ) : null}
@@ -80,11 +91,11 @@ export function LetterShell({
         id="main-content"
         tabIndex={-1}
         className={[
-          'mx-auto w-full max-w-[1040px] flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8',
-          stickyAction ? 'pb-24 md:pb-8' : '',
+          "mx-auto w-full max-w-[1040px] flex-1 px-4 py-6 outline-none sm:px-6 sm:py-8",
+          stickyAction ? "pb-24 md:pb-8" : "",
         ]
           .filter(Boolean)
-          .join(' ')}
+          .join(" ")}
       >
         {aside ? (
           <div className="grid grid-cols-1 items-start gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -99,14 +110,14 @@ export function LetterShell({
       </main>
 
       {stickyAction ? (
-        <div
+        <section
           aria-label="Quick actions"
           className="sticky bottom-0 z-20 border-t-2 border-pine/20 bg-paper px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 md:static"
         >
           <div className="mx-auto flex max-w-[1040px] flex-wrap items-center justify-between gap-3">
             {stickyAction}
           </div>
-        </div>
+        </section>
       ) : null}
     </div>
   );
