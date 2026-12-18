@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
+  ['web/entry.js', 'apps/web/entry.ts', 'browser'],
   ['web/controller.js', 'apps/web/controller.ts', 'browser'],
   ['web/auth.js', 'services/api/auth/browser.ts', 'browser'],
   ['web/ui.js', 'packages/ui/src/index.ts', 'browser'],

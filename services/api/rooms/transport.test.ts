@@ -10,6 +10,7 @@ import { createMaintenance, createTransport } from './transport.ts';
 import { createRoomService, encodeRoom, id, key, num, parseState, roomKey, str } from './rooms.ts';
 import { publicationKey } from '../../publisher/job.ts';
 import { createRoomCommands } from './commands.ts';
+import { createEntryController, type EntryView } from '../../../apps/web/entry.ts';
 
 const store = localStore({ FIXTURE_NAMESPACE: 'b9-' + uuid().slice(0, 8) });
 const { client, TableName } = store, { get } = createRoomCommands(client, TableName);
@@ -301,4 +302,90 @@ test('anchored receipt HTTP route is private, current-only and not a deployed an
   assert.equal((await request(path + '/me/receipt', 'GET')).status, 401);
   assert.equal((await request(path + '/me/receipt?version=1', 'GET', member)).status, 400);
   assert.ok(!JSON.stringify(entries).includes(data.salt));
+});
+
+test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, lost join retries exactly once, resume works', async () => {
+  const [owner, friend, wrong, expired] = await Promise.all(Array.from({ length: 4 }, actor));
+  const clientFor = (subject: string, loseJoin = false) => {
+    const views: EntryView[] = [], calls: { path: string, key: string | null, body: string | null }[] = [];
+    const access = bearer(subject).slice(7);
+    let lost = false;
+    const controller = createEntryController({ appOrigin: allowedOrigin, apiOrigin: allowedOrigin,
+      auth: { accessToken: () => access, start: async () => { throw Error('not a live login'); } },
+      render: v => views.push(v),
+      send: async req => {
+        const url = new URL(req.url), headers = new Headers(req.headers);
+        headers.set('origin', allowedOrigin);
+        const body = req.body ? await req.text() : null;
+        calls.push({ path: url.pathname + url.search, key: headers.get('idempotency-key'), body });
+        const response = await fetch(base + url.pathname + url.search,
+          { method: req.method, headers, body: body ?? undefined });
+        if (loseJoin && !lost && url.pathname.endsWith('/join')) {
+          lost = true; assert.equal(response.status, 200); await response.text(); throw Error('lost response');
+        }
+        return response;
+      } });
+    return { controller, views, calls, last: () => views.at(-1)!, capture: (link: string) => {
+      const url = new URL(link);
+      assert.equal(controller.captureInvite(url, path => assert.equal(path, url.pathname)), true);
+    } };
+  };
+  const host = clientFor(owner);
+  await host.controller.create({ ...terms, budgetINR: 0 } as Parameters<typeof host.controller.create>[0]);
+  const rid = host.last().room!.id, path = '/v1/rooms/' + rid;
+  const link = await host.controller.createInvite(friend + '@example.test');
+  assert.ok(link);
+  const rawToken = new URL(link).hash.slice('#token='.length);
+  assert.ok(!JSON.stringify(host.views).includes(rawToken));
+  const forwarded = clientFor(wrong);
+  forwarded.capture(link);
+  await forwarded.controller.preview();
+  assert.equal(forwarded.last().error?.code, 'UNAVAILABLE');
+  await forwarded.controller.accept('Forwarded', true);
+  assert.equal(forwarded.calls.length, 1);
+  assert.equal((await request(path + '/join', 'POST', bearer(wrong),
+    { token: rawToken, alias: 'Forwarded', termsDigest: 'A'.repeat(43), consent: true },
+    command(host.last().room!.revision))).status, 404);
+  const receiver = clientFor(friend, true);
+  receiver.capture(link);
+  await receiver.controller.preview();
+  const offer = receiver.last().offer!;
+  assert.ok(offer); assert.equal(offer.budgetINR, 0);
+  await receiver.controller.accept('Friend', true);
+  assert.equal(receiver.last().retryPending, true);
+  await receiver.controller.retry();
+  assert.equal(receiver.last().room?.role, 'participant');
+  const joins = receiver.calls.filter(c => c.path.endsWith('/join'));
+  assert.equal(joins.length, 2); assert.equal(joins[0].key, joins[1].key); assert.equal(joins[0].body, joins[1].body);
+  const state = parseState(await get(roomKey(rid)));
+  assert.equal(state.seats.filter(s => s.subject === friend).length, 1);
+  assert.equal(state.seats.length, 2);
+  const relaunch = clientFor(friend);
+  await relaunch.controller.resume();
+  assert.ok(relaunch.last().rooms?.some(r => r.id === rid));
+  relaunch.capture(link); await relaunch.controller.preview();
+  assert.equal(relaunch.last().error?.code, 'UNAVAILABLE'); assert.equal(relaunch.last().offer, undefined);
+  assert.equal((await request(path + '/join', 'POST', bearer(friend),
+    { token: rawToken, alias: 'Friend', termsDigest: offer.termsDigest, consent: true }, command(state.revision))).status, 404);
+  await host.controller.select(rid);
+  const expiredLink = await host.controller.createInvite(expired + '@example.test');
+  assert.ok(expiredLink);
+  const expiredState = parseState(await get(roomKey(rid))), ref = expiredState.invites!.at(-1)!;
+  ref.expiresAt = new Date(Date.now() - 1000).toISOString();
+  const inviteKey = key('R#' + rid, 'INV#' + ref.digest), row = (await get(inviteKey))!;
+  row.expiresAt = str(ref.expiresAt);
+  await client.send(new PutItemCommand({ TableName, Item: row }));
+  await client.send(new PutItemCommand({ TableName, Item: encodeRoom(expiredState) }));
+  const late = clientFor(expired);
+  late.capture(expiredLink); await late.controller.preview();
+  assert.equal(late.last().error?.code, 'UNAVAILABLE'); assert.equal(late.last().offer, undefined);
+  assert.equal((await request(path + '/join', 'POST', bearer(expired),
+    { token: new URL(expiredLink).hash.slice('#token='.length), alias: 'Late', termsDigest: expiredState.termsDigest, consent: true },
+    command(expiredState.revision))).status, 404);
+  for (const c of [host, forwarded, receiver, relaunch, late]) {
+    assert.ok(c.calls.every(r => !r.path.includes(rawToken)));
+    assert.ok(!JSON.stringify(c.views).includes(rawToken));
+    c.controller.dispose();
+  }
+  assert.ok(!JSON.stringify(entries).includes(rawToken));
 });

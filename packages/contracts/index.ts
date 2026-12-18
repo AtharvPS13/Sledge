@@ -75,6 +75,34 @@ export const roomResponse = z.strictObject({
 
 export type RoomVM = z.infer<typeof roomResponse>['data']
 
+// Entry endpoints return these exact projections, never a private invitation row.
+export const roomId = id
+export const inviteToken = digest
+const giftMode = roomFields.shape.giftMode
+const termsDates = { joinBy: timestamp, sendBy: timestamp, openAt: timestamp }
+const validDates = (v: { joinBy: string, sendBy: string, openAt: string }) =>
+  Date.parse(v.joinBy) + 7_200_000 <= Date.parse(v.sendBy) && Date.parse(v.sendBy) <= Date.parse(v.openAt)
+export const createRoomTerms = z.strictObject({
+  title: z.string().trim().min(1).max(60), budgetINR: roomFields.shape.budgetINR,
+  ...termsDates, plays: z.boolean(), giftMode, settlement: mode,
+}).refine(validDates)
+export const inviteAlias = z.string().trim().min(1).max(32)
+  .refine(s => !/[<>\u0000-\u001f]|(?:https?:\/\/|www\.|\S+@\S+)|(?:\d[\s().+-]*){7,}/i.test(s))
+export const inviteOffer = z.strictObject({
+  id, title: roomFields.shape.title, budgetINR: roomFields.shape.budgetINR,
+  ...termsDates, giftMode, mode, termsDigest: digest, revision: metadata.revision, pins: pins.optional(),
+}).refine(validDates).refine(v => (v.mode === memoMode.value) === (v.pins !== undefined))
+export const ownRooms = z.strictObject({
+  data: z.array(z.discriminatedUnion('role', [hostRoom, playerRoom])).max(25), nextCursor: id.nullable(),
+}).refine(v => new Set(v.data.map(r => r.id)).size === v.data.length)
+export const inviteResult = z.union([
+  z.strictObject({ room: roomResponse, invite: z.strictObject({ id, token: inviteToken, expiresAt: timestamp }) }),
+  z.strictObject({ room: roomResponse, reissue: z.literal(true) }),
+])
+export const inviteEmail = z.string().trim().toLowerCase().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+export type CreateRoomTerms = z.input<typeof createRoomTerms>
+export type InviteOffer = z.output<typeof inviteOffer>
+
 const letterActions = ['hide', 'check', 'ack', 'reserve', 'bought', 'sent'] as const
 export const intent = z.enum([
   ...hostActions, ...playerActions, ...sharedActions, ...letterActions,

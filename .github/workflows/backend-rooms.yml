@@ -3,6 +3,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: &rooms_paths
+      - 'apps/web/entry.ts'
       - 'services/api/**'
       - 'packages/contracts/**'
       - 'packages/matching/**'
