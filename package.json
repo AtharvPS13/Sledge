@@ -1,0 +1,32 @@
+{
+  "name": "sledge",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "services/api/*",
+    "services/publisher",
+    "infra/local"
+  ],
+  "scripts": {
+    "dev": "npm run ui:gallery",
+    "ui:gallery": "npm run ui:gallery -w @sledge/ui -- --host 127.0.0.1",
+    "db:local": "npm run db:local -w sledge-b1-local",
+    "db:init": "node --env-file-if-exists=.env infra/local/bootstrap.ts",
+    "seed:test": "node --env-file-if-exists=.env infra/local/bootstrap.ts --seed",
+    "api:local": "node --env-file-if-exists=.env infra/local/http.ts",
+    "check": "npm run check --workspaces --if-present && npm run typecheck -w @sledge/ui && npm test && npm run build",
+    "test": "node --test scripts/release-build.test.mjs && npm test -w @sledge/contracts -w @sledge/matching -w @sledge/auth -w @sledge/verification -w @sledge/ui",
+    "test:integration": "npm test -w sledge-b1-local -w @sledge/rooms -w @sledge/publisher",
+    "test:e2e": "npm run test:browser -w @sledge/contracts && npm test -w @sledge/web && npm run test:e2e -w @sledge/ui",
+    "build": "node scripts/release-build.mjs",
+    "build:gallery": "npm run build -w @sledge/ui"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

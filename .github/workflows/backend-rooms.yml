@@ -26,13 +26,13 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: npm ci --prefix packages/contracts --ignore-scripts
-      - run: npm ci --prefix infra/local --ignore-scripts
-      - run: npm ci --prefix services/api/auth --ignore-scripts
-      - run: npm ci --prefix services/api/rooms --ignore-scripts
-      - run: npm ci --prefix services/publisher --ignore-scripts
-      - run: npm ci --prefix packages/verification --ignore-scripts
-      - run: npm ci --prefix packages/matching --ignore-scripts
+      - run: npm ci --workspaces=false --prefix packages/contracts --ignore-scripts
+      - run: npm ci --workspaces=false --prefix infra/local --ignore-scripts
+      - run: npm ci --workspaces=false --prefix services/api/auth --ignore-scripts
+      - run: npm ci --workspaces=false --prefix services/api/rooms --ignore-scripts
+      - run: npm ci --workspaces=false --prefix services/publisher --ignore-scripts
+      - run: npm ci --workspaces=false --prefix packages/verification --ignore-scripts
+      - run: npm ci --workspaces=false --prefix packages/matching --ignore-scripts
       - run: npm --prefix services/api/rooms run check
       - name: V4 matching and repair oracles
         run: npm --prefix packages/matching test

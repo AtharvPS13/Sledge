@@ -5,10 +5,10 @@
 Run in `services/publisher` with Node 24 and Docker. Start `npm --prefix ../../infra/local run db:local` in another terminal. Tests use a random DynamoDB Local table, ephemeral keys, synthetic jobs and an in-memory Kit transport. They never contact a cluster.
 
 ```sh
-npm ci --prefix ../../packages/contracts --ignore-scripts
-npm ci --prefix ../../packages/verification --ignore-scripts
-npm ci --prefix ../../infra/local --ignore-scripts
-npm ci --ignore-scripts
+npm ci --workspaces=false --prefix ../../packages/contracts --ignore-scripts
+npm ci --workspaces=false --prefix ../../packages/verification --ignore-scripts
+npm ci --workspaces=false --prefix ../../infra/local --ignore-scripts
+npm ci --workspaces=false --ignore-scripts
 npm run check
 npm test
 ../../packages/verification/node_modules/.bin/esbuild reader.ts --bundle --platform=browser --format=esm --outfile="$TMPDIR/reader.mjs"

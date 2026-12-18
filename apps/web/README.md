@@ -30,8 +30,8 @@ Only focused status reads run on a timer. A new revision triggers a full room re
 Run in `apps/web` with Node 24.
 
 ```sh
-npm ci --prefix ../../packages/contracts --ignore-scripts
-npm ci --ignore-scripts
+npm ci --workspaces=false --prefix ../../packages/contracts --ignore-scripts
+npm ci --workspaces=false --ignore-scripts
 npm run check
 export PLAYWRIGHT_BROWSERS_PATH=0
 npx --no-install playwright install --only-shell chromium

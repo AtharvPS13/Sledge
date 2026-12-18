@@ -1,0 +1,55 @@
+name: Local workspace
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths: &paths
+      - 'package*.json'
+      - '.env.example'
+      - '.gitignore'
+      - 'apps/**'
+      - 'packages/**'
+      - 'services/**'
+      - 'infra/**'
+      - 'scripts/release-build*'
+      - 'Makefile'
+      - 'README.md'
+      - 'AGENTS.md'
+      - '.github/workflows/local-start.yml'
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  clean-start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - run: npm run check
+      - run: npm run build:gallery
+      - run: npm run test:e2e
+      - name: Loopback database, probe and integration tests
+        shell: bash
+        run: |
+          cp .env.example .env
+          npm run db:local &
+          curl --noproxy '*' --retry 30 --retry-delay 2 --retry-all-errors --max-time 3 \
+            --silent --show-error --output /dev/null http://127.0.0.1:8000/
+          npm run db:init
+          npm run seed:test
+          npm run seed:test
+          npm run api:local &
+          curl --noproxy '*' --retry 12 --retry-delay 1 --retry-all-errors --max-time 3 \
+            --fail --silent --show-error http://127.0.0.1:3001/fixture | grep -F '{"revision":0}'
+          npm run test:integration

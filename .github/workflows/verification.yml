@@ -30,8 +30,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: npm ci --prefix ../contracts --ignore-scripts
-      - run: npm ci --ignore-scripts
+      - run: npm ci --workspaces=false --prefix ../contracts --ignore-scripts
+      - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run check
       - run: npx --no-install playwright install --with-deps --only-shell chromium
       - run: npm test

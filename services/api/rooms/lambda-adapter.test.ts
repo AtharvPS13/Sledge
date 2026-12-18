@@ -46,6 +46,7 @@ test('production environment accepts only explicit staging settings, never test 
     INVITE_MAC_PARAMETER: '/sledge/staging/invite-mac', STEWARDS: 'steward_1,steward-2' };
   assert.deepEqual(productionSettings(env).stewards, ['steward_1', 'steward-2']);
   for (const patch of [{ STAGE: 'local' }, { AWS_ENDPOINT_URL: '' }, { AWS_ENDPOINT_URL_DYNAMODB: 'http://localhost:8000' },
-    { DDB_ENDPOINT: 'http://127.0.0.1:8000' }, { FIXTURE_NAMESPACE: 'demo' }, { ALLOWED_ORIGIN: 'http://example.test' },
+    { DDB_ENDPOINT: 'http://127.0.0.1:8000' }, { FIXTURE_NAMESPACE: 'demo' }, { LOCAL_AUTH_MODE: '' }, { LOCAL_CLOCK: '0' },
+    { TEST_IDENTITY: 'fixture' }, { SEED_ENDPOINT: '/seed' }, { ALLOWED_ORIGIN: 'http://example.test' },
     { INVITE_MAC_PARAMETER: '/sledge/staging/publisher-secret' }, { STEWARDS: '*' }]) assert.throws(() => productionSettings({ ...env, ...patch }));
 });

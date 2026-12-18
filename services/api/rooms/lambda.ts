@@ -13,7 +13,8 @@ const environment = z.object({
 });
 export function productionSettings(env: NodeJS.ProcessEnv) {
   if (env.AWS_ENDPOINT_URL !== undefined || env.AWS_ENDPOINT_URL_DYNAMODB !== undefined || env.AWS_ENDPOINT_URL_SSM !== undefined ||
-      env.DDB_ENDPOINT !== undefined || env.FIXTURE_NAMESPACE !== undefined) throw Error('Local endpoint forbidden');
+      env.DDB_ENDPOINT !== undefined || env.FIXTURE_NAMESPACE !== undefined ||
+      env.LOCAL_AUTH_MODE !== undefined || env.LOCAL_CLOCK !== undefined || env.TEST_IDENTITY !== undefined || env.SEED_ENDPOINT !== undefined) throw Error('Local endpoint forbidden');
   const c = environment.parse(env);
   const cognito = { userPoolId: c.USER_POOL_ID, clientId: c.CLIENT_ID, hostedOrigin: c.HOSTED_ORIGIN };
   endpoints(cognito);

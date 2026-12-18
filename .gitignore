@@ -3,3 +3,25 @@
 .playwright-mcp/
 
 .aws-sam/
+
+# Local configuration, credentials and generated test/build output
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.keypair.json
+keypair.json
+id.json
+wallet.json
+wallet-*.json
+wallets/
+.solana/
+test-results/
+playwright-report/
+playwright/.auth/
+trace.zip
+*.trace
+coverage/

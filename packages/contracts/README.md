@@ -1,6 +1,6 @@
 # Shared HTTP contracts for /v1
 
-Run `npm ci --ignore-scripts`, `npm run check` and `npm test` in this directory with Node 24. The tests use D3's [synthetic examples](../../tests/backend/visibility_cases.json) directly. Keep those fixtures out of browser builds.
+Run `npm ci --workspaces=false --ignore-scripts`, `npm run check` and `npm test` in this directory with Node 24. The tests use D3's [synthetic examples](../../tests/backend/visibility_cases.json) directly. Keep those fixtures out of browser builds.
 
 Use the schemas exported by `@sledge/contracts` on the server before serialization and in the controller before rendering. Choose the expected response from the request and the authenticated role. On a parse failure, clear private data and offer a safe retry. Never log the rejected body or return raw validation errors.
 

@@ -1,0 +1,81 @@
+// Build production entry points from an explicit allowlist. The gallery and local
+// probe have their own commands and must never feed a release artifact.
+import { createRequire, isBuiltin } from 'node:module';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve, dirname, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const entries = [
+  ['web/controller.js', 'apps/web/controller.ts', 'browser'],
+  ['web/auth.js', 'services/api/auth/browser.ts', 'browser'],
+  ['web/ui.js', 'packages/ui/src/index.ts', 'browser'],
+  ['api/handler.js', 'services/api/rooms/lambda.ts', 'node'],
+];
+const productionSources = new Set([
+  ...entries.map(entry => entry[1]),
+  'packages/contracts/index.ts',
+  'packages/matching/draw.ts',
+  'packages/verification/index.ts',
+  'packages/verification/record.ts',
+  'packages/verification/verify.ts',
+  'packages/ui/src/tokens.ts',
+  ...['Typography', 'Button', 'Stamp', 'Notice', 'Fields', 'ConfirmDialog', 'LetterShell']
+    .map(name => 'packages/ui/src/components/' + name + '.tsx'),
+  'services/api/auth/config.ts',
+  'services/api/auth/principal.ts',
+  ...['anchor', 'commands', 'draw', 'lambda-adapter', 'privacy', 'progress', 'repair', 'rooms', 'seats', 'transport']
+    .map(name => 'services/api/rooms/' + name + '.ts'),
+  'services/publisher/job.ts',
+]);
+
+export function checkReleaseEnvironment(env) {
+  if (env.STAGE === 'local' || Object.keys(env).some(name =>
+    /^(?:VITE_)?(?:DDB_ENDPOINT|FIXTURE_NAMESPACE|LOCAL_AUTH_MODE|LOCAL_CLOCK|TEST_IDENTITY|SEED_ENDPOINT)$/.test(name) ||
+    /^AWS_ENDPOINT_URL(?:_|$)/.test(name))) {
+    throw new Error('Local configuration is forbidden in release builds');
+  }
+}
+
+export function checkReleaseGraph(meta) {
+  for (const path of Object.keys(meta.inputs)) {
+    const normalized = relative(root, resolve(root, path)).replaceAll('\\', '/');
+    if (!productionSources.has(normalized) && (normalized.startsWith('../') || !/^(?:[^/]+\/)*node_modules\//.test(normalized))) {
+      throw new Error('Unreviewed release input: ' + normalized);
+    }
+    // A dynamic external import can bypass the input list. Only Node built-ins
+    // reported by esbuild as externals may be left unresolved.
+    for (const item of meta.inputs[path].imports) {
+      if (item.external && !isBuiltin(item.path)) {
+        throw new Error('External release import: ' + item.path);
+      }
+    }
+  }
+}
+
+export async function releaseBuild(dest, lambdaOnly = false, env = process.env) {
+  checkReleaseEnvironment(env);
+  const { build } = createRequire(new URL('../services/api/rooms/package.json', import.meta.url))('esbuild');
+  const results = [];
+  for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
+    const result = await build({
+      absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
+      platform, format: platform === 'node' ? 'cjs' : 'esm',
+      target: platform === 'node' ? 'node24' : 'es2022', jsx: 'automatic',
+      outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
+    });
+    checkReleaseGraph(result.metafile);
+    results.push(...result.outputFiles);
+  }
+  for (const file of results) {
+    await mkdir(dirname(file.path), { recursive: true });
+    await writeFile(file.path, file.contents);
+  }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const lambdaOnly = process.argv[2] === '--lambda';
+  if (lambdaOnly && !process.argv[3]) throw new Error('Missing Lambda artifact directory');
+  await releaseBuild(lambdaOnly ? process.argv[3] : resolve(root, 'dist/release'), lambdaOnly);
+  console.log('Verified release bundle inputs');
+}
