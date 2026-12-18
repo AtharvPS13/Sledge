@@ -44,10 +44,10 @@ Sledge is [MIT licensed](../../LICENSE). The [workspace lockfile](../../package-
 | Services | AWS SDK for JavaScript (DynamoDB and SSM), AWS JWT Verify, openid-client, Zod, YAML, AWS SAM CLI, DynamoDB Local and Docker |
 | Verification | Solana Kit and Solana Program Memo, Node crypto and browser Web Crypto |
 | Build and tests | Node.js, npm, TypeScript, type definitions, esbuild, Vitest, Testing Library, jsdom, axe-core, vitest-axe, Playwright, Chromium, Python and GitHub Actions |
-| Development assistance | OpenAI ChatGPT and Codex for planning, implementation, tests, documentation and review. Codegraph, Context7 and Solana MCP supported source and documentation lookup. |
+| Development assistance | The team used OpenAI Codex, Antigravity and Pi Agent. ChatGPT assisted with planning and review. Codegraph, Context7 and Solana MCP supported source and documentation lookup. |
 
 Project skills are [pinned separately](../../skills-lock.json). Preserve the [AWS notice](../../.agents/licenses/AWS-NOTICE.txt), [AWS license](../../.agents/licenses/AWS-LICENSE.txt) and [frontend skill license](../../.agents/skills/frontend-design/LICENSE.txt). Before submission, reconcile any additional contributor tools and film assets with the team.
 
-## Clean-reader handoff
+## Independent reproduction check
 
-Use a new checkout without a saved session, credentials, existing dependencies or seeded data. Record the commit, OS, Node version, gallery result, three C12 outcomes and any missing step on [#47](https://github.com/LightCreator1007/Sledge/issues/47). Report failures by step and error category only. A CI run can establish the commands work on a fresh runner. A teammate can also check whether the instructions make sense without prior context.
+The captain accepted the independent Local workspace CI run in place of a second developer for this release. For a manual repeat, use a new checkout without a saved session, credentials, existing dependencies or seeded data. Record the commit, OS, Node version, gallery result, three C12 outcomes and any missing step on [#47](https://github.com/LightCreator1007/Sledge/issues/47). Report failures by step and error category only. A CI run can establish the commands work on a fresh runner. A teammate can also check whether the instructions make sense without prior context.
