@@ -1,4 +1,5 @@
-import { assignmentResponse, errorResponse, incoming, pendingResponse, playerRoom, roomResponse,
+import { verifyReceipt, type Binding, type Verdict } from '../../packages/verification/verify.ts'
+import { assignmentResponse, errorResponse, incoming, pendingResponse, playerRoom, receiptResponse, roomResponse,
   type AssignmentVM, type RoomVM } from '../../packages/contracts/index.ts'
 
 type Role = 'host' | 'player'
@@ -10,6 +11,7 @@ type Command = { revision: number } & (
   | { type: 'ready', consent: true }
   | { type: 'freeze' | 'draw' | 'open' }
   | Progress
+  | { type: 'check', version: number, assignmentId: string }
   | { type: 'checkIncoming' }
   | { type: 'received', version: number, incomingRef: string }
   | ({ type: 'leave' } & Confirmation)
@@ -17,6 +19,7 @@ type Command = { revision: number } & (
 )
 type Problem = ReturnType<typeof errorResponse.parse>['error']['code']
 export type View = {
+  verification?: 'historical' | 'mismatch'
   room?: RoomVM
   letter?: Extract<AssignmentVM, { kind: 'open' }>
   busy?: Command['type'] | 'refresh' | 'deleteAccount'
@@ -27,6 +30,9 @@ export type View = {
   error?: Problem
 }
 type Options = {
+  proof?: (roomId: string, version: number) => (Pick<Binding, 'pins' | 'roster'> & {
+    readMemo: Parameters<typeof verifyReceipt>[2]
+  }) | undefined
   origin: string
   accessToken: () => string | undefined
   render: (view: View) => void
@@ -45,7 +51,7 @@ function isProgress(action: Command): action is Command & Progress {
 }
 
 function allowed(room: RoomVM, letter: View['letter'], action: Command, source?: RoomVM['role']) {
-  if (isProgress(action)) {
+  if (isProgress(action) || action.type === 'check') {
     return room.phase === 'active' && letter?.version === action.version &&
       letter.assignmentId === action.assignmentId && letter.can.includes(action.type)
   }
@@ -61,7 +67,7 @@ function allowed(room: RoomVM, letter: View['letter'], action: Command, source?:
   return true
 }
 
-function mutation(room: RoomVM, action: Exclude<Command, { type: 'checkIncoming' }>, letter?: View['letter']) {
+function mutation(room: RoomVM, action: Exclude<Command, { type: 'checkIncoming' | 'check' }>, letter?: View['letter']) {
   const rosterEpoch = room.epoch
   switch (action.type) {
     case 'saveCard':
@@ -124,7 +130,29 @@ class Failure {
   readonly code: Problem
 }
 
-export function createController({ origin, accessToken, render, send = fetch }: Options) {
+function samePins(a: RoomVM['pins'], b: RoomVM['pins']) {
+  return a?.handle === b?.handle && a?.publisher === b?.publisher && a?.genesis === b?.genesis &&
+    a?.network === b?.network && a?.program === b?.program
+}
+
+async function checkProof(room: RoomVM, letter: NonNullable<View['letter']>, proof: Options['proof'],
+  read: Read): Promise<Verdict> {
+  if (!proof) return 'unavailable'
+  const trusted = proof(room.id, letter.version)
+  if (!trusted) return 'unavailable'
+  if (!room.self.seat || !room.activeVersion || room.mode !== 'solana-devnet-memo' ||
+      !samePins(room.pins, trusted.pins)) return 'mismatch'
+  const response = receiptResponse.safeParse(await read('/me/receipt'))
+  if (!response.success) return 'mismatch'
+  const { data, revision } = response.data
+  if (data.version < room.activeVersion) return 'historical'
+  if (revision !== room.revision) return 'mismatch'
+  return verifyReceipt(data, { pins: trusted.pins, roster: trusted.roster, self: room.self.seat,
+    recipient: letter.recipient.seat, version: letter.version, currentVersion: room.activeVersion,
+    mode: room.mode }, trusted.readMemo)
+}
+
+export function createController({ origin, accessToken, render, send = fetch, proof }: Options) {
   if (new URL(origin).origin !== origin || !origin.startsWith('https://')) throw new Error('Invalid API origin')
   let scope: { id: string, role: Role, token: string } | undefined
   let member: { role: RoomVM['role'], seat: string | null } | undefined
@@ -223,12 +251,47 @@ export function createController({ origin, accessToken, render, send = fetch }: 
       if (command) display({ room: before, busy: command.type })
       const status = roomResponse.parse(await read('/status')).data
       checkRoom(status)
+      if (!samePins(status.pins, before.pins)) return display({ verification: 'mismatch' })
       if (status.revision !== before.revision || status.activeVersion !== before.activeVersion ||
           status.phase !== before.phase || status.epoch !== before.epoch || status.mode !== before.mode) {
         minimum = status.revision
         return await refetch(command ? 'STALE' : undefined)
       }
       if (!command) return
+      if (command.type === 'check') {
+        if (!letter) return
+        let timer: ReturnType<typeof setTimeout> | undefined
+        let verdict: Verdict
+        try {
+          verdict = await Promise.race([
+            checkProof(before, letter, proof, read),
+            new Promise<'unavailable'>(resolve => { timer = setTimeout(() => resolve('unavailable'), 5000) }),
+          ])
+        } finally {
+          clearTimeout(timer)
+        }
+        guard()
+        if (verdict === 'mismatch' || verdict === 'historical') {
+          return display({ room: before, verification: verdict })
+        }
+        const next = await room(await read(''))
+        guard()
+        if (next.revision !== before.revision || next.phase !== 'active' ||
+            next.activeVersion !== letter.version || next.mode !== before.mode ||
+            !samePins(next.pins, before.pins)) {
+          return display({ room: next, verification: 'historical' })
+        }
+        const can: typeof letter.can = ['hide', 'check']
+        if (verdict === 'included') {
+          if (letter.needsAck) can.push('ack')
+          else if (letter.progress === 'acknowledged') can.push('reserve')
+          else if (letter.progress === 'reserved') {
+            can.push('bought')
+            if (next.giftMode === 'handmade') can.push('sent')
+          } else if (letter.progress === 'bought') can.push('sent')
+        }
+        return display({ room: next, letter: { ...letter, verification: verdict, can }, canOrder: can.includes('bought') })
+      }
       if (command.type === 'checkIncoming') {
         let delivery
         try {
@@ -289,7 +352,7 @@ export function createController({ origin, accessToken, render, send = fetch }: 
       guard()
       if (next.phase !== 'active' || next.revision !== revision || next.activeVersion !== activeVersion ||
           next.mode !== before.mode) return display({ room: next, error: 'STALE' })
-      // Only C9 may enable progress after independent verification.
+      // A fresh assignment response invalidates any earlier verification.
       if (data.verification === 'checking') data.can = data.can.filter(a => a === 'check' || a === 'hide')
       const canOrder = data.progress === 'reserved' && !data.needsAck &&
         data.verification === 'serverOnly' && data.can.includes('bought')

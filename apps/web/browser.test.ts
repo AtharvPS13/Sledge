@@ -3,6 +3,67 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 import { chromium } from 'playwright'
 import example from '../../packages/contracts/fixtures/serverOnly.json' with { type: 'json' }
+import anchored from '../../packages/contracts/fixtures/checking.json' with { type: 'json' }
+import { encodeRecord } from '../../packages/verification/index.ts'
+import { handle, vector } from '../../packages/verification/vectors.ts'
+
+test('only verified current private evidence enables the keyboard reservation control', async t => {
+  const { job, witnesses } = vector(t, 1)
+  const w = witnesses[0], signature = '1'.repeat(64)
+  const pins = { ...anchored.room.pins, handle }
+  const room = { ...anchored.room, pins, self: { ...anchored.room.self, seat: w.giver } }
+  const letter = { ...anchored.letter, recipient: { ...anchored.letter.recipient, seat: w.receiver },
+    progress: 'acknowledged', needsAck: false, can: ['hide','check'] }
+  const bundle = await build({ entryPoints: ['controller.ts'], platform: 'browser', bundle: true,
+    write: false, globalName: 'web' })
+  const browser = await chromium.launch()
+  t.after(() => browser.close())
+  for (const width of [320, 1440]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } })
+    const errors: string[] = []
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+    let revision = room.revision
+    await page.route('**/*', async route => {
+      const path = new URL(route.request().url()).pathname
+      if (path === '/') return route.fulfill({ contentType: 'text/html',
+        body: '<button disabled>Open</button><button disabled>Check</button><button disabled>Protect</button>' })
+      if (path.endsWith('/open')) revision++
+      const data = path.endsWith('/open') ? letter : path.endsWith('/receipt') ? { ...w, signature } : { ...room, revision }
+      await route.fulfill({ json: { data, revision, activeVersion: 1, serverTime: room.joinBy } })
+    })
+    await page.goto('https://web.example/')
+    await page.addScriptTag({ content: bundle.outputFiles[0].text })
+    const trusted = { pins, roster: witnesses.map(row => row.giver),
+      memo: { ...pins, signature, record: encodeRecord(job), finalized: true, success: true } }
+    await page.addScriptTag({ content: `
+      const [reveal, check, protect] = document.querySelectorAll('button')
+      const trust = ${JSON.stringify(trusted)}
+      let current
+      const c = web.createController({origin: location.origin, accessToken: () => 'synthetic',
+        proof: () => ({ ...trust, readMemo: async () => trust.memo }),
+        render(view) {
+          current = view
+          reveal.disabled = !view.room
+          check.disabled = !view.letter
+          protect.disabled = !view.letter?.can.includes('reserve')
+        }
+      })
+      reveal.onclick = () => c.act({type:'open',revision:current.room.revision})
+      check.onclick = () => c.act({type:'check',revision:current.room.revision,
+        assignmentId:current.letter.assignmentId,version:current.letter.version})
+      c.enter('${room.id}', 'player')
+    ` })
+    await page.waitForSelector('button:first-child:enabled')
+    await page.getByText('Open').press('Enter')
+    await page.waitForSelector('button:nth-child(2):enabled')
+    assert.ok(await page.getByText('Protect').isDisabled())
+    await page.getByText('Check').press('Enter')
+    await page.waitForSelector('button:last-of-type:enabled', { timeout: 4000 })
+    assert.deepEqual(errors, [])
+    await page.close()
+  }
+})
 
 test('keyboard reveal stays private across focus changes and a purchase conflict clears controls', async t => {
   const bundle = await build({ entryPoints: ['controller.ts'], platform: 'browser', bundle: true,

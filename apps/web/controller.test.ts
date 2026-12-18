@@ -4,6 +4,8 @@ import example from '../../packages/contracts/fixtures/serverOnly.json' with { t
 import picker from '../../packages/contracts/fixtures/wish.json' with { type: 'json' }
 import anchored from '../../packages/contracts/fixtures/checking.json' with { type: 'json' }
 import { createController, pollDelay, type View } from './controller.ts'
+import { encodeRecord } from '../../packages/verification/index.ts'
+import { handle, vector } from '../../packages/verification/vectors.ts'
 
 const { room, letter } = example
 const base = 'https://api.example/v1/rooms/' + room.id
@@ -14,12 +16,12 @@ const current = { ...room, revision: 15 }
 const changed = { ...room, revision: 16, activeVersion: 2 }
 const open = { type: 'open', revision: 14 } as const
 
-function harness(t: TestContext) {
+function harness(t: TestContext, proof?: Parameters<typeof createController>[0]['proof']) {
   const calls: Request[] = [], views: View[] = []
   const replies: unknown[] = []
   let token: string | undefined = 'first'
   const controller = createController({
-    origin: 'https://api.example', accessToken: () => token, render: view => views.push(view),
+    origin: 'https://api.example', accessToken: () => token, render: view => views.push(view), proof,
     send: async req => {
       calls.push(req)
       const value = await replies.shift()
@@ -424,3 +426,64 @@ test('a stale session cannot report a successful deletion or retain private cont
   assert.deepEqual(last(), { error: 'UNAUTHENTICATED' })
   assert.ok(views.every(v => !v.cleanupPending))
 })
+
+for (const scenario of ['included', 'needsAck', 'historical', 'wrong seat', 'wrong publisher',
+  'offline', 'timeout', 'late', 'changed', 'reserved', 'serverOnly']) {
+  test('receipt check • ' + scenario, async t => {
+    const { job, witnesses } = vector(t, 1)
+    const w = witnesses[0], signature = '1'.repeat(64)
+    const pins = { ...anchored.room.pins, handle, network: 'devnet', program: 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr' } as const
+    const memo = { ...pins, record: encodeRecord(job), signature, success: true, finalized: true }
+    const wait = Promise.withResolvers<typeof memo>()
+    const reads: string[] = []
+    const { controller: c, calls, replies, last, views } = harness(t, () => ({
+      pins: scenario === 'wrong publisher' ? { ...pins, publisher: '3'.repeat(43) } : pins,
+      roster: witnesses.map(row => row.giver),
+      readMemo: async sig => {
+        reads.push(sig)
+        if (scenario === 'offline') throw Error('offline')
+        if (scenario === 'timeout' || scenario === 'late') return wait.promise
+        return memo
+      },
+    }))
+    const version = scenario === 'historical' ? 2 : 1
+    const active = scenario === 'serverOnly' ? room : { ...anchored.room, pins, activeVersion: version,
+      self: { ...room.self, seat: scenario === 'wrong seat' ? witnesses[1].giver : w.giver } }
+    const opened = scenario === 'serverOnly' ? letter : { ...anchored.letter, version,
+      recipient: { ...letter.recipient, seat: w.receiver }, needsAck: scenario === 'needsAck',
+      progress: scenario === 'reserved' ? 'reserved' : scenario === 'needsAck' ? 'opened' : 'acknowledged',
+      can: ['hide', 'check', 'bought'] }
+    const initial = envelope(active, 14, version)
+    const now = envelope({ ...active, revision: 15 }, 15, version)
+    replies.push(initial, initial, envelope(opened, 15, version), now)
+    await c.enter(active.id, 'player')
+    await c.act(open)
+    assert.ok(!last().letter?.can.includes('reserve'))
+    replies.push(now, envelope({ ...w, signature }, 15), scenario === 'changed' ?
+      envelope({ ...active, activeVersion: 2, revision: 16 }, 16, 2) : now)
+    const check = c.act({ type: 'check', version, assignmentId: opened.assignmentId, revision: 15 })
+    if (scenario === 'late') {
+      await new Promise(resolve => setTimeout(resolve, 30))
+      c.hide()
+      wait.resolve(memo)
+    }
+    await check
+    assert.equal(views.some(v => v.canOrder), scenario === 'reserved')
+    assert.equal(last().letter?.can.includes('reserve') ?? false, scenario === 'included')
+    if (scenario === 'serverOnly') {
+      assert.equal(calls.length, 4)
+      assert.equal(last().letter?.verification, 'serverOnly')
+    } else if (['included', 'reserved', 'needsAck'].includes(scenario)) {
+      assert.equal(last().letter?.verification, 'included')
+      assert.equal(last().letter?.can.includes('ack'), scenario === 'needsAck')
+      assert.deepEqual(reads, [signature])
+    } else if (['offline', 'timeout'].includes(scenario)) {
+      assert.equal(last().letter?.verification, 'unavailable')
+      assert.deepEqual(last().letter?.can, ['hide', 'check'])
+    } else {
+      assert.equal(last().letter, undefined)
+      if (scenario !== 'late') assert.equal(last().verification,
+        scenario === 'historical' || scenario === 'changed' ? 'historical' : 'mismatch')
+    }
+  })
+}
