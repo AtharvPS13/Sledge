@@ -1,3 +1,4 @@
+import { draw, repair } from '../../../packages/matching/draw.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 import {
   DynamoDBClient,
@@ -12,7 +13,16 @@ import { key, num, profileKey, RoomError, str } from './rooms.ts'
 
 const theme = z.enum(['Books', 'Indie', 'Handmade'])
 const ref = { id: z.uuid(), revision: z.int().positive() }
+const art = z.enum(['Stars', 'Pines', 'Moon'])
+const greeting = z.enum(['Warm wishes', 'Happy holidays', 'Sending cheer'])
+const play = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.enum(['lock', 'draw', 'leave', 'reveal', 'inbox']), ...ref }),
+  z.strictObject({ type: z.literal('ready'), preference: art, avoid: z.array(z.string()).max(11), ...ref }),
+  z.strictObject({ type: z.literal('send'), art, greeting, version: z.int().positive(), ...ref }),
+  z.strictObject({ type: z.literal('receive'), version: z.int().positive(), ...ref }),
+])
 const commands = z.discriminatedUnion('type', [
+  ...play.options,
   z.strictObject({ type: z.literal('block'), alias: z.string(), ...ref }),
   z.strictObject({
     type: z.literal('report'),
@@ -56,10 +66,17 @@ const blocked = (pairs: Block[], a: string, b: string) =>
 function held(r: Exchange, pairs: Block[]) {
   return (
     r.cases.some((c) => ['Quarantine', 'Suspend'].includes(c.history.at(-1)?.action ?? '')) ||
-    pairs.some(([a, b]) => r.members.includes(a) && r.members.includes(b))
+    r.phase === 'Hold' ||
+    r.edges?.some(([a, b]) => blocked(pairs, a, b))
   )
 }
-type Applicant = { subject: string; alias: string; state: 'Pending' | 'Withdrawn' | 'Declined' | 'Approved' }
+type Applicant = {
+  preference?: string
+  avoid?: string[]
+  subject: string
+  alias: string
+  state: 'Pending' | 'Withdrawn' | 'Declined' | 'Approved'
+}
 function applicant(subject: string, others: Applicant[]): Applicant {
   const animals = ['Hare', 'Robin', 'Panda', 'Otter', 'Bear', 'Fox', 'Finch', 'Owl']
   const choices = ['Cinnamon', 'Snowy', 'Mint', 'Frosted', 'Golden', 'Silver', 'Cocoa', 'Velvet']
@@ -68,7 +85,12 @@ function applicant(subject: string, others: Applicant[]): Applicant {
   if (!choices.length) throw new RoomError('PAUSED')
   return { subject, alias: choices[randomInt(choices.length)], state: 'Pending' }
 }
+type Delivery = { from: string; to: string; art: string; greeting: string; received: boolean }
 type Exchange = {
+  phase?: 'Confirming' | 'Sending' | 'Complete' | 'Hold'
+  version?: number
+  edges?: [string, string][]
+  deliveries?: Delivery[]
   id: string
   revision: number
   theme: z.infer<typeof theme>
@@ -81,7 +103,7 @@ type Exchange = {
 }
 
 export function listing(r: Exchange, now: number) {
-  if (!r.listed || r.deadline <= now) return
+  if (!r.listed || r.deadline + (r.phase ? 7 * 86400000 : 0) <= now) return
   const { id, revision, theme, deadline } = r
   return {
     id,
@@ -89,8 +111,75 @@ export function listing(r: Exchange, now: number) {
     theme,
     deadline,
     count: r.members.length,
-    status: r.members.length >= 12 ? 'Full' : 'Open',
+    status: r.phase ?? (r.members.length >= 12 ? 'Full' : 'Open'),
   }
+}
+
+function exchange(r: Exchange, user: string, cmd: z.infer<typeof play>, pairs: Block[]) {
+  const self = r.applicants.find((a) => a.subject === user && a.state === 'Approved')
+  if (!self) throw new RoomError('FORBIDDEN')
+  const seats = r.applicants.filter((a) => a.state === 'Approved')
+  const exclusions: [string, string][] = [
+    ...pairs.filter(([a, b]) => r.members.includes(a) && r.members.includes(b)),
+    ...seats.flatMap((a) => (a.avoid ?? []).map((b) => [a.subject, b] as [string, string])),
+  ]
+  if (cmd.type === 'leave') {
+    if (r.phase === 'Complete' || !r.phase) throw new RoomError('PAUSED')
+    self.state = 'Withdrawn'
+    r.members = r.members.filter((u) => u !== user)
+    if (r.edges && r.phase === 'Sending') {
+      const result = repair({
+        previous: r.edges,
+        exclusions,
+        departed: [user],
+        locks: (r.deliveries ?? []).map((d) => [d.from, d.to]),
+      })
+      if (result.kind === 'draw') {
+        r.edges = result.edges.map(([a, b]) => [a, b])
+        r.version = (r.version ?? 1) + 1
+      } else r.phase = 'Hold'
+    } else r.phase = 'Hold'
+    return
+  }
+  if (cmd.type === 'lock') {
+    if (user !== r.owner || r.phase || r.members.length < 4) throw new RoomError('PAUSED')
+    r.phase = 'Confirming'
+    for (const a of r.applicants) if (a.state === 'Pending') a.state = 'Declined'
+    return
+  }
+  if (cmd.type === 'ready') {
+    if (r.phase !== 'Confirming') throw new RoomError('PAUSED')
+    self.preference = cmd.preference
+    self.avoid = cmd.avoid.map((alias) => {
+      const target = seats.find((a) => a.alias === alias && a !== self)
+      if (!target) throw new RoomError('INVALID')
+      return target.subject
+    })
+    return
+  }
+  if (cmd.type === 'draw') {
+    if (user !== r.owner || r.phase !== 'Confirming' || seats.some((a) => !a.preference))
+      throw new RoomError('PAUSED')
+    const result = draw(r.members, exclusions)
+    if (result.kind !== 'draw') throw new RoomError('INFEASIBLE')
+    r.phase = 'Sending'
+    r.version = 1
+    r.edges = result.edges.map(([a, b]) => [a, b])
+    r.deliveries = []
+    return
+  }
+  if (r.phase !== 'Sending' || !r.edges || !r.deliveries) throw new RoomError('PAUSED')
+  const to = r.edges.find(([a]) => a === user)?.[1]
+  const incoming = r.deliveries.find((d) => d.to === user)
+  if (!to) throw new RoomError('FORBIDDEN')
+  if (cmd.type === 'send') {
+    if (cmd.version !== r.version || r.deliveries.some((d) => d.from === user)) throw new RoomError('STALE')
+    r.deliveries.push({ from: user, to, art: cmd.art, greeting: cmd.greeting, received: false })
+  } else if (cmd.type === 'receive') {
+    if (!incoming || incoming.received || cmd.version !== r.version) throw new RoomError('STALE')
+    incoming.received = true
+    if (r.deliveries.filter((d) => d.received).length === seats.length) r.phase = 'Complete'
+  } else if (cmd.type === 'inbox' && !incoming) throw new RoomError('UNAVAILABLE')
 }
 
 export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilot) {
@@ -119,17 +208,20 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
     const row = (await client.send(new GetItemCommand({ TableName, Key: guard, ConsistentRead: true }))).Item
     return { pairs: JSON.parse(row?.body.S ?? '[]') as Block[], version: Number(row?.revision.N ?? 0) }
   }
-  async function directory(p?: Principal) {
+  async function directory(p?: Principal, open?: { id: string; type: 'reveal' | 'inbox'; revision: number }) {
     const { pairs } = await safety()
     const rows = await read()
     return rows.flatMap((r) => {
       const card = listing(r, Date.now())
       if (!card) return []
-      const paused = held(r, []) || !covered(pilot)
+      const paused = held(r, pairs) || !covered(pilot)
       if (paused) card.status = 'Paused'
       if (!p) return [card]
       const owner = r.owner === p.subject
       const self = r.applicants.find((a) => a.subject === p.subject)
+      const gift = r.deliveries?.find((d) => d.to === p.subject)
+      const recipient = r.applicants.find((a) => a.subject === r.edges?.find(([u]) => u === p.subject)?.[1])
+      const show = !paused && open?.id === r.id && open.revision === r.revision && r.phase === 'Sending'
       const reviewer = pilot.reviewers.includes(p.subject) && !pilot.eligible.includes(p.subject)
       const allowed =
         pilot.eligible.includes(p.subject) && !r.members.some((u) => blocked(pairs, p.subject, u))
@@ -152,6 +244,20 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
             : {}),
           ...(self?.state === 'Approved'
             ? {
+                readyCount: r.applicants.filter((a) => a.preference && a.state === 'Approved').length,
+                ready: !!self.preference,
+                preference: self.preference,
+                avoid: peers.filter((a) => self.avoid?.includes(a.subject)).map((a) => a.alias),
+                version: r.version,
+                sent: r.deliveries?.some((d) => d.from === p.subject),
+                arrived: !!gift,
+                received: gift?.received,
+                ...(show && open?.type === 'reveal' && recipient
+                  ? { recipient: recipient.alias, style: recipient.preference }
+                  : {}),
+                ...(show && open?.type === 'inbox' && gift
+                  ? { postcard: { art: gift.art, greeting: gift.greeting } }
+                  : {}),
                 peers: peers.map((a) => ({
                   alias: a.alias,
                   hidden: pairs.some(([x, y]) => x === p.subject && y === a.subject),
@@ -240,7 +346,22 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
           c.history.push({ actor: user, action: cmd.action, reason: cmd.reason, time: now })
           c.appealed = false
         }
-      } else if (cmd.type !== 'cancel' && (held(r, []) || !covered(pilot))) throw new RoomError('PAUSED')
+      } else if (cmd.type !== 'cancel' && (held(r, pairs) || !covered(pilot))) throw new RoomError('PAUSED')
+      else if (
+        cmd.type === 'lock' ||
+        cmd.type === 'ready' ||
+        cmd.type === 'draw' ||
+        cmd.type === 'send' ||
+        cmd.type === 'receive' ||
+        cmd.type === 'leave' ||
+        cmd.type === 'reveal' ||
+        cmd.type === 'inbox'
+      ) {
+        if (!eligible(user)) throw new RoomError('FORBIDDEN')
+        exchange(r, user, cmd, pairs)
+        if (cmd.type === 'reveal' || cmd.type === 'inbox')
+          return directory(p, { id: r.id, revision: r.revision, type: cmd.type })
+      } else if (r.phase) throw new RoomError('PAUSED')
       else if (cmd.type === 'request') {
         if (!eligible(user) || r.members.some((u) => blocked(pairs, user, u)))
           throw new RoomError('FORBIDDEN')
@@ -254,6 +375,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
         if (r.owner !== user || !pilot.hosts.includes(user)) throw new RoomError('FORBIDDEN')
         if (cmd.type === 'unlist') r.listed = false
         else {
+          if (!('alias' in cmd)) throw new RoomError('INVALID')
           const target = r.applicants.find((a) => a.alias === cmd.alias && a.state === 'Pending')
           if (!target) throw new RoomError('STALE')
           if (cmd.type === 'decline') target.state = 'Declined'

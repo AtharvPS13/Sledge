@@ -111,6 +111,79 @@ try {
   assert.equal((await send(13, 'review', { ...decision, action: 'Restore' })).status, 403)
   assert.equal((await send(14, 'review', { ...decision, action: 'Restore' })).status, 200)
   assert.equal((await current(0)).status, 'Full')
+  await host.reload()
+  await click(host, 'Lock postcard roster')
+  await see(host, 'Choose a postcard style')
+  const active = []
+  for (let i = 0; i <= 12; i++) if ((await current(i)).state === 'Approved') active.push(i)
+  assert.equal(active.length, 12)
+  for (const i of active) {
+    if (!i) {
+      await click(host, 'Confirm preference')
+      await see(host, 'Ready')
+    } else assert.equal((await send(i, 'ready', { preference: 'Stars', avoid: [] })).status, 200)
+  }
+  await host.reload()
+  await click(host, 'Draw postcard names')
+  await see(host, 'Open assignment')
+  const departing = active.pop()
+  assert.equal((await send(departing, 'leave')).status, 200)
+  assert.equal((await current(departing)).state, 'Withdrawn')
+  assert.equal((await send(departing, 'reveal')).status, 403)
+  assert.equal((await current(0)).version, 2)
+  const gift = { art: 'Stars', greeting: 'Warm wishes' }
+  assert.equal((await send(0, 'send', { ...gift, version: 1 })).status, 409)
+  assert.equal((await send(0, 'send', { ...gift, greeting: 'https://example.test', version: 2 })).status, 400)
+  assert.equal((await send(1, 'reserve')).status, 400)
+  await host.reload()
+  await click(host, 'Open assignment')
+  await click(host, 'Send postcard')
+  await see(host, 'Postcard sent')
+  assert.equal((await send(0, 'send', { ...gift, version: 2 })).status, 409)
+  for (const i of active.slice(1)) {
+    const view = await current(i)
+    assert.equal(view.recipient, undefined)
+    const [opened] = await (await send(i, 'reveal')).json()
+    assert.notEqual(opened.recipient, view.alias)
+    if (i === 1) assert.notEqual(opened.recipient, alias)
+    if (i === 2) assert.notEqual(opened.recipient, pending)
+    assert.equal((await send(i, 'send', { ...gift, version: 2 })).status, 200)
+  }
+  for (const i of active) {
+    const [inbox] = await (await send(i, 'inbox')).json()
+    assert.deepEqual(Object.keys(inbox.postcard).sort(), ['art', 'greeting'])
+    if (i === 1) {
+      await guest.reload()
+      await click(guest, 'Read postcard')
+      await see(guest, 'From your Santa')
+      await click(guest, 'Acknowledge postcard')
+      await see(guest, 'Postcard received')
+    } else assert.equal((await send(i, 'receive', { version: 2 })).status, 200)
+  }
+  assert.equal((await current(0)).status, 'Complete')
+  const second = (await (await api(0, { type: 'list', theme: 'Indie' })).json()).find(
+    (r) => r.theme === 'Indie',
+  )
+  const getRoom = async (i) => (await (await api(i)).json()).find((r) => r.id === second.id)
+  async function act(i, type, extra = {}) {
+    const { id, revision } = await getRoom(i)
+    return api(i, { type, id, revision, ...extra })
+  }
+  assert.equal((await act(1, 'request', { consent: true })).status, 200)
+  assert.equal((await act(0, 'approve', { alias: (await getRoom(1)).alias })).status, 200)
+  assert.equal((await act(2, 'request', { consent: true })).status, 403)
+  for (const i of [3, 4]) {
+    assert.equal((await act(i, 'request', { consent: true })).status, 200)
+    assert.equal((await act(0, 'approve', { alias: (await getRoom(i)).alias })).status, 200)
+  }
+  assert.equal((await act(0, 'lock')).status, 200)
+  for (const i of [0, 1, 3, 4])
+    assert.equal((await act(i, 'ready', { preference: 'Moon', avoid: [] })).status, 200)
+  assert.equal((await act(0, 'draw')).status, 200)
+  const opened = (await (await act(1, 'reveal')).json()).find((r) => r.id === second.id)
+  assert.equal((await act(1, 'block', { alias: opened.recipient })).status, 200)
+  assert.equal((await getRoom(0)).status, 'Paused')
+  assert.equal((await act(1, 'send', { ...gift, version: 1 })).status, 409)
   assert.deepEqual(errors, [])
   console.log('Public directory passed')
 } finally {

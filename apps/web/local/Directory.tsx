@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { pilotNames as names } from './shared.ts'
@@ -15,6 +15,17 @@ type Card = {
   count: number
   deadline: number
   status: string
+  version?: number
+  readyCount: number
+  ready: boolean
+  sent?: boolean
+  arrived?: boolean
+  received?: boolean
+  avoid?: string[]
+  preference?: string
+  recipient?: string
+  style?: string
+  postcard?: { art: string; greeting: string }
   owner: boolean
   eligible: boolean
   alias?: string
@@ -30,6 +41,159 @@ type Card = {
     appealed: boolean
     canReview: boolean
   }[]
+}
+const motifs = ['Stars', 'Pines', 'Moon']
+function Postcard({ art, greeting }: { art: string; greeting: string }) {
+  return (
+    <div className="ticket">
+      <svg viewBox="0 0 240 108" role="img" aria-label={art}>
+        <rect width="240" height="108" rx="9" fill="#14352f" />
+        <circle cx="170" cy="34" r="21" fill="#f7cb66" />
+        {art === 'Moon' && <circle cx="179" cy="29" r="19" fill="#14352f" />}
+        {(art === 'Stars' ? [34, 72, 110, 208, 140] : [43, 113]).map((x, i) => (
+          <path
+            key={x}
+            fill="#fff9e9"
+            transform={'translate(' + x + ' ' + (18 + (i % 3) * 12) + ')'}
+            d="M0 -7 L2 -2 7 0 2 2 0 7 -2 2 -7 0 -2 -2Z"
+          />
+        ))}
+        <path d="M0 90 Q50 60 120 83 T240 78 V108 H0Z" fill="#dcece9" />
+        {(art === 'Pines' ? [22, 45, 68, 95, 115, 199, 221] : [46, 79]).map((x) => (
+          <path
+            key={x}
+            transform={'translate(' + x + ' 84)'}
+            d="M0 -44 L-10 -25 -5 -25 -17 -5 -3 -5 -3 0 3 0 3 -5 17 -5 5 -25 10 -25Z"
+            fill="#fff9e9"
+          />
+        ))}
+      </svg>
+      <h2>{greeting}</h2>
+    </div>
+  )
+}
+function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
+  const [art, setArt] = useState(r.style ?? 'Stars')
+  const [greeting, setGreeting] = useState('Warm wishes')
+  const act = (type: string, extra = {}) => update({ type, id: r.id, revision: r.revision, ...extra })
+  if (r.state !== 'Approved') return null
+  if (r.status === 'Complete') return <p>Exchange complete</p>
+  if (r.status === 'Paused' || r.status === 'Hold') return <p>Exchange on hold. Sending is disabled.</p>
+  if (r.status === 'Open' || r.status === 'Full')
+    return r.owner ? (
+      <Button disabled={r.count < 4} onClick={() => act('lock')}>
+        Lock postcard roster
+      </Button>
+    ) : (
+      <p>Waiting for the host to lock the roster.</p>
+    )
+  return (
+    <>
+      {r.status === 'Confirming' && (
+        <>
+          <h2>Choose a postcard style</h2>
+          <p>
+            {r.readyCount} of {r.count} ready
+          </p>
+          {r.ready && <strong>Ready</strong>}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              const f = new FormData(e.currentTarget)
+              act('ready', { preference: f.get('preference'), avoid: f.getAll('avoid') })
+            }}
+          >
+            <label>
+              Preferred illustration
+              <select name="preference" defaultValue={r.preference}>
+                {motifs.map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+            <details>
+              <summary>Private exclusions</summary>
+              {r.peers?.map((a) => (
+                <label key={a.alias}>
+                  <input
+                    name="avoid"
+                    type="checkbox"
+                    value={a.alias}
+                    defaultChecked={r.avoid?.includes(a.alias)}
+                  />{' '}
+                  {a.alias}
+                </label>
+              ))}
+            </details>
+            <Button type="submit">Confirm preference</Button>
+          </form>
+          {r.owner && (
+            <Button disabled={r.readyCount !== r.count} onClick={() => act('draw')}>
+              Draw postcard names
+            </Button>
+          )}
+        </>
+      )}
+      {r.status === 'Sending' && (
+        <>
+          <p>Draw {r.version}</p>
+          {r.sent ? (
+            <strong>Postcard sent</strong>
+          ) : r.recipient ? (
+            <section>
+              <h2>For {r.recipient}</h2>
+              <p>Preferred illustration · {r.style}</p>
+              <label>
+                Illustration
+                <select value={art} onChange={(e) => setArt(e.target.value)}>
+                  {motifs.map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Greeting
+                <select value={greeting} onChange={(e) => setGreeting(e.target.value)}>
+                  {['Warm wishes', 'Happy holidays', 'Sending cheer'].map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
+                </select>
+              </label>
+              <Postcard art={art} greeting={greeting} />
+              <Button onClick={() => act('send', { art, greeting, version: r.version })}>
+                Send postcard
+              </Button>
+              <Button variant="secondary" onClick={() => update()}>
+                Hide assignment
+              </Button>
+            </section>
+          ) : (
+            <Button onClick={() => act('reveal')}>Open assignment</Button>
+          )}
+          {r.received ? (
+            <strong>Postcard received</strong>
+          ) : r.postcard ? (
+            <section>
+              <h2>From your Santa</h2>
+              <Postcard {...r.postcard} />
+              <Button onClick={() => act('receive', { version: r.version })}>Acknowledge postcard</Button>
+            </section>
+          ) : r.arrived ? (
+            <Button onClick={() => act('inbox')}>Read postcard</Button>
+          ) : (
+            <p>Waiting for your postcard</p>
+          )}
+        </>
+      )}
+      <details>
+        <summary>Leave exchange</summary>
+        <p>Leaving ends your access and may pause the exchange.</p>
+        <Button variant="wax" onClick={() => act('leave')}>
+          Confirm departure
+        </Button>
+      </details>
+    </>
+  )
 }
 function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
   const [target, pick] = useState('')
@@ -137,6 +301,7 @@ function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
   )
 }
 export function Directory({ token, profile }: { token: string; profile: string }) {
+  const generation = useRef(0)
   const [cards, setCards] = useState<Card[]>([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
@@ -147,11 +312,22 @@ export function Directory({ token, profile }: { token: string; profile: string }
       select(location.hash.slice(1))
       void update()
     }
+    function hide() {
+      generation.current++
+      setCards((current) => current.map(({ recipient, style, postcard, ...other }) => other))
+    }
+    window.addEventListener('blur', hide)
+    window.addEventListener('pagehide', hide)
     window.addEventListener('hashchange', changed)
     void update()
-    return () => window.removeEventListener('hashchange', changed)
+    return () => {
+      window.removeEventListener('blur', hide)
+      window.removeEventListener('pagehide', hide)
+      window.removeEventListener('hashchange', changed)
+    }
   }, [])
   async function update(body?: object) {
+    const request = ++generation.current
     setBusy(true)
     setError('')
     try {
@@ -165,11 +341,19 @@ export function Directory({ token, profile }: { token: string; profile: string }
         body: JSON.stringify(body),
       })
       if (!res.ok) {
-        setError('Room changed or unavailable. Refresh to check your options.')
+        const problem = await res.json()
+        setError(
+          problem.error?.code === 'INFEASIBLE'
+            ? 'The draw cannot protect everyone. Review preferences or exclusions before trying again.'
+            : 'Room changed or unavailable. Refresh to check your options.',
+        )
         setCards([])
         return
       }
-      setCards(await res.json())
+      const data: Card[] = await res.json()
+      if (request !== generation.current || document.hidden)
+        setCards(data.map(({ recipient, style, postcard, ...r }) => r))
+      else setCards(data)
     } catch {
       setCards([])
       setError('Could not reach the exchange. Please retry.')
@@ -223,7 +407,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
                   ))}
                 </select>
               </label>
-              <p>Requests close in two days.</p>
+              <p>Requests close in two days. After locking, finish within seven days of that deadline.</p>
               <Button disabled={busy} type="submit">
                 List a postcard room
               </Button>
@@ -278,6 +462,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
               </p>
               {detail && (
                 <>
+                  <Play r={r} update={update} />
                   <Safety r={r} update={update} />
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}
@@ -318,7 +503,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
                   ))}
                 </>
               )}
-              {r.owner && (
+              {r.owner && ['Open', 'Full'].includes(r.status) && (
                 <Button
                   variant="secondary"
                   onClick={() => update({ type: 'unlist', id: r.id, revision: r.revision })}

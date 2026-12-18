@@ -72,3 +72,15 @@ Review the [four MCP server definitions](.codex/config.toml), then follow [Setup
 ## Contributing
 
 Claim an issue using the [tracker conventions](docs/agents/issue-tracker.md). Use a separate `feature/<issue>-<slug>` or `fix/<issue>-<slug>` branch and open a pull request. [Never commit or push directly to `main`.](AGENTS.md#branches-and-pull-requests) Follow the [CI ownership rules](AGENTS.md#ci-ownership) and link the checks for your changes.
+
+## Public postcard pilot
+
+With the local app running, open [Discover](http://127.0.0.1:5173/play/0?discover). Use only test data. The hosted Lambda leaves the pilot disabled.
+
+1. As Host choose a theme, list a room and select its title. The host also plays.
+2. Switch to a guest, accept the ₹0 rules and request a seat. Switch back to Host and approve the room alias. Repeat with at least three guests. In separate tabs, refresh to see updates.
+3. Lock the roster. Each participant picks a preset style, optionally excludes aliases and confirms. As Host draw names. To see repair, start with five and have one leave before sending.
+4. Each player opens their own assignment and sends one illustrated greeting. Switch accounts to read and acknowledge incoming cards. Acknowledgement by everyone closes the exchange.
+5. The [moderation rehearsal](apps/web/README.md#postcard-safety-rehearsal) covers blocks, reports and appeals. The server enforces personal blocks across rooms within this disposable pilot. New pairings must respect them. A block affecting an existing assignment pauses delivery.
+
+Run `npm run build:local` and `npm run test:public` with Chromium and DynamoDB Local for the public browser and API checks. No account registration, external delivery or blockchain transaction is involved.
