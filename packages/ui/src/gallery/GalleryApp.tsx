@@ -8,17 +8,126 @@ import {
   contrastRatio,
   DateLine,
   Display,
+  ExitAndRevisionScreen,
+  FestivalThemesScreen,
   Greeting,
   Heading,
+  HostRoomScreen,
+  InviteAcceptScreen,
   isAaTextAccessible,
   LetterShell,
   Notice,
   PALETTE,
+  PurchaseProgressScreen,
+  ReceiptDetailsScreen,
+  RevealLetterScreen,
+  SafetySurfacesScreen,
   Secondary,
+  SignInRecoveryScreen,
   Stamp,
+  TermsEditorScreen,
   TextArea,
   TextField,
+  WaitingProgressScreen,
+  WelcomeScreen,
+  WishAndVetoScreen,
+  type EntryIntent,
+  type FestivalThemesIntent,
+  type PurchaseExitIntent,
+  type RevealIntent,
+  type RevealLetterView,
+  type RoomSetupIntent,
+  type SafetyIntent,
+  type SafetySurfacesView,
+  type WishWaitIntent,
 } from '../index';
+import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
+import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
+import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
+import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
+import { U6_PURCHASE_EXIT_FIXTURES, type U6FixtureId } from '../fixtures/u6PurchaseExit';
+import { U7_THEMES_FIXTURES, type U7FixtureId } from '../fixtures/u7Themes';
+import { U8_SAFETY_FIXTURES, type U8FixtureId } from '../fixtures/u8Safety';
+
+type GalleryViewId =
+  | 'u1-letter-kit'
+  | U2FixtureId
+  | U3FixtureId
+  | U4FixtureId
+  | U5FixtureId
+  | U6FixtureId
+  | U7FixtureId
+  | U8FixtureId;
+
+const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
+  { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
+  { id: 'newVisitor', label: 'U2 · New visitor' },
+  { id: 'returningEmpty', label: 'U2 · Returning empty' },
+  { id: 'returningActive', label: 'U2 · Returning active' },
+  { id: 'loading', label: 'U2 · Loading' },
+  { id: 'retryError', label: 'U2 · Retry error' },
+  { id: 'signInHandoff', label: 'U2 · Sign-in handoff' },
+  { id: 'wrongInbox', label: 'U2 · Wrong inbox' },
+  { id: 'quotaCooldown', label: 'U2 · Quota cooldown' },
+  { id: 'expiredSession', label: 'U2 · Expired session' },
+  { id: 'termsCreate700', label: 'U3 · Terms ₹700' },
+  { id: 'termsUnorderedDates', label: 'U3 · Unordered dates' },
+  { id: 'hostEmptyRoster', label: 'U3 · Host empty roster' },
+  { id: 'hostReadyPlaying', label: 'U3 · Host ready playing' },
+  { id: 'hostCopyFallback', label: 'U3 · Host copy fallback' },
+  { id: 'inviteOfferZero', label: 'U3 · Invite ₹0 offer' },
+  { id: 'inviteOffer700', label: 'U3 · Invite ₹700 offer' },
+  { id: 'inviteFullRoom', label: 'U3 · Invite full room' },
+  { id: 'inviteRevoked', label: 'U3 · Invite revoked' },
+  { id: 'inviteUnavailable', label: 'U3 · Invite unavailable' },
+  { id: 'inviteWrongInbox', label: 'U3 · Invite wrong inbox' },
+  { id: 'wishEditorDefault', label: 'U4 · Wish default' },
+  { id: 'wishEditorRosterChanged', label: 'U4 · Wish roster changed' },
+  { id: 'wishEditorLongMultilingualAliases', label: 'U4 · Wish long aliases' },
+  { id: 'waitingReady9of10', label: 'U4 · Waiting 9 of 10' },
+  { id: 'waitingSealing', label: 'U4 · Waiting sealing' },
+  { id: 'waitingInfeasible', label: 'U4 · Waiting infeasible' },
+  { id: 'waitingForcedHold', label: 'U4 · Waiting forced hold' },
+  { id: 'waitingRetryError', label: 'U4 · Waiting retry error' },
+  { id: 'sealed', label: 'U5 · Letter sealed' },
+  { id: 'openV1ServerOnly', label: 'U5 · Open v1 (server-only)' },
+  { id: 'openV1Included', label: 'U5 · Open v1 (included)' },
+  { id: 'openV2NeedsAck', label: 'U5 · Open v2 (needs ack)' },
+  { id: 'staleV1', label: 'U5 · Stale v1' },
+  { id: 'pending', label: 'U5 · Pending' },
+  { id: 'pausedOffline', label: 'U5 · Paused offline' },
+  { id: 'mismatch', label: 'U5 · Mismatch' },
+  { id: 'receiptChecking', label: 'U5 · Receipt checking' },
+  { id: 'receiptIncluded', label: 'U5 · Receipt included' },
+  { id: 'receiptHistorical', label: 'U5 · Receipt historical' },
+  { id: 'receiptUnavailable', label: 'U5 · Receipt unavailable' },
+  { id: 'receiptMismatch', label: 'U5 · Receipt mismatch' },
+  { id: 'receiptServerOnly', label: 'U5 · Receipt server-only' },
+  { id: 'purchaseUnreserved', label: 'U6 · Purchase unreserved' },
+  { id: 'purchasePendingLock', label: 'U6 · Purchase pending lock' },
+  { id: 'purchaseReservedProtected', label: 'U6 · Purchase reserved protected' },
+  { id: 'purchaseHandmadeSent', label: 'U6 · Purchase handmade sent' },
+  { id: 'purchaseBlockedByVerification', label: 'U6 · Purchase blocked check' },
+  { id: 'purchaseReceivedComplete', label: 'U6 · Purchase received' },
+  { id: 'exitPrompt', label: 'U6 · Exit prompt' },
+  { id: 'exitBlockedAlreadySent', label: 'U6 · Exit blocked sent' },
+  { id: 'exitWithdrawn', label: 'U6 · Exit withdrawn' },
+  { id: 'revisionProtectedUnchanged', label: 'U6 · Revision unchanged' },
+  { id: 'revisionReassignedSealed', label: 'U6 · Revision sealed' },
+  { id: 'protectionHold', label: 'U6 · Protection hold' },
+  { id: 'themesBrowseAll', label: 'U7 · Themes browse all' },
+  { id: 'themesFilteredHandmade', label: 'U7 · Themes handmade' },
+  { id: 'themesEmptyResult', label: 'U7 · Themes empty' },
+  { id: 'themesLoadingOrError', label: 'U7 · Themes error' },
+  { id: 'safetyAccountEligible', label: 'U8 · Safety account' },
+  { id: 'safetyDeletionBlocked', label: 'U8 · Deletion blocked' },
+  { id: 'safetyDeletionRetryError', label: 'U8 · Deletion retry' },
+  { id: 'safetyDeletionSignedOut', label: 'U8 · Deletion signed out' },
+  { id: 'safetyReportOpen', label: 'U8 · Report open' },
+  { id: 'safetyReportRetryError', label: 'U8 · Report retry' },
+  { id: 'safetyReportSubmitted', label: 'U8 · Report submitted' },
+  { id: 'safetyHelpAndPrivacy', label: 'U8 · Help & privacy' },
+];
 
 const CONTRAST_PAIRS = [
   {
@@ -53,7 +162,60 @@ const CONTRAST_PAIRS = [
   },
 ] as const;
 
-export function GalleryApp() {
+function formatIntentLabel(
+  intent:
+    | EntryIntent
+    | RoomSetupIntent
+    | WishWaitIntent
+    | RevealIntent
+    | PurchaseExitIntent
+    | FestivalThemesIntent
+    | SafetyIntent,
+): string {
+  if ('roomId' in intent && intent.roomId) {
+    return `${intent.type} (${intent.roomId})`;
+  }
+  if (intent.type === 'use-theme-for-private-room') {
+    return `${intent.type} (${intent.category})`;
+  }
+  return intent.type;
+}
+
+function resolveRevealLetterView(
+  view: RevealLetterView,
+  override: 'open' | 'sealed' | null,
+): RevealLetterView {
+  if (override === 'open') {
+    if (view.assignment.kind === 'open') {
+      return view;
+    }
+    return {
+      ...view,
+      assignment: U5_REVEAL_FIXTURES.openV1Included.view.assignment,
+    };
+  }
+  if (override === 'sealed') {
+    const roundVersion =
+      view.assignment.kind === 'open' ||
+      view.assignment.kind === 'sealed' ||
+      view.assignment.kind === 'pending' ||
+      view.assignment.kind === 'paused' ||
+      view.assignment.kind === 'mismatch'
+        ? view.assignment.roundVersion
+        : 1;
+    return {
+      ...view,
+      assignment: {
+        kind: 'sealed',
+        roundVersion,
+        canOpen: true,
+      },
+    };
+  }
+  return view;
+}
+
+function U1LetterKitGallery({ onOpenU2 }: { onOpenU2: () => void }) {
   const [alias, setAlias] = useState('Thiruvananthapuram-Venkateshwaran · Åsa Østergaard');
   const [wish, setWish] = useState('Wool socks in forest green, or a paperback mystery.');
   const [acceptedTerms, setAcceptedTerms] = useState(true);
@@ -72,6 +234,9 @@ export function GalleryApp() {
       brandSubtitle="U1 · Letter kit gallery"
       headerActions={
         <>
+          <Button variant="ghost" onClick={onOpenU2}>
+            U2 views
+          </Button>
           <Button
             variant="ghost"
             onClick={() => {
@@ -304,5 +469,210 @@ export function GalleryApp() {
         }}
       />
     </LetterShell>
+  );
+}
+
+export function GalleryApp() {
+  const [activeView, setActiveView] = useState<GalleryViewId>('u1-letter-kit');
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [lastIntent, setLastIntent] = useState<string>('none');
+  const [u5RevealOverride, setU5RevealOverride] = useState<'open' | 'sealed' | null>(null);
+  const [u8Override, setU8Override] = useState<SafetySurfacesView | null>(null);
+
+  const u8Entry =
+    activeView in U8_SAFETY_FIXTURES ? U8_SAFETY_FIXTURES[activeView as U8FixtureId] : null;
+  const activeU8View = u8Override ?? u8Entry?.view ?? null;
+
+  const handleIntent = (
+    intent:
+      | EntryIntent
+      | RoomSetupIntent
+      | WishWaitIntent
+      | RevealIntent
+      | PurchaseExitIntent
+      | FestivalThemesIntent
+      | SafetyIntent,
+  ) => {
+    setLastIntent(formatIntentLabel(intent));
+    if (intent.type === 'open-letter') {
+      setU5RevealOverride('open');
+    } else if (intent.type === 'hide-letter') {
+      setU5RevealOverride('sealed');
+    } else if (intent.type === 'open-report-sheet' && activeU8View?.kind === 'safety-active') {
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'open',
+          presentation: 'dialog',
+          headline: 'Send a safety report',
+          audience: 'private',
+          audienceHintText:
+            'Sent only to Sledge safety moderators; never shown to room hosts or participants.',
+          maxSummaryChars: 500,
+          draft: {
+            category: intent.category ?? '',
+            summary: '',
+          },
+        },
+      });
+    } else if (intent.type === 'close-report-sheet' && activeU8View?.kind === 'safety-active') {
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'closed',
+          triggerLabel: 'Report an issue',
+        },
+      });
+    } else if (intent.type === 'submit-report' && activeU8View?.kind === 'safety-active') {
+      const presentation =
+        activeU8View.reportSheet.kind === 'open'
+          ? (activeU8View.reportSheet.presentation ?? 'panel')
+          : 'panel';
+      setU8Override({
+        ...activeU8View,
+        reportSheet: {
+          kind: 'submitted',
+          presentation,
+          headline: 'Safety report received',
+          confirmationMessage:
+            'Your report was logged for safety review without exposing your inbox or room draw.',
+          category: intent.category,
+          redactedCaseRef: 'SLG-••••-7K2P',
+          submittedAtIso: '2026-12-22T10:15:00Z',
+        },
+      });
+    } else if (
+      intent.type === 'confirm-delete-account' ||
+      intent.type === 'retry-delete-account'
+    ) {
+      setU8Override(U8_SAFETY_FIXTURES.safetyDeletionSignedOut.view);
+    }
+  };
+
+  const selectView = (viewId: GalleryViewId) => {
+    setActiveView(viewId);
+    setLastIntent('none');
+    setU5RevealOverride(null);
+    setU8Override(null);
+    setSwitcherOpen(false);
+  };
+
+  const activeLabel =
+    GALLERY_VIEWS.find((item) => item.id === activeView)?.label ?? 'U1 · Letter kit';
+
+  const u2Entry = activeView in U2_ENTRY_FIXTURES ? U2_ENTRY_FIXTURES[activeView as U2FixtureId] : null;
+  const u3Entry = activeView in U3_ROOM_FIXTURES ? U3_ROOM_FIXTURES[activeView as U3FixtureId] : null;
+  const u4Entry =
+    activeView in U4_WISH_WAIT_FIXTURES ? U4_WISH_WAIT_FIXTURES[activeView as U4FixtureId] : null;
+  const u5Entry = activeView in U5_REVEAL_FIXTURES ? U5_REVEAL_FIXTURES[activeView as U5FixtureId] : null;
+  const u6Entry =
+    activeView in U6_PURCHASE_EXIT_FIXTURES
+      ? U6_PURCHASE_EXIT_FIXTURES[activeView as U6FixtureId]
+      : null;
+  const u7Entry =
+    activeView in U7_THEMES_FIXTURES ? U7_THEMES_FIXTURES[activeView as U7FixtureId] : null;
+
+  return (
+    <div className="flex min-h-dvh flex-col bg-paper text-pine">
+      <div key={activeView} className="flex-1 [&>*]:min-h-full">
+        {u2Entry !== null ? (
+          u2Entry.screen === 'welcome' ? (
+            <WelcomeScreen view={u2Entry.view} onIntent={handleIntent} />
+          ) : (
+            <SignInRecoveryScreen view={u2Entry.view} onIntent={handleIntent} />
+          )
+        ) : u3Entry !== null ? (
+          u3Entry.screen === 'terms-editor' ? (
+            <TermsEditorScreen view={u3Entry.view} onIntent={handleIntent} />
+          ) : u3Entry.screen === 'host-room' ? (
+            <HostRoomScreen view={u3Entry.view} onIntent={handleIntent} />
+          ) : (
+            <InviteAcceptScreen view={u3Entry.view} onIntent={handleIntent} />
+          )
+        ) : u4Entry !== null ? (
+          u4Entry.screen === 'wish-veto' ? (
+            <WishAndVetoScreen view={u4Entry.view} onIntent={handleIntent} />
+          ) : (
+            <WaitingProgressScreen view={u4Entry.view} onIntent={handleIntent} />
+          )
+        ) : u5Entry !== null ? (
+          u5Entry.screen === 'reveal-letter' ? (
+            <RevealLetterScreen
+              view={resolveRevealLetterView(u5Entry.view, u5RevealOverride)}
+              onIntent={handleIntent}
+            />
+          ) : (
+            <ReceiptDetailsScreen view={u5Entry.view} onIntent={handleIntent} />
+          )
+        ) : u6Entry !== null ? (
+          u6Entry.screen === 'purchase-progress' ? (
+            <PurchaseProgressScreen view={u6Entry.view} onIntent={handleIntent} />
+          ) : (
+            <ExitAndRevisionScreen view={u6Entry.view} onIntent={handleIntent} />
+          )
+        ) : u7Entry !== null ? (
+          <FestivalThemesScreen view={u7Entry.view} onIntent={handleIntent} />
+        ) : activeU8View !== null ? (
+          <SafetySurfacesScreen view={activeU8View} onIntent={handleIntent} />
+        ) : (
+          <U1LetterKitGallery
+            onOpenU2={() => {
+              selectView('newVisitor');
+            }}
+          />
+        )}
+      </div>
+
+      <footer
+        id="gallery-switcher"
+        aria-label="Gallery view switcher"
+        className="border-t-2 border-pine/20 bg-mist/60 px-4 py-3 sm:px-6"
+      >
+        <div className="mx-auto flex max-w-[1040px] flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm leading-5 font-semibold text-pine">
+                Gallery: {activeLabel}
+              </p>
+              <Secondary aria-live="polite" className="text-pine/85">
+                Last gallery intent: <span className="font-medium text-pine">{lastIntent}</span>
+              </Secondary>
+            </div>
+
+            <Button
+              variant="secondary"
+              aria-expanded={switcherOpen}
+              aria-controls="gallery-switcher-panel"
+              onClick={() => setSwitcherOpen((prev) => !prev)}
+            >
+              {switcherOpen ? 'Hide fixtures' : `Switch fixture (${GALLERY_VIEWS.length})`}
+            </Button>
+          </div>
+
+          {switcherOpen ? (
+            <nav
+              id="gallery-switcher-panel"
+              aria-label="Gallery views"
+              className="sledge-perforated flex flex-wrap gap-2 pt-3"
+            >
+              {GALLERY_VIEWS.map((item) => {
+                const isSelected = activeView === item.id;
+                return (
+                  <Button
+                    key={item.id}
+                    variant={isSelected ? 'primary' : 'secondary'}
+                    aria-pressed={isSelected}
+                    style={{ transition: 'none' }}
+                    onClick={() => selectView(item.id)}
+                  >
+                    {item.label}
+                  </Button>
+                );
+              })}
+            </nav>
+          ) : null}
+        </div>
+      </footer>
+    </div>
   );
 }
