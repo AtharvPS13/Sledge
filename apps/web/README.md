@@ -77,6 +77,25 @@ Supply `proof(roomId, version)` to `createController`. Return independently pinn
 
 After opening, send `act({ type: 'check', revision, version, assignmentId })` from the displayed letter. A check reads the private receipt and sends only the signature to the Memo reader. A five-second check timeout or missing evidence offers retry without an inclusion badge. Historical and mismatched results clear the private view. A successful check revalidates the room before exposing the next action. After an acknowledgement or reservation, check the new response again before proceeding. Server-only letters skip the check entirely.
 
+## Public theme previews (C10)
+
+```ts
+import { createPublicPreviewController } from './public-preview.ts'
+const previews = createPublicPreviewController()
+render(previews.view())
+// Pass this handler to FestivalThemesScreen, except navigation and template intents:
+const onIntent = intent => render(previews.act(intent))
+```
+
+The browse view retains the full static catalog for total counts; `results()` returns the
+matching example cards. Filtering combines category and case-insensitive keyword; reset
+clears both. Keep state in memory and discard the controller when leaving the preview.
+The shell owns back-to-welcome and the explicit private-room draft handoff; neither
+action creates or joins a room here. No HTTP, auth, browser storage, contact data, roster,
+or real capacity is used. All sizes, dates and terms are examples, not availability.
+Production bundle: `dist/release/web/public-preview.js`. The same example catalog powers
+the gallery without importing gallery fixtures into production.
+
 ## Checks
 
 Run in `apps/web` with Node 24.

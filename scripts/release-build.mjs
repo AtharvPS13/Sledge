@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
   ['web/entry.js', 'apps/web/entry.ts', 'browser'],
+  ['web/public-preview.js', 'apps/web/public-preview.ts', 'browser'],
   ['web/controller.js', 'apps/web/controller.ts', 'browser'],
   ['web/auth.js', 'services/api/auth/browser.ts', 'browser'],
   ['web/ui.js', 'packages/ui/src/index.ts', 'browser'],
@@ -25,7 +26,7 @@ const productionSources = new Set([
     'TermsStrip', 'ReadyList', 'WishCard', 'PairPicker', 'Envelope', 'ReceiptPanel',
     'FulfilmentStepper', 'ReportSheet', 'ThemePreviewCard']
     .map(name => 'packages/ui/src/components/' + name + '.tsx'),
-  ...['entry', 'rooms', 'wishWait', 'reveal', 'purchaseExit', 'safety', 'themes']
+  ...['entry', 'rooms', 'wishWait', 'reveal', 'purchaseExit', 'safety', 'themes', 'themeExamples']
     .map(name => 'packages/ui/src/contracts/' + name + '.ts'),
   ...['Welcome', 'SignInRecovery', 'TermsEditor', 'HostRoom', 'InviteAccept', 'WishAndVeto',
     'WaitingProgress', 'RevealLetter', 'ReceiptDetails', 'PurchaseProgress', 'ExitAndRevision',
