@@ -57,4 +57,6 @@ jobs:
           assert response['statusCode'] == 200
           assert json.loads(response['body']) == {'ok': True}
           assert response['headers']['cache-control'] == 'private, no-store'
+          assert response['headers']['access-control-allow-origin'] == 'https://sledge.example.test'
+          assert response['headers']['vary'] == 'Origin'
           PY

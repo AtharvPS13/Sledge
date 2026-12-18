@@ -50,7 +50,11 @@ sam build -t infra/api.yaml
 python -B -m unittest discover -s tests/backend -v
 ```
 
-The B9 SAM assembly workflow invokes the built API Lambda locally with the checked-in synthetic health event. It uses fake parameters only, no SSM read, no cloud write. The Room transactions workflow separately exercises real loopback HTTP, actual DynamoDB Local transactions and maintenance recovery with synthetic signed JWTs. SAM local invocation needs Docker. Run it with the synthetic overrides in the workflow if Docker is available. Do not claim a cloud deployment from these checks.
+### Local release evidence
+
+Use the local server-only path when cloud access is unapproved. The AWS service budget for this path is zero. Keep the table on loopback, use generated identities and leave the cloud schedule off. The budget and role checks below remain mandatory before any future deployment.
+
+The B9 SAM assembly workflow invokes the built API Lambda locally with the checked-in synthetic health event. It uses fake parameters only, no SSM read, no cloud write. It checks the exact static origin and private cache policy. The Room transactions workflow sends real loopback HTTP through the Lambda v2 adapter with synthetic signed JWTs, exercises DynamoDB Local transactions, and invokes private maintenance through the scheduler entrypoint. Only the test process supplies fixture keys. Inspect the role separation and throttle tests in the SAM job alongside the HTTP results. These tests cannot establish effective live IAM permissions. SAM local invocation needs Docker. Run it with the synthetic overrides in the workflow if Docker is available. Do not claim a cloud deployment from these checks.
 
 ### Review-only IAM candidates
 

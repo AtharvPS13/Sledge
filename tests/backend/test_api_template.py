@@ -45,6 +45,19 @@ class ApiAssembly(unittest.TestCase):
             self.assertEqual(resources[name]["Properties"]["RetentionInDays"], 7)
         self.assertFalse(any(r["Type"].startswith("AWS::IAM::") for r in resources.values()))
 
+    def test_local_release_cost_and_scheduler_guards(self):
+        resources = template["Resources"]
+        gateway = resources["Gateway"]["Properties"]
+        self.assertEqual(gateway["DefaultRouteSettings"], {"ThrottlingRateLimit": 10, "ThrottlingBurstLimit": 30})
+        self.assertEqual(resources["ApiFunction"]["Properties"]["ReservedConcurrentExecutions"], 5)
+        maintenance = resources["MaintenanceFunction"]["Properties"]
+        self.assertEqual(maintenance["ReservedConcurrentExecutions"], 1)
+        minute = maintenance["Events"]["Minute"]["Properties"]
+        self.assertEqual(minute["Enabled"], {"If": ["MaintenanceEnabled", True, False]})
+        self.assertEqual(template["Conditions"]["MaintenanceEnabled"], {"Equals": [{"Ref": "EnableMaintenance"}, "true"]})
+        self.assertEqual(minute["Schedule"], "rate(1 minute)")
+        self.assertEqual(minute["RetryPolicy"]["MaximumRetryAttempts"], 0)
+
     def test_narrowed_candidate_role_isolation(self):
         docs = iam.candidates(
             baseline(["dynamodb:" + a for a in ("GetItem", "PutItem", "DeleteItem", "ConditionCheckItem", "UpdateItem", "Scan", "Query", "WriteDataForReplication")]
