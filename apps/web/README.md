@@ -71,6 +71,12 @@ Use the current render callback values. Disable actions while busy and replace t
 
 For account deletion, finish C4 fresh login first. The backend checks authentication age. Call `const remove = room.prepareDeletion()` to clear the room and bind the confirmation to this session. After the user answers the purchase question and confirms deletion, call `await remove({ confirm: true, untrackedPurchase })` once. Reconfirm after a session change or focus loss. On `cleanupPending`, sign out through C4 and explain that access is disabled and cleanup is pending. Never claim that provider or backup deletion finished.
 
+## Checking an anchored letter
+
+Supply `proof(roomId, version)` to `createController`. Return independently pinned room settings as `pins`, the frozen seat IDs for that version as `roster`, and a trusted `readMemo(signature)` compatible with the [browser verifier](../../packages/verification/README.md#browser). Return undefined when the binding is missing. Never derive pins or seats from the receipt. The shell must supply this information separately, including after a repair.
+
+After opening, send `act({ type: 'check', revision, version, assignmentId })` from the displayed letter. A check reads the private receipt and sends only the signature to the Memo reader. A five-second check timeout or missing evidence offers retry without an inclusion badge. Historical and mismatched results clear the private view. A successful check revalidates the room before exposing the next action. After an acknowledgement or reservation, check the new response again before proceeding. Server-only letters skip the check entirely.
+
 ## Checks
 
 Run in `apps/web` with Node 24.

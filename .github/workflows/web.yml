@@ -6,6 +6,7 @@ on:
     paths: &web_paths
       - 'apps/web/**'
       - 'packages/contracts/**'
+      - 'packages/verification/**'
       - 'services/api/auth/browser.ts'
       - 'services/api/rooms/**'
       - '.github/workflows/web.yml'
