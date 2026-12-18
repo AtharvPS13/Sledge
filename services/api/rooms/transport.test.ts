@@ -467,3 +467,65 @@ test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, l
   }
   assert.ok(!JSON.stringify(entries).includes(rawToken));
 });
+
+test('C12 §14: changed acknowledgement, retained locks, stale tab, fulfilment, close and purge', async () => {
+  const { rid, path, people, state } = await laboratory(10);
+  const tokens = people.map(subject => bearer(subject));
+  const read = async () => parseState(await get(roomKey(rid)));
+  async function post(player: number, action: string, data: object, status = 200) {
+    const res = await request(path + '/me/' + action, 'POST', tokens[player - 1], data, command((await read()).revision));
+    assert.equal(res.status, status, action + ' returned ' + res.status);
+    return res.json();
+  }
+  const stale = { version: 1, assignmentId: state.edges![7].assignmentId };
+  assert.equal((await post(4, 'leave', { confirm: true, untrackedPurchase: false }, 202)).phase, 'repairing');
+  assert.equal((await request(path, 'GET', tokens[3])).status, 404);
+  await replayRepair(rid);
+  const current = await read();
+  assert.equal(current.activeVersion, 2);
+  assert.equal((await post(8, 'reserve', stale, 409)).error.code, 'STALE');
+  const expected = [5,8,6,0,10,9,2,7,1,3];
+  for (const [index, target] of expected.entries()) {
+    if (!target) continue;
+    const player = index + 1;
+    const view = await (await request(path, 'GET', tokens[index])).json();
+    const changed = player === 1 || player === 8;
+    assert.equal(view.data.self.notice.type, changed ? 'CHECK_AGAIN' : 'UNCHANGED');
+    const letter = (await post(player, 'open', { version: 2 })).data;
+    assert.equal(letter.recipient.seat, String(target));
+    const ref = { version: 2, assignmentId: letter.assignmentId };
+    if (changed) assert.equal((await post(player, 'reserve', ref, 409)).error.code, 'PAUSED');
+    await post(player, 'ack', ref);
+    if (player === 2 || player === 5) {
+      assert.equal(current.edges!.find(e => e.giver === String(player))?.status, player === 2 ? 'reserved' : 'bought');
+    } else await post(player, 'reserve', ref);
+    if (player !== 5) await post(player, 'bought', ref);
+    await post(player, 'sent', ref);
+    const incoming = await request(path + '/me/incoming', 'GET', tokens[target - 1]);
+    assert.equal(incoming.status, 200);
+    await post(target, 'received', await incoming.json());
+  }
+  const closed = await read();
+  assert.deepEqual([closed.phase, closed.closeReason], ['closed', 'complete']);
+  assert.equal((await request(path)).status, 401);
+  await purgeAfter(Date.parse(closed.expiresAt));
+  assert.ok(!await get(roomKey(rid)));
+  assert.equal((await request(path, 'GET', tokens[0])).status, 404);
+});
+
+for (const size of [4, 5]) {
+  test('C12 fresh HTTP draw and exit from ' + size, async () => {
+    const { rid, path, people, state } = await laboratory(size);
+    const drawn = await request(path + '/draw', 'POST', bearer(people[0]), { epoch: 1 }, command(state.revision));
+    assert.equal(drawn.status, 200);
+    const result = await drawn.json();
+    assert.equal(result.activeVersion, 1);
+    const exit = await request(path + '/me/leave', 'POST', bearer(people[1]),
+      { confirm: true, untrackedPurchase: false }, command(result.revision));
+    assert.ok([200, 202].includes(exit.status));
+    await settleExit(rid);
+    const final = parseState(await get(roomKey(rid)));
+    assert.equal(final.phase, size === 4 ? 'hold' : 'active');
+    if (size === 5) assert.deepEqual([final.activeVersion, final.edges?.length], [2, 4]);
+  });
+}
