@@ -1,3 +1,4 @@
+import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { useState, type FormEvent } from 'react'
 import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
@@ -12,8 +13,9 @@ const [, profile = '0', id] = /^\/play\/(\d+)(?:\/rooms\/([\w-]+))?$/.exec(locat
 const me = names[+profile]
 const host = profile === '0'
 const path = (player: string, room = id) => '/play/' + player + (room ? '/rooms/' + room : '')
+const discover=location.search === '?discover'
 let invite = location.hash.startsWith('#token=') ? location.hash : ''
-if (location.hash || location.search) history.replaceState(null, '', location.pathname)
+if (!discover && (location.hash || location.search)) history.replaceState(null, '', location.pathname)
 const local = { 'x-sledge-local': '1' }
 async function send(req: Request) {
   const url = new URL(req.url)
@@ -73,6 +75,7 @@ async function start() {
   const session = await fetch('/session/' + profile, { method: 'POST', headers: local })
   if (!session.ok) throw Error()
   token = await session.text()
+  if(discover) return render()
   if (invite) {
     const captured = desk.captureInvite(new URL(origin + '/rooms/' + id + invite), () => {})
     invite = ''
@@ -457,6 +460,7 @@ function Room() {
 }
 
 function App() {
+  if(discover) return <Directory token={token} profile={profile} />
   const r = view.room,
     offer = entry.offer
   const terms = r ?? offer
@@ -477,6 +481,7 @@ function App() {
       brandSubtitle="Local exchange"
       headerActions={
         <>
+          <a href={'/play/'+profile+'?discover'}>Discover</a>
           <a href={host ? '/' : '/play/' + profile}>My rooms</a>
           <label>
             Playing as{' '}

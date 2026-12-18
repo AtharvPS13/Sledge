@@ -84,3 +84,5 @@ python3 scripts/check_agents.py
 codegraph status
 codegraph query check_agent_routes
 ```
+
+For #110 public room checks, run `npm run build:local` then `npm run test:public` with Chromium and DynamoDB Local. Only the loopback server enables the pilot.

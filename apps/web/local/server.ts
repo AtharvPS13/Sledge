@@ -22,6 +22,7 @@ export async function start(port: number) {
     cognito,
     allowedOrigin: origin,
     provisionProfiles: true,
+    pilot: { hosts: [names[0]] },
     emailMacKey: randomBytes(32),
     fetchUserInfo: async (_, init) => {
       const jwt = new Headers(init?.headers).get('authorization')!
@@ -102,7 +103,7 @@ export async function start(port: number) {
         }
       }
       const asset = /^\/assets\/[\w-]+\.(js|css)$/.exec(path)
-      if (req.method !== 'GET' || (!asset && !/^\/(play\/\d+(\/rooms\/[\w-]+)?)?$/.test(path))) {
+      if (req.method !== 'GET' || (!asset && !/^\/play\/\d+\?discover$/.test(path) && !/^\/(play\/\d+(\/rooms\/[\w-]+)?)?$/.test(path))) {
         res.writeHead(404).end()
         return
       }

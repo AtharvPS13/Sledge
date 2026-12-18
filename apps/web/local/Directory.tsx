@@ -1,0 +1,172 @@
+import { useEffect, useState } from 'react'
+import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
+import { Button } from '../../../packages/ui/src/components/Button.tsx'
+import { names } from './shared.ts'
+
+const titles = {
+  Books: 'The Midnight Readers',
+  Indie: 'A Very Indie Christmas',
+  Handmade: 'Christmas Without Money',
+}
+type Card = {
+  id: string
+  theme: keyof typeof titles
+  revision: number
+  count: number
+  deadline: number
+  status: string
+  owner: boolean
+}
+export function Directory({ token, profile }: { token: string; profile: string }) {
+  const [cards, setCards] = useState<Card[]>([])
+  const [busy, setBusy] = useState(true)
+  const [error, setError] = useState('')
+  const [filter, setFilter] = useState('All')
+  const [detail, select] = useState(location.hash.slice(1))
+  useEffect(() => {
+    const changed = () => select(location.hash.slice(1))
+    window.addEventListener('hashchange', changed)
+    void update()
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
+  async function update(body?: object) {
+    setBusy(true)
+    setError('')
+    try {
+      const res = await fetch('/v1/postcards', {
+        method: body ? 'POST' : 'GET',
+        headers: {
+          authorization: 'Bearer ' + token,
+          'x-sledge-local': '1',
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      })
+      if (!res.ok) {
+        setError('Room changed or unavailable. Refresh to check your options.')
+        setCards([])
+        return
+      }
+      setCards(await res.json())
+    } catch {
+      setCards([])
+      setError('Could not reach the exchange. Please retry.')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const visible = cards.filter((r) => (detail ? r.id === detail : filter === 'All' || filter === r.theme))
+  return (
+    <LetterShell
+      brandSubtitle="Public rooms"
+      headerActions={
+        <>
+          <a href={'/play/' + profile}>My rooms</a>
+          <label>
+            Playing as{' '}
+            <select
+              value={profile}
+              onChange={(e) => location.assign('/play/' + e.target.value + '?discover' + location.hash)}
+            >
+              {names.map((name, i) => (
+                <option value={i} key={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      }
+      aside={
+        <div className="side">
+          <h2>Postcard club</h2>
+          <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
+          <p>Local pilot · Test accounts only. The host reviews requests. Rooms need 4–12 players.</p>
+          {!detail && profile === '0' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const theme = new FormData(e.currentTarget).get('theme')
+                setFilter('All')
+                void update({ type: 'list', theme })
+              }}
+            >
+              <label>
+                Room theme
+                <select name="theme">
+                  {Object.entries(titles).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p>Requests close in two days.</p>
+              <Button disabled={busy} type="submit">
+                List a postcard room
+              </Button>
+            </form>
+          )}
+        </div>
+      }
+    >
+      <div className="paper">
+        <fieldset disabled={busy}>
+          <h1>{detail ? 'Room details' : 'Discover'}</h1>
+          {detail ? (
+            <a href={'/play/' + profile + '?discover'}>All rooms</a>
+          ) : (
+            <label>
+              Interest
+              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
+                {['All', ...Object.keys(titles)].map((k) => (
+                  <option key={k}>{k}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <Button variant="secondary" onClick={() => update()}>
+            Refresh
+          </Button>
+          {error && <p role="alert">{error}</p>}
+          {busy ? (
+            <p role="status">Updating…</p>
+          ) : !error && !visible.length ? (
+            <p>{detail ? 'Room unavailable' : 'No rooms found'}</p>
+          ) : null}
+          {visible.map((r) => (
+            <section className="ticket" key={r.id}>
+              <p className="kicker">
+                {r.theme} · {r.status} · {r.count}/12
+              </p>
+              {detail ? (
+                <h2>{titles[r.theme]}</h2>
+              ) : (
+                <Button
+                  onClick={() => {
+                    location.hash = r.id
+                  }}
+                >
+                  {titles[r.theme]}
+                </Button>
+              )}
+              <p>₹0 · In-app postcards only</p>
+              <p>
+                Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
+              </p>
+              {detail && <p>Admission is disabled during directory testing.</p>}
+              {r.owner && (
+                <Button
+                  variant="secondary"
+                  onClick={() => update({ type: 'unlist', id: r.id, revision: r.revision })}
+                >
+                  Unlist room
+                </Button>
+              )}
+            </section>
+          ))}
+        </fieldset>
+      </div>
+    </LetterShell>
+  )
+}

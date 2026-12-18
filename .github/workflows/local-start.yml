@@ -69,3 +69,4 @@ jobs:
             --fail --silent --show-error http://127.0.0.1:3001/fixture | grep -F '{"revision":0}'
           npm run test:integration
           npm run test:local
+          npm run test:public

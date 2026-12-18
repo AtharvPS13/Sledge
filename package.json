@@ -26,7 +26,8 @@
     "build": "node scripts/release-build.mjs",
     "build:gallery": "npm run build -w @sledge/ui",
     "build:local": "vite build apps/web/local --config packages/ui/vite.config.ts",
-    "test:local": "npm run build:local && tsc -p apps/web/local && node apps/web/local/journey.mjs"
+    "test:local": "npm run build:local && tsc -p apps/web/local && node apps/web/local/journey.mjs",
+    "test:public": "node apps/web/local/public.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

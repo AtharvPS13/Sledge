@@ -1,3 +1,4 @@
+import { postcards, type Pilot } from './postcards.ts';
 import { randomUUID } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
@@ -40,8 +41,9 @@ async function json(req: Request): Promise<unknown> {
 }
 type Log = { requestId: string; action: string; status: number; latencyMs: number };
 export function createTransport(client: DynamoDBClient, TableName: string,
-  options: { cognito: CognitoSettings; allowedOrigin: string; emailMacKey: Uint8Array;
+  options: { pilot?: Pilot; cognito: CognitoSettings; allowedOrigin: string; emailMacKey: Uint8Array;
     stewards?: readonly string[]; provisionProfiles?: boolean; fetchUserInfo?: typeof fetch; log?: (entry: Log) => void }) {
+  const catalog = options.pilot && postcards(client,TableName,options.pilot);
   const origin = new URL(options.allowedOrigin);
   if (origin.protocol !== 'https:' || origin.origin !== options.allowedOrigin) throw new Error('Invalid static origin');
   const { get } = createRoomCommands(client, TableName);
@@ -97,6 +99,11 @@ export function createTransport(client: DynamoDBClient, TableName: string,
       const url = new URL(req.url), path = url.pathname;
       if (path === '/v1/health' && req.method === 'GET' && !url.search) { action = 'health'; return reply(200, { ok: true }); }
       const bearer = req.headers.get('authorization') ?? undefined;
+      if (catalog && path === '/v1/postcards' && !url.search) {
+        action = 'postcards';
+        if(req.method==='GET') return reply(200,await catalog.directory(bearer ? await auth.principal(bearer) : undefined));
+        if(req.method==='POST') return reply(200,await catalog.execute(await auth.principal(bearer),await json(req)));
+      }
       const p = await auth.principal(bearer);
       if (path === '/v1/me/rooms' && req.method === 'GET') {
         action = 'list';

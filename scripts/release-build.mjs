@@ -34,7 +34,7 @@ const productionSources = new Set([
     .map(name => 'packages/ui/src/screens/' + name + 'Screen.tsx'),
   'services/api/auth/config.ts',
   'services/api/auth/principal.ts',
-  ...['anchor', 'commands', 'draw', 'lambda-adapter', 'privacy', 'progress', 'repair', 'rooms', 'seats', 'transport']
+  ...['postcards', 'anchor', 'commands', 'draw', 'lambda-adapter', 'privacy', 'progress', 'repair', 'rooms', 'seats', 'transport']
     .map(name => 'services/api/rooms/' + name + '.ts'),
   'services/publisher/job.ts',
 ]);
