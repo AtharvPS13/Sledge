@@ -169,6 +169,7 @@ describe('ReportSheet', () => {
 
     const { container } = render(<DialogHarness />);
     const trigger = screen.getByRole('button', { name: 'Open report dialog' });
+    expect(trigger).not.toHaveFocus();
     await user.click(trigger);
 
     expect(screen.getByRole('dialog', { name: 'Send a safety report' })).toBeInTheDocument();

@@ -165,7 +165,9 @@ describe('PurchaseProgressScreen', () => {
     const { container } = render(
       <PurchaseProgressScreen view={U6_PURCHASE_PROGRESS_FIXTURES.purchaseReceivedComplete} />,
     );
-    expect(screen.getByText(/Delivery is confirmed for Frosty Cardamom/)).toBeInTheDocument();
+    const notice = screen.getByText(/Delivery is confirmed/).closest('[role="status"]');
+    expect(notice).toBeInTheDocument();
+    expect(notice).not.toHaveTextContent(U6_PURCHASE_PROGRESS_FIXTURES.purchaseReceivedComplete.recipient.displayAlias);
     expect(screen.queryByRole('button', { name: /Confirm gift/i })).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });

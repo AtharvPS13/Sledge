@@ -1395,6 +1395,7 @@ async function liveRegionText(page: Page) {
 }
 
 test.describe("U11 Accessible release", () => {
+  test.use({ deviceScaleFactor: 2, reducedMotion: "reduce" });
   test("live regions never announce a recipient alias or wish text", async ({
     page,
   }) => {
@@ -1410,38 +1411,30 @@ test.describe("U11 Accessible release", () => {
       expect(SECRETS.some(secret => text.includes(secret)), view).toBe(false);
     }
 
-    // Open then hide: the moment of change is where a leak would happen.
+    // Opening the letter deliberately moves focus to its heading, without broadcasting it.
     await selectGalleryView(page, "U5 · Letter sealed");
-    await page
-      .getByRole("button", { name: "Open privately", exact: true })
-      .click();
-    await expect(
-      page.getByRole("heading", { level: 2, name: /You are giving to/ }),
-    ).toBeVisible();
-    let text = await liveRegionText(page);
-    for (const secret of SECRETS) {
-      expect(
-        text,
-        `after open: live region contains "${secret}"`,
-      ).not.toContain(secret);
-    }
-    await page.getByRole("button", { name: "Hide", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: "Open privately", exact: true }),
-    ).toBeFocused();
-    text = await liveRegionText(page);
-    for (const secret of SECRETS) {
-      expect(
-        text,
-        `after hide: live region contains "${secret}"`,
-      ).not.toContain(secret);
-    }
+    const open = page.getByRole("button", { name: "Open privately", exact: true });
+    await open.press("Enter");
+    const heading = page.getByRole("heading", { level: 2, name: /You are giving to/ });
+    await expect(heading).toBeFocused();
+    const opened = await liveRegionText(page);
+    expect(SECRETS.some(secret => opened.includes(secret))).toBe(false);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Hide", exact: true })).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(open).toBeFocused();
+    await expect(heading).toHaveCount(0);
+    const hidden = await liveRegionText(page);
+    expect(SECRETS.some(secret => hidden.includes(secret))).toBe(false);
   });
 
   test("every gallery view is clean at 200% zoom with reduced motion", async ({ page }) => {
     test.setTimeout(240_000);
-    await page.setViewportSize({ width: 640, height: 450 }); // 200% of 1280 × 900
-    await page.emulateMedia({ reducedMotion: "reduce" });
+    // 1280 × 900 at 200% zoom, emulated with half the CSS viewport and double pixel density.
+    await page.setViewportSize({ width: 640, height: 450 });
+    const errors: string[] = [];
+    page.on("pageerror", () => errors.push("page error"));
+    page.on("console", msg => { if (msg.type() === "error") errors.push("console error"); });
     await page.goto("/");
     const toggle = page.getByRole("button", { name: /Switch fixture|Hide fixtures/ });
     await page.keyboard.press("Shift+Tab");
@@ -1459,9 +1452,37 @@ test.describe("U11 Accessible release", () => {
       for (let i = 0; i <= index; i++) await page.keyboard.press("Tab");
       await expect(page.getByRole("button", { name: label, exact: true })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(toggle).toBeFocused();
+      await expect(toggle, label).toBeFocused({ timeout: 1000 });
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
+      // Walk the controls on the selected screen, wrapping from the last gallery button.
+      await page.keyboard.press("Tab");
+      if (await page.locator("body").evaluate(el => document.activeElement === el))
+        await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Skip to main content" })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("main")).toBeFocused();
+      for (let step = 0; step < 80; step++) {
+        await page.keyboard.press("Tab");
+        if (await toggle.evaluate(el => el === document.activeElement)) break;
+        const visible = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return false;
+          const r = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        });
+        if (!visible) problems.push(label + ": hidden keyboard target " + step);
+      }
+      await expect(toggle, label).toBeFocused();
+
+      if (label === "U2 · Retry error" || label === "U4 · Waiting retry error") {
+        const retry = label.startsWith("U2") ? "Retry loading letters" : "Retry status check";
+        await expect(page.getByRole("button", { name: retry })).toBeEnabled();
+        await page.getByRole("main").screenshot({ path: "test-results/u11/" + label.slice(0, 2) + ".png" });
+      }
+
+      const live = await liveRegionText(page);
+      if (SECRETS.some(secret => live.includes(secret))) problems.push(label + ": private live text");
       const overflow = await page.evaluate(
         () =>
           document.documentElement.scrollWidth >
@@ -1486,6 +1507,7 @@ test.describe("U11 Accessible release", () => {
       for (const v of axe.violations)
         problems.push(`${label}: axe ${v.id} (${v.nodes.length})`);
     }
+    expect(errors).toEqual([]);
     expect(problems, problems.join("\n")).toEqual([]);
   });
 
@@ -1508,7 +1530,7 @@ test.describe("U11 Accessible release", () => {
       await selectGalleryView(page, label.trim());
       const levels = await page.evaluate(() =>
         [
-          ...document.querySelectorAll("main h1, main h2, main h3, main h4"),
+          ...document.querySelectorAll("main h1, main h2, main h3, main h4, main h5, main h6"),
         ].map((h) => Number(h.tagName[1])),
       );
       if (levels.filter((l) => l === 1).length !== 1) {

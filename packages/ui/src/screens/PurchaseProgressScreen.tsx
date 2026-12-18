@@ -404,7 +404,7 @@ export function PurchaseProgressScreen({ view, onIntent }: PurchaseProgressScree
 
           {view.stage === 'received' ? (
             <Notice tone="protected" verb="Complete">
-              Delivery is confirmed for {view.recipient.displayAlias}. No further spending steps are
+              Delivery is confirmed. No further spending steps are
               needed for version {safeRound}.
             </Notice>
           ) : (

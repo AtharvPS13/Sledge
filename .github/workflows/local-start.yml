@@ -45,6 +45,15 @@ jobs:
           done
       - run: npm run build:gallery
       - run: npm run test:e2e
+      - name: Save only synthetic accessibility evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: gallery-accessibility
+          path: |
+            packages/ui/test-results/u11/U2.png
+            packages/ui/test-results/u11/U4.png
+          if-no-files-found: error
+          retention-days: 7
       - name: Loopback database, probe and integration tests
         shell: bash
         run: |
