@@ -16,6 +16,10 @@ type Card = {
   deadline: number
   status: string
   owner: boolean
+  eligible: boolean
+  alias?: string
+  state?: string
+  requests?: string[]
 }
 export function Directory({ token, profile }: { token: string; profile: string }) {
   const [cards, setCards] = useState<Card[]>([])
@@ -24,7 +28,10 @@ export function Directory({ token, profile }: { token: string; profile: string }
   const [filter, setFilter] = useState('All')
   const [detail, select] = useState(location.hash.slice(1))
   useEffect(() => {
-    const changed = () => select(location.hash.slice(1))
+    const changed = () => {
+      select(location.hash.slice(1))
+      void update()
+    }
     window.addEventListener('hashchange', changed)
     void update()
     return () => window.removeEventListener('hashchange', changed)
@@ -154,7 +161,47 @@ export function Directory({ token, profile }: { token: string; profile: string }
               <p>
                 Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
               </p>
-              {detail && <p>Admission is disabled during directory testing.</p>}
+              {detail && (
+                <>
+                  {r.alias && <p>Your room alias · {r.alias}</p>}
+                  {r.state && <strong role="status">{r.state}</strong>}
+                  {r.eligible && r.status === 'Open' && (!r.state || r.state === 'Withdrawn') && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        void update({ type: 'request', id: r.id, revision: r.revision, consent: true })
+                      }}
+                    >
+                      <label>
+                        <input type="checkbox" required /> I agree to a ₹0 postcard exchange using an alias,
+                        with no contact sharing.
+                      </label>
+                      <Button type="submit">Request seat</Button>
+                    </form>
+                  )}
+                  {r.state === 'Pending' && (
+                    <Button onClick={() => update({ type: 'cancel', id: r.id, revision: r.revision })}>
+                      Cancel request
+                    </Button>
+                  )}
+                  {r.requests?.map((alias) => (
+                    <div className="row" key={alias}>
+                      <Button
+                        disabled={r.count >= 12}
+                        onClick={() => update({ type: 'approve', id: r.id, revision: r.revision, alias })}
+                      >
+                        Approve {alias}
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        onClick={() => update({ type: 'decline', id: r.id, revision: r.revision, alias })}
+                      >
+                        Decline {alias}
+                      </Button>
+                    </div>
+                  ))}
+                </>
+              )}
               {r.owner && (
                 <Button
                   variant="secondary"

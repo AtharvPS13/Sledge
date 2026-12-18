@@ -22,7 +22,7 @@ export async function start(port: number) {
     cognito,
     allowedOrigin: origin,
     provisionProfiles: true,
-    pilot: { hosts: [names[0]] },
+    pilot: { hosts: [names[0]],eligible:names },
     emailMacKey: randomBytes(32),
     fetchUserInfo: async (_, init) => {
       const jwt = new Headers(init?.headers).get('authorization')!

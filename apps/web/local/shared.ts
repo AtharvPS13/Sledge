@@ -12,5 +12,6 @@ export const names = [
   'Ravi',
   'Tara',
   'Vijay',
+  'Zia',
 ]
 export const email = (name: string) => name.toLowerCase() + '@example.test'

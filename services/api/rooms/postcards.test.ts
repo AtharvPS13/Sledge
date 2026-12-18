@@ -6,6 +6,7 @@ test('directory excludes expired and unlisted exchanges and marks a full roster'
     id: 'x',
     theme: 'Books' as const,
     owner: 'private',
+    applicants: [],
     members: Array(12).fill('private'),
     listed: true,
     revision: 1,

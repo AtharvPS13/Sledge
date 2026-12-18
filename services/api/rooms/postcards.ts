@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import {
   DynamoDBClient,
   QueryCommand,
@@ -13,9 +13,21 @@ const theme = z.enum(['Books', 'Indie', 'Handmade'])
 const ref = { id: z.uuid(), revision: z.int().positive() }
 const commands = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('list'), theme }),
+  z.strictObject({ type: z.literal('request'), consent: z.literal(true), ...ref }),
+  z.strictObject({ type: z.literal('cancel'), ...ref }),
+  z.strictObject({ type: z.enum(['approve', 'decline']), alias: z.string().max(40), ...ref }),
   z.strictObject({ type: z.literal('unlist'), ...ref }),
 ])
-export type Pilot = { hosts: readonly string[] }
+export type Pilot = { hosts: readonly string[]; eligible: readonly string[] }
+type Applicant = { subject: string; alias: string; state: 'Pending' | 'Withdrawn' | 'Declined' | 'Approved' }
+function applicant(subject: string, others: Applicant[]): Applicant {
+  const animals = ['Hare', 'Robin', 'Panda', 'Otter', 'Bear', 'Fox', 'Finch', 'Owl']
+  const choices = ['Cinnamon', 'Snowy', 'Mint', 'Frosted', 'Golden', 'Silver', 'Cocoa', 'Velvet']
+    .flatMap((a) => animals.map((b) => a + ' ' + b))
+    .filter((name) => !others.some((x) => x.alias === name))
+  if (!choices.length) throw new RoomError('PAUSED')
+  return { subject, alias: choices[randomInt(choices.length)], state: 'Pending' }
+}
 type Exchange = {
   id: string
   revision: number
@@ -23,6 +35,7 @@ type Exchange = {
   deadline: number
   owner: string
   listed: boolean
+  applicants: Applicant[]
   members: string[]
 }
 
@@ -65,7 +78,19 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
       const card = listing(r, Date.now())
       if (!card) return []
       if (!p) return [card]
-      return [{ ...card, owner: r.owner === p.subject }]
+      const owner = r.owner === p.subject
+      const self = r.applicants.find((a) => a.subject === p.subject)
+      return [
+        {
+          ...card,
+          owner,
+          eligible: pilot.eligible.includes(p.subject),
+          ...(self ? { alias: self.alias, state: self.state } : {}),
+          ...(owner
+            ? { requests: r.applicants.filter((a) => a.state === 'Pending').map((a) => a.alias) }
+            : {}),
+        },
+      ]
     })
   }
   async function execute(p: Principal, body: unknown) {
@@ -76,7 +101,8 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
       user = p.subject
     let r: Exchange
     if (cmd.type === 'list') {
-      if (!pilot.hosts.includes(user)) throw new RoomError('FORBIDDEN')
+      if (!pilot.eligible.includes(user) || !pilot.hosts.includes(user)) throw new RoomError('FORBIDDEN')
+      const creator = applicant(user, [])
       r = {
         id: randomUUID(),
         revision: 0,
@@ -85,13 +111,40 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
         deadline: now + 2 * 86400000,
         listed: true,
         members: [user],
+        applicants: [{ ...creator, state: 'Approved' }],
       }
     } else {
       r = (await read(cmd.id))[0]
       if (!r || !listing(r, now)) throw new RoomError('UNAVAILABLE')
       if (r.revision !== cmd.revision) throw new RoomError('STALE')
-      if (r.owner !== user) throw new RoomError('FORBIDDEN')
-      r.listed = false
+      const self = r.applicants.find((a) => a.subject === user)
+      if (cmd.type === 'request') {
+        if (!pilot.eligible.includes(user)) throw new RoomError('FORBIDDEN')
+        if (r.members.length >= 12 || (self && self.state !== 'Withdrawn')) throw new RoomError('PAUSED')
+        if (self) self.state = 'Pending'
+        else r.applicants.push(applicant(user, r.applicants))
+      } else if (cmd.type === 'cancel') {
+        if (self?.state !== 'Pending') throw new RoomError('PAUSED')
+        self.state = 'Withdrawn'
+      } else {
+        if (r.owner !== user || !pilot.hosts.includes(user)) throw new RoomError('FORBIDDEN')
+        if (cmd.type === 'unlist') r.listed = false
+        else {
+          const target = r.applicants.find((a) => a.alias === cmd.alias && a.state === 'Pending')
+          if (!target) throw new RoomError('STALE')
+          if (cmd.type === 'decline') target.state = 'Declined'
+          else {
+            if (
+              !pilot.eligible.includes(target.subject) ||
+              r.members.length >= 12 ||
+              r.members.includes(target.subject)
+            )
+              throw new RoomError('PAUSED')
+            target.state = 'Approved'
+            r.members.push(target.subject)
+          }
+        }
+      }
     }
     const previous = r.revision++
     try {
