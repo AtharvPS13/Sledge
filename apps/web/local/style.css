@@ -21,6 +21,21 @@ body {
 .side {
   background: #dcece9;
 }
+.exchange-layout {
+  margin: 2rem auto;
+  width: min(92%, 65rem);
+  display: grid;
+  gap: 1.5rem;
+  align-items: start;
+}
+.exchange-layout .paper {
+  min-width: 0;
+}
+@media (min-width: 50rem) {
+  .exchange-layout {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  }
+}
 .paper > fieldset,
 form,
 section,

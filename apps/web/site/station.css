@@ -1,0 +1,272 @@
+@font-face {
+  font-family: 'Libre Caslon Display';
+  src: url('./libre-caslon.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Sans';
+  src: url('./dm-sans.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('./barlow.woff2') format('woff2');
+  font-weight: 700;
+  font-display: swap;
+}
+.rail {
+  --night: #061e2a;
+  --pine: #112e36;
+  --ivory: #fff2d4;
+  --brass: #f5cf91;
+  --rule: #b58a55;
+  --display: 'Libre Caslon Display', Georgia, serif;
+  font: 500 1rem/1.5 'DM Sans', sans-serif;
+  overflow-wrap: anywhere;
+}
+.rail-skip {
+  position: fixed;
+  z-index: 1;
+  top: 1rem;
+  left: 1rem;
+  transform: translateY(-200%);
+  background: var(--ivory);
+  color: var(--night);
+  padding: 1rem;
+}
+.rail-skip:focus { transform: none }
+.rail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 5%;
+  background: var(--night);
+  color: var(--ivory);
+}
+.wordmark {
+  display: flex;
+  gap: .23em;
+  align-items: center;
+  font: clamp(2rem, 3.7vw, 3.5rem)/1 var(--display);
+  letter-spacing: -.03em;
+}
+.wordmark svg {
+  width: 1.3em;
+  color: var(--brass);
+}
+.rail-header nav {
+  display: flex;
+  justify-content: center;
+  gap: clamp(.5rem, 2.5vw, 3rem);
+  flex-wrap: wrap;
+}
+.rail-header :is(a, button),
+.departures :is(button, a, summary) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.rail-header nav [aria-current],
+.rail-header :is(button, a):hover,
+.departures summary {
+  color: var(--brass);
+  text-decoration: underline;
+  text-underline-offset: .45em;
+  text-decoration-thickness: 2px;
+}
+.rail-account label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: end;
+  gap: .5rem;
+  font-size: .9rem;
+}
+.rail-account select {
+  background: var(--pine);
+  border: 1px solid var(--rule);
+  color: var(--ivory);
+  min-height: 48px;
+}
+.rail-header :focus-visible, .at-station :focus-visible {
+  outline: 3px solid #ffcf82;
+  outline-offset: 3px;
+}
+.at-station {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  background: var(--night);
+  color: var(--ivory);
+  scrollbar-color: var(--rule) var(--night);
+}
+.at-station::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: max(100svh, 42rem);
+  z-index: -1;
+  background:
+    linear-gradient(0deg, var(--night), transparent 15%),
+    linear-gradient(90deg, #041c2c66, transparent 60%),
+    url('./station.svg') 65% center / cover no-repeat;
+}
+.at-station .rail-header {
+  background: linear-gradient(#061e31, #061e31cc 60%, transparent);
+  padding-block: 1.75rem;
+}
+.at-station main {
+  width: min(46%, 40rem);
+  margin-left: 8%;
+  padding: clamp(2rem, 11svh, 9rem) 0 3rem;
+}
+.at-station main:focus-visible { outline-offset: -3px }
+.departures {
+  background: var(--pine);
+  padding: clamp(1.5rem, 3.3vw, 3.5rem);
+  box-shadow: 0 14px 30px #061d2980, inset 0 0 0 4px #734e31, inset 0 0 0 7px #e0b875;
+  outline: 1px solid var(--rule);
+  outline-offset: -11px;
+}
+.rail-sign {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: .75rem;
+  font: 700 1.1rem/1.25 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .15em;
+  color: var(--brass);
+}
+.departures h1 {
+  font: clamp(2.65rem, 5vw, 5rem)/1.12 var(--display);
+  letter-spacing: -.035em;
+  margin: .28em 0 .36em;
+}
+.rail-list {
+  border-block: 1px solid var(--rule);
+  padding-block: 1rem;
+  min-height: 7rem;
+}
+.rail-list h2, .rail-list strong {
+  display: block;
+  font: clamp(1.65rem, 2.4vw, 2.5rem)/1.2 var(--display);
+  margin: 0;
+}
+.rail-list p { margin: .4rem 0 0; text-wrap: pretty }
+.rail-list:has([role="status"]) {
+  display: grid;
+  align-items: end;
+}
+.rail-list [role="alert"] { color: #ffd3b8 }
+.rail-list ul {
+  display: block;
+  margin: -1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.rail-list li {
+  background: none;
+  border-radius: 0;
+  padding: 0;
+}
+.rail-list li + li { border-top: 1px solid var(--rule) }
+.departures li button {
+  width: 100%;
+  padding: 1rem 0;
+  gap: 1rem;
+  justify-content: space-between;
+  text-align: left;
+}
+.rail-list small {
+  display: block;
+  margin-top: .4rem;
+  font-size: .925rem;
+  color: var(--brass);
+}
+.rail-list small span { display: inline-block }
+.rail-list li button > span:last-child { font-size: 1.6rem }
+.rail-list button:hover, .departures summary:hover { color: #ffe0aa }
+.rail-list > button {
+  margin-top: 1rem;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.rail-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin-top: 1.35rem;
+}
+.rail-actions :is(button, a) {
+  background: var(--brass);
+  color: var(--night);
+  padding: .75rem 1.2rem;
+  border-radius: 4px;
+}
+.rail-actions :is(button, a):hover { background: var(--ivory) }
+.rail-actions details { margin: 0; min-width: 0 }
+.rail-actions details[open] { width: 100% }
+.rail-actions input { background: var(--ivory); color: var(--night) }
+.rail-local {
+  margin-top: 1rem;
+  background: var(--night);
+  font-size: .9rem;
+  padding: .75rem 1rem;
+}
+@media (max-width: 55rem) {
+  .rail-header, .at-station .rail-header {
+    flex-wrap: wrap;
+    padding: .75rem 4% 0;
+    gap: .25rem;
+  }
+  .rail-header nav {
+    order: 1;
+    width: 100%;
+    justify-content: space-around;
+    font-size: clamp(.875rem, 3.6vw, 1rem);
+    gap: .35rem;
+  }
+  .rail-account label { font-size: .8rem; gap: .3rem }
+  .rail-account select { padding: .35rem }
+  .at-station::before {
+    top: 6.75rem;
+    height: clamp(22rem, 78vw, 34rem);
+    background:
+      linear-gradient(var(--night), transparent 21%, transparent 74%, var(--night)),
+      url('./station.svg') right center / cover no-repeat;
+  }
+  .at-station main {
+    width: min(92%, 35rem);
+    margin: auto;
+    padding-top: clamp(15rem, 54vw, 23rem);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rail-header :is(a, button), .rail-actions :is(a, button),
+  .rail-list li button > span:last-child { transition: transform 160ms ease-out }
+  .rail-header :is(a, button):active, .rail-actions :is(a, button):active { transform: translateY(2px) }
+  .rail-list button:is(:hover, :focus-visible) > span:last-child { transform: translateX(.3rem) }
+  .rail-list [role="status"] { animation: signal 800ms alternate 4 }
+  @keyframes signal { to { opacity: .72 } }
+}
+@media (forced-colors: active) {
+  .at-station::before { display: none }
+  .at-station main { padding-top: 1rem }
+  .rail-actions :is(button, a) { border: 1px solid ButtonText }
+}

@@ -36,7 +36,15 @@ try {
   }
   const [host, ...guests] = players
   await host.goto(base)
-  await button(host, 'Create room').waitFor()
+  await see(host, 'Departures')
+  await see(host, 'No exchanges yet')
+  await host.setViewportSize({ width: 320, height: 720 })
+  assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  assert.deepEqual(await host.getByRole('navigation').getByRole('link').allTextContents(),
+    ['Home', 'Discover', 'Create', 'Letters', 'Profile'])
+  await host.setViewportSize({ width: 1280, height: 850 })
+  await host.getByRole('link', { name: 'Skip to main content' }).press('Enter')
+  assert.equal(await host.locator('main:focus').count(), 1)
   await host.getByRole('link', { name: 'Profile' }).click()
   await click(host, 'Delete account')
   await click(host, 'Cancel')
@@ -112,6 +120,12 @@ try {
     await see(solo, 'Winter gift club')
   }
   await solo.goto(base)
+  await see(solo, 'Winter club')
+  await solo.getByLabel('Playing as').selectOption('7')
+  await see(solo, 'No exchanges yet')
+  assert.equal(await solo.getByText('Winter club').count(), 0)
+  await solo.getByLabel('Playing as').selectOption('0')
+  await solo.getByRole('link', { name: 'Create', exact: true }).click()
   await click(solo, 'Create room')
   await see(solo, 'Winter gift club')
   for (const name of ['Asha', 'Dev', 'Ira']) {

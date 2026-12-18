@@ -2,9 +2,10 @@ import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { privateScreens } from '../site/private.tsx'
 import { useState } from 'react'
-import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
+import { Departures, StationShell } from '../site/Station.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import './style.css'
+import '../site/station.css'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, type View } from '../controller.ts'
 import { email, names, origin } from './shared.ts'
@@ -221,11 +222,43 @@ function App() {
       </main>
     )
   if (discover) return <Directory token={token} profile={profile} />
+  const home = '/play/' + profile
+  const routes = {
+    home, discover: home + '?discover', create: host ? home + '#create' : undefined,
+    letters: home + '#letters', profile: home + '#profile',
+  }
+  const tab = screen === 'letters' || screen === 'profile' || (screen === 'create' && host)
+  const current = id ? undefined : tab ? screen : 'home'
+  const busy = !!(entry.busy || view.busy)
+  return (
+    <StationShell routes={routes} current={current} busy={busy}
+      account={
+        <label>
+          Playing as{' '}
+          <select value={profile} onChange={(e) => location.assign(path(e.target.value))}>
+            {names.map((n, i) => (
+              <option key={n} value={i}>{n}</option>
+            ))}
+          </select>
+        </label>
+      }
+    >
+      {current === 'home' ? (
+        <>
+          <Departures entry={entry} resume={desk.resume} create={routes.create}
+            select={rid => location.assign(path(profile, rid))} />
+          <p className="rail-local">Local playthrough · Use test names and wishes only. Anyone on this device can switch players.</p>
+        </>
+      ) : <Exchange busy={busy} />}
+    </StationShell>
+  )
+}
+
+function Exchange({ busy }: { busy: boolean }) {
   const r = view.room,
     offer = entry.offer
   const terms = r ?? offer
   const error = view.error ?? entry.error?.code
-  const busy = !!(entry.busy || view.busy)
   const messages: Record<string, string> = {
     STALE: 'The room changed. Review the latest details and try again.',
     INVALID: id
@@ -237,62 +270,8 @@ function App() {
     PAUSED: 'This action is paused. Refresh and check the room status.',
   }
   return (
-    <LetterShell
-      brandSubtitle="Local exchange"
-      headerActions={
-        <>
-          <a href={'/play/' + profile + '?discover'}>Discover</a>
-          <a href={host ? '/' : '/play/' + profile}>My rooms</a>
-          <label>
-            Playing as{' '}
-            <select value={profile} onChange={(e) => location.assign(path(e.target.value))}>
-              {names.map((n, i) => (
-                <option key={n} value={i}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-        </>
-      }
-      aside={
-        <div className="side">
-          {terms && (
-            <>
-              <h2>Room terms</h2>
-              <strong>₹{terms.budgetINR} including shipping</strong>
-              {[terms.joinBy, terms.sendBy, terms.openAt].map((d, i) => (
-                <p key={i}>
-                  {['Join by', 'Send by', 'Open gifts'][i]} ·{' '}
-                  {new Date(d).toLocaleDateString('en-IN', {
-                    timeZone: 'Asia/Kolkata',
-                    day: 'numeric',
-                    month: 'short',
-                  })}
-                  , 6 pm IST
-                </p>
-              ))}
-            </>
-          )}
-          <h2>Local playthrough</h2>
-          <p>
-            Use test names and wishes only. Anyone on this device can switch players. No emails, payments or
-            blockchain transactions.
-          </p>
-          <p>
-            Invite a friend, review as that player and join. Use <b>Playing as</b> to return to Host. Repeat
-            until at least four people have joined.
-          </p>
-        </div>
-      }
-    >
+    <div className="exchange-layout">
       <div className="paper">
-        <nav className="row" aria-label="Exchange">
-          <a href={'/play/' + profile}>Home</a>
-          {host && <a href="/play/0#create">Create</a>}
-          <a href={'/play/' + profile + '#letters'}>Letters</a>
-          <a href={'/play/' + profile + '#profile'}>Profile</a>
-        </nav>
         {view.caseId && <p role="status">Report received · {view.caseId}</p>}
         {error && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
@@ -323,20 +302,8 @@ function App() {
                   me + ' · Local test player. Deletion affects everyone using this identity until restart.'
                 }
               />
-            ) : screen === 'create' && host ? (
-              <Create />
             ) : (
-              <>
-                <h1>My exchanges</h1>
-                {entry.rooms?.length === 0 && <p>No private rooms yet.</p>}
-                {entry.rooms?.map((x) => (
-                  <Button key={x.id} onClick={() => location.assign(path(profile, x.id))}>
-                    {x.title} · {x.phase}
-                  </Button>
-                ))}
-                {entry.nextCursor && <Button onClick={() => desk.resume(true)}>More rooms</Button>}
-                {host && <Create />}
-              </>
+              <Create />
             ))}
           {offer && (
             <form
@@ -369,6 +336,34 @@ function App() {
           {busy && <p role="status">Updating…</p>}
         </fieldset>
       </div>
-    </LetterShell>
+      <aside className="side">
+        {terms && (
+          <>
+            <h2>Room terms</h2>
+            <strong>₹{terms.budgetINR} including shipping</strong>
+            {[terms.joinBy, terms.sendBy, terms.openAt].map((d, i) => (
+              <p key={i}>
+                {['Join by', 'Send by', 'Open gifts'][i]} ·{' '}
+                {new Date(d).toLocaleDateString('en-IN', {
+                  timeZone: 'Asia/Kolkata',
+                  day: 'numeric',
+                  month: 'short',
+                })}
+                , 6 pm IST
+              </p>
+            ))}
+          </>
+        )}
+        <h2>Local playthrough</h2>
+        <p>
+          Use test names and wishes only. Anyone on this device can switch players. No emails, payments or
+          blockchain transactions.
+        </p>
+        <p>
+          Invite a friend, review as that player and join. Use <b>Playing as</b> to return to Host. Repeat
+          until at least four people have joined.
+        </p>
+      </aside>
+    </div>
   )
 }

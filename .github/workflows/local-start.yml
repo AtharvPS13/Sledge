@@ -73,3 +73,10 @@ jobs:
           npm run test:local
           npm run test:public
           npm run test:site
+      - name: Save synthetic station views
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-station
+          path: test-results/station/*.png
+          if-no-files-found: error
+          retention-days: 7

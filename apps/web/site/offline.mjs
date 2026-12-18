@@ -1,11 +1,14 @@
 import { chromium } from 'playwright'
+import AxeBuilder from '@axe-core/playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { start } from '../local/server.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css'])
+for (const name of ['index.html', 'site.js', 'site.css', 'station.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
+for (const name of ['station.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+  files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
   /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock/,
@@ -24,12 +27,18 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
-async function session(index) {
-  const p = await browser.newPage({ viewport: { width: index ? 375 : 1280, height: 870 } })
+async function session(index, intercept) {
+  const context = await browser.newContext({ viewport: { width: index ? 375 : 1280, height: 870 } })
+  const p = await context.newPage()
   p.setDefaultTimeout(6000)
   p.on('pageerror', (e) => errors.push(e.name))
+  const expectedErrors = new Map()
   p.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.type())
+    if (m.type() !== 'error') return
+    const status = expectedErrors.get(m.location().url)
+    if (status && m.text().startsWith(`Failed to load resource: the server responded with a status of ${status}`))
+      expectedErrors.delete(m.location().url)
+    else errors.push(m.type())
   })
   await p.addInitScript(() =>
     Object.defineProperty(navigator, 'clipboard', {
@@ -53,10 +62,15 @@ async function session(index) {
       'access-control-allow-headers': '*',
       'access-control-allow-methods': 'GET, POST, PUT, DELETE',
     }
-    const reply = (json) => route.fulfill({ json, headers })
+    const reply = (json, status = 200) => {
+      if (status >= 400) expectedErrors.set(req.url(), status)
+      return route.fulfill({ json, headers, status })
+    }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (url.origin === site) {
       if (path === '/settings.json') return reply(settings)
+      if (path.endsWith('.woff2') || path.endsWith('.svg'))
+        return route.fulfill({ body: files.get(path), contentType: path.endsWith('.svg') ? 'image/svg+xml' : 'font/woff2' })
       return route.fulfill({
         body: files.get(path) ?? files.get('/index.html'),
         contentType: path.endsWith('.js')
@@ -115,6 +129,7 @@ async function session(index) {
       for (const k of ['authorization', 'content-type', 'if-match', 'idempotency-key'])
         if (req.headers()[k]) h[k] = req.headers()[k]
       assert.ok(h.authorization === 'Bearer ' + access)
+      if (await intercept?.(url, reply)) return
       const res = await fetch(local + path + url.search, {
         headers: h,
         method: req.method(),
@@ -134,12 +149,117 @@ async function session(index) {
   await see(p, 'Sign in again')
   assert.ok(!p.url().includes('?'))
   await click(p, 'Sign in')
-  await see(p, 'My exchanges')
+  await p.getByRole('heading', { name: 'Departures' }).waitFor()
   assert.equal(p.url(), site + '/')
   assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length))
   return p
 }
+
+async function stationJourney() {
+  const requests = []
+  let failure
+  const delayed = Promise.withResolvers()
+  const p = await session(7, async (url, reply) => {
+    requests.push(url.pathname)
+    if (failure === 'delay') await delayed.promise
+    if (!failure || failure === 'delay') return false
+    if (failure === 'denied' || failure === 'expired') {
+      const expired = failure === 'expired'
+      await reply({ error: expired ? { code: 'UNAUTHENTICATED', action: 'signIn' }
+        : { code: 'FORBIDDEN', action: 'refresh' }, requestId: 'test' }, expired ? 401 : 403)
+      return true
+    }
+    await reply({}) // Unreadable list response
+    return true
+  })
+  const nav = p.getByRole('navigation', { name: 'Main' })
+  const board = p.getByRole('list', { name: 'My exchanges' })
+  await see(p, 'No exchanges yet')
+  assert.deepEqual(await nav.getByRole('button').allTextContents(), ['Home', 'Create', 'Letters', 'Profile'])
+  assert.equal(await p.getByLabel('Room name').count(), 0)
+  await p.keyboard.press('Tab')
+  assert.equal(await p.locator(':focus').innerText(), 'Skip to main content')
+  await p.keyboard.press('Enter')
+  assert.equal(await p.locator('main:focus').count(), 1)
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+
+  // Cross the API's 25-room page boundary using real signed writes.
+  for (let i = 1; i <= 26; i++) {
+    await click(p, 'Create')
+    await p.getByLabel('Room name').fill(`Alpine club ${i}`)
+    await click(p, 'Create room')
+    await see(p, `Alpine club ${i}`)
+  }
+  await click(p, 'Home')
+  await board.waitFor()
+  assert.equal(await board.getByRole('button').count(), 25)
+  const pageTwo = p.waitForResponse(r => r.url().includes('/v1/me/rooms?cursor=') && r.request().method() === 'GET')
+  await click(p, 'More rooms')
+  const [last] = (await (await pageTwo).json()).data
+  await board.getByText(last.title, { exact: true }).waitFor()
+  assert.equal(await board.getByRole('button').count(), 26)
+  assert.ok((await p.locator(':focus').innerText()).includes(last.title))
+  requests.length = 0
+  await p.keyboard.press('Enter')
+  await p.getByRole('heading', { name: last.title, exact: true }).waitFor()
+  assert.equal(requests[0], '/v1/rooms/' + last.id)
+  assert.ok(requests.every(path => !path.includes('assignment') && !path.endsWith('/open')))
+
+  failure = 'list'
+  await click(p, 'Home')
+  await p.getByRole('alert').waitFor()
+  assert.equal(await board.count(), 0)
+  failure = 'delay'
+  await click(p, 'Retry')
+  await see(p, 'Loading exchanges…')
+  delayed.resolve()
+  await board.waitFor()
+  failure = 'denied'
+  await board.getByRole('button').first().click()
+  await see(p, 'This exchange is unavailable. Refresh your list to check access.')
+  assert.equal(await board.count(), 0)
+  failure = 'expired'
+  await click(p, 'Retry')
+  await see(p, 'Session expired. Sign in again.')
+  assert.equal(await p.getByText(/Alpine club/).count(), 0)
+  await p.context().close()
+
+  // Sign out with a page request in flight. Its late response must never restore the list.
+  const release = Promise.withResolvers()
+  const signedOut = await session(7, async url => {
+    if (url.searchParams.has('cursor')) await release.promise
+  })
+  const pending = signedOut.waitForRequest(r => r.method() === 'GET' && r.url().includes('/v1/me/rooms?cursor='))
+  await click(signedOut, 'More rooms')
+  await pending
+  await click(signedOut, 'Sign out')
+  await see(signedOut, 'Sign in')
+  release.resolve()
+  assert.equal(await signedOut.getByText(/Alpine club/).count(), 0)
+}
+
+async function stationLayout(p) {
+  const original = p.viewportSize()
+  for (const width of [320, 390, 768, 1440]) {
+    await p.setViewportSize({ width, height: 860 })
+    await p.evaluate(() => document.fonts.ready)
+    assert.ok(await p.evaluate(() => [...document.fonts].filter(f => f.status === 'loaded').length === 3))
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `overflow at ${width}`)
+    assert.ok(await p.getByRole('navigation').getByRole('button').evaluateAll(
+      buttons => buttons.every(b => b.getBoundingClientRect().height >= 48)))
+    if (width === 390 || width === 1440) {
+      const result = await new AxeBuilder({ page: p }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+      assert.deepEqual(result.violations.map(v => [v.id, v.nodes.map(n => n.target)]), [])
+      await p.screenshot({ path: `test-results/station/${width}.png`, fullPage: true })
+    }
+  }
+  await p.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await p.evaluate(() => { document.documentElement.style.zoom = '' })
+  await p.setViewportSize(original)
+}
 try {
+  await stationJourney()
   const host = await session(0)
   const spare = await session(8)
   await click(spare, 'Profile')
@@ -163,6 +283,7 @@ try {
     await click(host, 'Create invitation')
     await click(host, 'Copy invitation')
     const link = await host.evaluate(() => window.link)
+    await guest.getByText('Join by invitation', { exact: true }).click()
     await guest.getByLabel('Private invitation').fill(link)
     await click(guest, 'Review invitation')
     await guest.getByLabel('Display name').fill(name)
@@ -196,7 +317,14 @@ try {
   await host.getByText('Report an issue').click()
   await click(host, 'Send report')
   await host.getByText(/Report received/).waitFor()
-  await click(host, 'My rooms')
+  await click(host, 'Home')
+  await see(host, 'Winter gift club')
+  assert.doesNotMatch(await host.locator('main').innerText(), /Cocoa|Asha|Dev|Ira|players|recipient/)
+  await stationLayout(host)
+  await host.getByText('Winter gift club', { exact: true }).click()
+  await host.getByRole('button', { name: 'Open my letter' }).waitFor()
+  assert.equal(await host.getByText('Cocoa').count(), 0)
+  await click(host, 'Create')
   await host.getByLabel('Organise without taking part').check()
   await host.getByLabel('Gift type').selectOption('handmade')
   await host.getByLabel('Room name').fill('Craft night')

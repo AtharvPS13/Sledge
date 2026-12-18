@@ -102,7 +102,7 @@ export async function start(port: number) {
           return
         }
       }
-      const asset = /^\/assets\/[\w-]+\.(js|css)$/.exec(path)
+      const asset = /^\/assets\/[\w-]+\.(js|css|svg|woff2)$/.exec(path)
       if (req.method !== 'GET' || (!asset && !/^\/play\/\d+\?discover$/.test(path) && !/^\/(play\/\d+(\/rooms\/[\w-]+)?)?$/.test(path))) {
         res.writeHead(404).end()
         return
@@ -110,7 +110,7 @@ export async function start(port: number) {
       const file = await readFile(new URL('./dist' + (asset ? path : '/index.html'), import.meta.url))
       res.setHeader(
         'Content-Type',
-        asset ? (asset[1] === 'js' ? 'text/javascript' : 'text/css') : 'text/html',
+        asset ? ({ js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }[asset[1]]!) : 'text/html',
       )
       res.end(file)
     } catch {

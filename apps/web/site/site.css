@@ -1,16 +1,18 @@
+@import './station.css';
 * {
   box-sizing: border-box;
 }
 body {
-  margin: 0 auto;
-  padding: clamp(12px, 4vw, 44px);
-  max-width: 52rem;
+  margin: 0;
   background: #fff9e9;
   color: #14352f;
   font: 1rem/1.55 system-ui;
   overflow-wrap: anywhere;
 }
-main {
+#app > main,
+.rail:not(.at-station) main {
+  margin: clamp(12px, 4vw, 44px) auto;
+  width: min(92%, 52rem);
   padding: clamp(16px, 4vw, 38px);
   background: #fffefa;
   border: 1px solid #d8d6c7;
@@ -76,17 +78,11 @@ fieldset fieldset,
   border-radius: 12px;
   margin: 15px 0;
 }
-nav,
 .row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
-}
-nav {
-  justify-content: space-between;
-  padding-bottom: 12px;
-  border-bottom: 1px solid #ceddd3;
 }
 [role='alert'] {
   color: #932034;

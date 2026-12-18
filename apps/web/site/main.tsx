@@ -4,6 +4,7 @@ import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
+import { Departures, StationShell } from './Station.tsx'
 
 const root = createRoot(document.getElementById('app')!)
 const replace = (path: string) => history.replaceState(null, '', path)
@@ -38,12 +39,12 @@ async function boot() {
   )
   function login(message: string) {
     root.render(
-      <>
+      <main>
         <h1>Sledge</h1>
         <p role="status">{message}</p>
         <button onClick={async () => location.assign(await auth.start(true))}>Sign in</button>
         <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
-      </>,
+      </main>,
     )
   }
   if (!callback)
@@ -219,34 +220,24 @@ async function boot() {
   function App() {
     if (view.cleanupPending)
       return (
-        <>
+        <main>
           <h1>Account disabled. Cleanup pending.</h1>
           <button onClick={signOut}>Sign out</button>
-        </>
+        </main>
       )
     const offer = entry.offer
     const problem = view.error ?? entry.error?.code
     const busy = !!entry.busy || !!view.busy
+    const current = active || offer ? undefined : screen
+    const routes = {
+      home: () => home(), create: () => home('create'),
+      letters: () => home('letters'), profile: () => home('profile'),
+    }
     return (
-      <>
-        <nav>
-          <strong>Sledge</strong>
-          <button onClick={() => home()} disabled={busy}>
-            My rooms
-          </button>
-          <button disabled={busy} onClick={() => home('letters')}>
-            Letters
-          </button>
-          <button disabled={busy} onClick={() => home('create')}>
-            Create
-          </button>
-          <button disabled={busy} onClick={() => home('profile')}>
-            Profile
-          </button>
-          <button onClick={signOut}>Sign out</button>
-        </nav>
+      <StationShell routes={routes} current={current} busy={busy}
+        account={<button onClick={signOut}>Sign out</button>}>
         {view.caseId && <p role="status">Report received · {view.caseId}</p>}
-        {problem && (
+        {problem && current !== 'home' && (
           <p role="alert">Action unavailable ({problem}). Review the current details before retrying.</p>
         )}
         {entry.retryPending && (
@@ -263,7 +254,7 @@ async function boot() {
           </button>
         )}
         <fieldset disabled={busy || entry.retryPending}>
-          {busy && <p role="status">Updating…</p>}
+          {busy && current !== 'home' && <p role="status">Updating…</p>}
           {active ? (
             view.room ? (
               <Room />
@@ -276,7 +267,7 @@ async function boot() {
               <p role="alert">
                 {view.verification === 'mismatch'
                   ? 'Receipt mismatch. Stop shopping.'
-                  : 'Room unavailable. Return to My rooms to refresh.'}
+                  : 'Room unavailable. Return Home to refresh.'}
               </p>
             ) : null
           ) : screen === 'profile' ? (
@@ -316,35 +307,29 @@ async function boot() {
               </button>
             </form>
           ) : (
-            <>
-              <h1>My exchanges</h1>
-              {entry.rooms?.length === 0 && <p>No rooms yet. Join with an invitation or create one below.</p>}
-              {entry.rooms?.map((r) => (
-                <button key={r.id} onClick={() => select(r.id)}>
-                  {r.title} · {r.phase}
-                </button>
-              ))}
-              {entry.nextCursor && <button onClick={() => desk.resume(true)}>More rooms</button>}
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault()
-                  const raw = String(new FormData(e.currentTarget).get('invite'))
-                  e.currentTarget.reset()
-                  if (desk.captureInvite(new URL(raw, location.origin), () => replace('/')))
-                    await desk.preview()
-                }}
-              >
-                <label>
-                  Private invitation
-                  <input name="invite" type="url" required autoComplete="off" />
-                </label>
-                <button>Review invitation</button>
-              </form>
-              <Create />
-            </>
+            <Departures entry={entry} select={select} resume={desk.resume} create={routes.create}>
+              <details>
+                <summary>Join by invitation</summary>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault()
+                    const raw = String(new FormData(e.currentTarget).get('invite'))
+                    e.currentTarget.reset()
+                    if (desk.captureInvite(new URL(raw, location.origin), () => replace('/')))
+                      await desk.preview()
+                  }}
+                >
+                  <label>
+                    Private invitation
+                    <input name="invite" type="url" required autoComplete="off" spellCheck={false} />
+                  </label>
+                  <button>Review invitation</button>
+                </form>
+              </details>
+            </Departures>
           )}
         </fieldset>
-      </>
+      </StationShell>
     )
   }
   await home()
