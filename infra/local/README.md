@@ -74,3 +74,20 @@ Inspect all findings, confirm trust policies limited to Lambda, simulate both al
 ### Budget and deployment gate
 
 Use an approved account in ap-south-1, approved reviewed roles, existing Cognito pool, table, dedicated invite KMS/parameter and static HTTPS origin. The template caps API concurrency at five and HTTP API throttle at 10 requests/second (30 burst); maintenance concurrency is one and scheduling starts disabled. Log groups retain seven days. These settings reduce risk but do not cap spend. Estimate requests, Lambda duration, DynamoDB transaction item sizes, Cognito active users, SSM/KMS requests, hosting, logging and egress with the regional pricing calculator. A minute schedule adds up to 1,440 invocations/day per enabled environment. Set the agreed budget alert (proposal: $5) and check account plan/credits before enablement. No paid upgrade, deployment, scheduling or Cognito deletion command has been run. Authorized IdP removal and publisher configuration are separate gates.
+
+### B11 local release recording (#49)
+
+From a clean checkout containing commit `eb89dc8` and the current candidate, use Node 24, Python 3.11+, Docker and SAM CLI 1.175.0. Leave port 8000 free. Run from the root on a machine with a local Docker daemon.
+
+```sh
+npm ci --prefix infra/local --ignore-scripts
+npm ci --prefix packages/contracts --ignore-scripts
+npm ci --prefix services/api/rooms --ignore-scripts
+bash tests/backend/replay.sh
+```
+
+The script creates a disposable Docker network and in-memory DynamoDB Local table. SAM CLI runs a separate local Lambda with synthetic principals and a seeded ready roster. The fixture uses the application services for the draw, opening, acknowledgement, competing withdrawal, reservation and repair. It checks the room write's DynamoDB cancellation reason before accepting the service's stale result. The previous release's room reader and contracts read the fenced room before recovery and a separate pending publication without activating it. This exercises reader compatibility with the current dependencies. Never roll back by restoring older room data.
+
+The **B9 SAM assembly** job publishes the verified transcript and a 21-second terminal replay for seven days as **sledge-local-replay**. Read `.aws-sam/replay/sledge.txt` or play `.aws-sam/replay/sledge.cast` with an asciinema v2 player. Frames are paced for narration. The SHA identifies the checked-out commit, which can be the PR test merge. Use the main run for the merged candidate. Only the checked fields and build metadata are exported. Failed runs produce no new recording.
+
+Show the label **SAM local + DynamoDB Local, synthetic identities** throughout. The server-only transition is `active v1 → repairing → active v2`. The separate `pending` example tests compatibility only. This is not a hosted endpoint, a production identity check or a chain transaction.
