@@ -5,7 +5,8 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { DeleteTableCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { init, localStore } from '../../../infra/local/store.ts';
-import { createTransport } from './transport.ts';
+import { createLambdaAdapter } from './lambda-adapter.ts';
+import { createMaintenance, createTransport } from './transport.ts';
 import { createRoomService, encodeRoom, id, key, num, parseState, roomKey, str } from './rooms.ts';
 import { publicationKey } from '../../publisher/job.ts';
 import { createRoomCommands } from './commands.ts';
@@ -26,16 +27,20 @@ const transport = createTransport(client, TableName, { cognito, allowedOrigin, e
     return Response.json({ sub, email: sub + '@example.test', email_verified: true });
   } });
 transport.verifier.cacheJwks({ keys: [jwk] });
+const gateway = createLambdaAdapter(allowedOrigin, async () => transport, createMaintenance(client, TableName));
+const sweep = async () => (await gateway.maintenance({ kind: 'maintenance' })).ok;
 const server = createServer(async (req, res) => {
-  // Test-only loopback HTTP bridge; real adapter must impose its own body size limit.
+  // Emulate HTTP API payload v2 over loopback. Only the fixture controls the JWT keys.
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk);
-  const body = Buffer.concat(chunks);
-  const result = await transport.handle(new Request('http://127.0.0.1' + req.url, {
-    method: req.method, headers: req.headers as Record<string, string>, ...(body.length ? { body } : {}),
-  }));
-  res.writeHead(result.status, Object.fromEntries(result.headers));
-  res.end(Buffer.from(await result.arrayBuffer()));
+  const url = new URL(req.url!, 'http://127.0.0.1');
+  const result = await gateway.http({
+    version: '2.0', rawPath: url.pathname, rawQueryString: url.search.slice(1),
+    requestContext: { http: { method: req.method } }, headers: req.headers,
+    isBase64Encoded: false, body: chunks.length ? Buffer.concat(chunks).toString('utf8') : null,
+  });
+  res.writeHead(result.statusCode, result.headers);
+  res.end(result.body);
 });
 let base: string;
 before(async () => {
@@ -76,6 +81,10 @@ test('real HTTP CORS, JWT verification and exact private role checks; no private
   const owner = await actor(), other = await actor(), token = bearer(owner);
   const denied = await request('/v1/health', 'GET', undefined, undefined, { origin: 'https://evil.test' });
   assert.equal(denied.status, 403); assert.equal(denied.headers.get('access-control-allow-origin'), null);
+  const lookalike = await request('/v1/me/rooms', 'GET', token, undefined, { origin: allowedOrigin + '.invalid' });
+  assert.equal(lookalike.status, 403);
+  assert.equal(lookalike.headers.get('access-control-allow-origin'), null);
+  assert.equal(lookalike.headers.get('cache-control'), 'private, no-store');
   const preflight = await request('/v1/rooms', 'OPTIONS', undefined, undefined, {
     'access-control-request-method': 'POST', 'access-control-request-headers': 'authorization, content-type, if-match',
   });
@@ -102,6 +111,7 @@ test('real HTTP CORS, JWT verification and exact private role checks; no private
   assert.equal((await request(path + '/cases/fake', 'GET', token)).status, 404);
   const serialized = JSON.stringify(entries);
   for (const secret of [owner, other, token, rid, terms.title]) assert.ok(!serialized.includes(secret));
+  assert.ok(entries.length > 0);
   assert.ok(entries.every(e => Object.keys(e as object).sort().join(',') === 'action,latencyMs,requestId,status'));
 });
 
@@ -121,7 +131,7 @@ test('private scheduler recovers a fenced room and deletion, while HTTP requires
   assert.equal(receipt.status, 202);
   assert.equal((await request(path, 'GET', leaving)).status, 404);
   assert.equal((await request(path + '/me/open', 'POST', token, { version: 1 }, command(2))).status, 409);
-  assert.equal(await transport.maintenance(), true);
+  assert.equal(await sweep(), true);
   assert.equal((await (await request(path, 'GET', token)).json()).activeVersion, 2);
   const deleteBody = { confirm: true, untrackedPurchase: false };
   const staleLogin = bearer(people[1], { auth_time: Math.floor(Date.now() / 1000) - 301 });
@@ -129,7 +139,7 @@ test('private scheduler recovers a fenced room and deletion, while HTTP requires
   const deleting = bearer(people[1]);
   assert.equal((await request('/v1/me', 'DELETE', deleting, deleteBody)).status, 202);
   assert.equal((await request(path, 'GET', deleting)).status, 401);
-  for (let i = 0; i < 20 && await get(key('U#' + people[1], 'PURGE')); i++) await transport.maintenance();
+  for (let i = 0; i < 20 && await get(key('U#' + people[1], 'PURGE')); i++) await sweep();
   assert.equal(await get(key('U#' + people[1], 'PURGE')), undefined);
   const cleaned = parseState(await get(roomKey(rid)));
   assert.ok(!cleaned.seats.some(s => s.subject === people[1]));
@@ -197,7 +207,7 @@ test('anchored receipt HTTP route is private, current-only and not a deployed an
   job.status = str('verified'); job.signature = str(signature); job.signatures = { L: [str(signature)] };
   delete job.duePK; delete job.dueSK;
   await client.send(new PutItemCommand({ TableName, Item: job }));
-  assert.equal(await transport.maintenance(), true);
+  assert.equal(await sweep(), true);
   const live = parseState(await get(roomKey(rid)));
   assert.equal(live.activeVersion, 1);
   assert.equal((await request(path + '/me/receipt', 'GET', member)).status, 404);
