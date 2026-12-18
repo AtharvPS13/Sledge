@@ -119,3 +119,13 @@ Only the disposable local server enables this pilot. Never use it with real acco
 - Two distinct reviewers outside the participant cohort must be configured. If either goes off duty, stop admission. For a live service, add a verified duty signal, independent escalation path and audit access before enabling it. Handle imminent danger through the established emergency response process. Never post evidence to a public issue.
 - The pilot holds private cases in the room row, scheduled for expiry seven days after the request deadline. Block pairs are scoped to the disposable pilot table. End the test by retiring the disposable data. No permanent storage or retention period for live cases is authorized.
 - To stop the pilot, omit the pilot configuration on server start. The AWS entry point leaves it off. Test that the directory is unavailable and all public writes are denied before removing steward coverage.
+
+## Hosted private entry
+
+Build from the root with `npm run build`. Only the HTML, CSS and JavaScript under `dist/release/site/` are website files. The build deliberately omits deployment configuration. Supply same-origin `/settings.json` over HTTPS from the trusted deployment pipeline. Its four public fields are `userPoolId`, `clientId`, `hostedOrigin` (the Cognito managed login origin) and `apiOrigin` (the API HTTPS origin, no path or trailing slash). Do not use a client secret, user tokens, local identity overrides, RPC keys or signing material.
+
+Serve the entry document at /, /callback and /rooms/{id} with no redirect. Register the exact site URL ending in /callback for sign-in and / for logout. Do not rewrite assets, settings or API calls to HTML. Serve these stable filenames with revalidation. Limit scripts to self and connect destinations to the three approved origins for Cognito, its regional issuer and the API. Disable framing and avoid logging callback queries. Test cache behavior, callback URLs, CORS, provider recovery, revocation and expiry before release.
+
+After a full sign-in, paste the original private invitation in the dashboard. The page removes the fragment before loading configuration. It never saves invitation links or bearer tokens to persistent browser storage. Reloading requires sign-in. The hosted entry uses server-only settlement. The separate public pilot remains local.
+
+With Chromium and DynamoDB Local, run `npm run test:site` after the release build. The test intercepts browser traffic, simulates the provider with ephemeral keys and exercises the real controllers and local room API. No AWS account is used. See staging issues #117–#119 for live checks.

@@ -1,0 +1,98 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0 auto;
+  padding: clamp(12px, 4vw, 44px);
+  max-width: 52rem;
+  background: #fff9e9;
+  color: #14352f;
+  font: 1rem/1.55 system-ui;
+  overflow-wrap: anywhere;
+}
+main {
+  padding: clamp(16px, 4vw, 38px);
+  background: #fffefa;
+  border: 1px solid #d8d6c7;
+  border-top: 6px solid #a72338;
+  border-radius: 15px;
+}
+h1,
+h2 {
+  font-family: Georgia, serif;
+  line-height: 1.15;
+}
+button,
+input,
+select {
+  font: inherit;
+  padding: 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid #365e53;
+  max-width: 100%;
+  min-height: 46px;
+}
+button {
+  background: #14352f;
+  color: white;
+  cursor: pointer;
+  font-weight: 600;
+  margin: 4px 4px 4px 0;
+}
+input:not([type='checkbox']),
+select {
+  display: block;
+  width: 100%;
+}
+input[type='checkbox'] {
+  vertical-align: middle;
+  height: 22px;
+  min-height: 22px;
+  width: 22px;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+label,
+details {
+  display: block;
+  margin: 14px 0;
+}
+summary {
+  cursor: pointer;
+  text-decoration: underline;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+fieldset fieldset,
+.ticket {
+  padding: 14px;
+  border: 1px dashed #365e53;
+  border-radius: 12px;
+  margin: 15px 0;
+}
+nav,
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+nav {
+  justify-content: space-between;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ceddd3;
+}
+[role='alert'] {
+  color: #932034;
+  font-weight: 600;
+}
+:focus-visible {
+  outline: 3px solid #a72338;
+  outline-offset: 3px;
+}

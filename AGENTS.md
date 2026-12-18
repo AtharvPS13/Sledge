@@ -86,3 +86,5 @@ codegraph query check_agent_routes
 ```
 
 For #110 public room checks, run `npm run build:local` then `npm run test:public` with Chromium and DynamoDB Local. Only the loopback server enables the pilot.
+
+Hosted browser rehearsal — run `npm run build` and `npm run test:site` at the root with Chromium and DynamoDB Local. Do not deploy the local app, browser tests or synthetic settings.

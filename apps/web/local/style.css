@@ -1,6 +1,7 @@
 @import '../../../packages/ui/src/tokens.css';
 @source "../../../packages/ui/src/components";
 @source "./app.tsx";
+@source "../site/private.tsx";
 body {
   background: #fff9e9;
   color: #14352f;

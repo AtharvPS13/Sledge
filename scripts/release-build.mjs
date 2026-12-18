@@ -1,12 +1,13 @@
 // Build production entry points from an explicit allowlist. The gallery and local
 // probe have their own commands and must never feed a release artifact.
 import { createRequire, isBuiltin } from 'node:module';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile } from 'node:fs/promises';
 import { resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
+  ['site/site.js','apps/web/site/main.tsx','browser'],
   ['web/entry.js', 'apps/web/entry.ts', 'browser'],
   ['web/public-preview.js', 'apps/web/public-preview.ts', 'browser'],
   ['web/controller.js', 'apps/web/controller.ts', 'browser'],
@@ -16,6 +17,7 @@ const entries = [
 ];
 const productionSources = new Set([
   ...entries.map(entry => entry[1]),
+  'apps/web/site/private.tsx',
   'packages/contracts/index.ts',
   'packages/matching/draw.ts',
   'packages/verification/index.ts',
@@ -76,6 +78,9 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
     });
     checkReleaseGraph(result.metafile);
     results.push(...result.outputFiles);
+  }
+  if (!lambdaOnly) for (const name of ['index.html','site.css']) {
+    results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
   }
   for (const file of results) {
     await mkdir(dirname(file.path), { recursive: true });
