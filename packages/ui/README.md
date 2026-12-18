@@ -8,7 +8,7 @@ Contains zero router, API, authentication, or secret state.
 Run inside `packages/ui/`:
 
 ```sh
-npm ci
+npm ci --workspaces=false --ignore-scripts
 npm run ui:gallery
 npm run typecheck
 npm run test
@@ -22,10 +22,6 @@ npm run build
 - `@sledge/ui/tokens.css`: Tailwind CSS v4 `@theme` design tokens, reduced-motion rules, and focus-visible defaults.
 - `@sledge/ui/tokens`: Typed palette, spacing, layout, motion constants, and WCAG contrast helpers.
 
-## Note for D2 root workspace hookup
+## Root workspace hookup
 
-Once root `package.json` workspaces land:
-
-1. Include `"packages/*"` in the root `"workspaces"` array.
-2. Add `"@sledge/ui": "*"` to `apps/web/package.json` and import `@sledge/ui/tokens.css` once in the web entry point alongside `@sledge/ui` components.
-3. Wire root scripts (`ui:gallery`, `check`, `test:e2e`) to delegate to `--workspace=@sledge/ui`, then consolidate lockfiles if moving from per-package `packages/ui/package-lock.json` to a single root lockfile.
+The root now exposes `npm run ui:gallery` and `npm run test:e2e`. The gallery build is local-only. C8 should wire the app entry point to `@sledge/ui` components and import `@sledge/ui/tokens.css` once. The guarded release build includes the component exports but excludes the gallery and test inputs.

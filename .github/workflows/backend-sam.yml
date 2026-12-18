@@ -11,6 +11,8 @@ on:
       - 'packages/verification/**'
       - 'tests/backend/**'
       - 'Makefile'
+      - 'scripts/release-build*'
+      - 'package*.json'
       - '.github/workflows/backend-sam.yml'
   push:
     branches: [main, 'feature/**', 'fix/**']
@@ -63,9 +65,9 @@ jobs:
           PY
       - name: SAM local conditional refusal and rollback reader
         run: |
-          npm ci --prefix infra/local --ignore-scripts
-          npm ci --prefix services/api/rooms --ignore-scripts
-          npm ci --prefix packages/contracts --ignore-scripts
+          npm ci --workspaces=false --prefix infra/local --ignore-scripts
+          npm ci --workspaces=false --prefix services/api/rooms --ignore-scripts
+          npm ci --workspaces=false --prefix packages/contracts --ignore-scripts
           bash tests/backend/replay.sh
           cat .aws-sam/replay/sledge.txt >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

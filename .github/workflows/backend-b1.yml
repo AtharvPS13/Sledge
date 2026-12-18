@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-      - run: npm ci --ignore-scripts
+      - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run check
       - name: Exercise the loopback store
         run: |

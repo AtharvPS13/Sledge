@@ -3,7 +3,7 @@
 Run from `infra/local` with Node 24, npm and Docker. This package is independent of the root workspace. It creates a disposable DynamoDB Local instance. No AWS account, real identities or deployed handlers are involved.
 
 ```sh
-npm ci --ignore-scripts
+npm ci --workspaces=false --ignore-scripts
 npm run db:local
 ```
 
@@ -80,9 +80,9 @@ Use an approved account in ap-south-1, approved reviewed roles, existing Cognito
 From a clean checkout containing commit `eb89dc8` and the current candidate, use Node 24, Python 3.11+, Docker and SAM CLI 1.175.0. Leave port 8000 free. Run from the root on a machine with a local Docker daemon.
 
 ```sh
-npm ci --prefix infra/local --ignore-scripts
-npm ci --prefix packages/contracts --ignore-scripts
-npm ci --prefix services/api/rooms --ignore-scripts
+npm ci --workspaces=false --prefix infra/local --ignore-scripts
+npm ci --workspaces=false --prefix packages/contracts --ignore-scripts
+npm ci --workspaces=false --prefix services/api/rooms --ignore-scripts
 bash tests/backend/replay.sh
 ```
 

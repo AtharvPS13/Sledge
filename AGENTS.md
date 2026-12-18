@@ -8,9 +8,11 @@ Before editing, create a separate branch from up-to-date `main` for each feature
 
 ## CI ownership
 
+- Root workspace — follow [Clean local start](README.md#clean-local-start). Run `npm ci --ignore-scripts` at the root, `npm run check` and the integration/E2E commands after starting local dependencies. The gallery is local-only. Review any additions to the release input allowlist. For independent package installs, use `npm ci --workspaces=false --ignore-scripts`. Keep both lockfiles current.
+
 Each contributor must add or extend relevant CI when their changes lack coverage. Run it on pull requests and pushes to `main`. Include the workflow itself in path filters. Use read-only permissions and no deployment credentials. Link the passing run for the current commit in the PR or report the blocker before requesting a merge. Document new commands here.
 
-- Matching and recovery — in `packages/matching` with Node 24, run `npm ci --ignore-scripts`, `npm run check` and `npm test`.
+- Matching and recovery — in `packages/matching` with Node 24, run `npm ci --workspaces=false --ignore-scripts`, `npm run check` and `npm test`.
 - Shared HTTP contracts — run the same commands in [packages/contracts](packages/contracts/README.md). Keep the shared parser and backend visibility examples in sync.
 - View fixtures — in `packages/contracts`, run `PLAYWRIGHT_BROWSERS_PATH=0 npx --no-install playwright install --only-shell chromium` and `PLAYWRIGHT_BROWSERS_PATH=0 npm run test:browser` for the [offline render checks](packages/contracts/README.md#offline-view-fixtures).
 - Merkle codec and verifier — use the [Node 24 and Chromium checks](packages/verification/README.md#checks) in `packages/verification`.

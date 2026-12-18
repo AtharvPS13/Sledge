@@ -5,8 +5,8 @@
 Run in `packages/verification` on Node 24. Tests use the [§15 vectors](../../specs/proposal.md#15-commitments-and-browser-checks) and the shared receipt parser. Only tests replace the random source.
 
 ```sh
-npm ci --prefix ../contracts --ignore-scripts
-npm ci --ignore-scripts
+npm ci --workspaces=false --prefix ../contracts --ignore-scripts
+npm ci --workspaces=false --ignore-scripts
 npm run check
 export PLAYWRIGHT_BROWSERS_PATH=0
 npx --no-install playwright install --only-shell chromium
