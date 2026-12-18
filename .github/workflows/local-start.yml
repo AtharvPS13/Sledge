@@ -14,6 +14,7 @@ on:
       - 'scripts/release-build*'
       - 'Makefile'
       - 'README.md'
+      - 'docs/release/**'
       - 'AGENTS.md'
       - '.github/workflows/local-start.yml'
   push:
@@ -37,6 +38,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright install --with-deps --only-shell chromium
       - run: npm run check
+      - name: Verify documented release outputs
+        run: |
+          for file in web/controller.js web/entry.js web/public-preview.js web/auth.js web/ui.js api/handler.js; do
+            test -s "dist/release/$file"
+          done
       - run: npm run build:gallery
       - run: npm run test:e2e
       - name: Loopback database, probe and integration tests
