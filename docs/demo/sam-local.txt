@@ -1,0 +1,15 @@
+SLEDGE   /   SAM local + DynamoDB Local
+Synthetic identities   |   No hosted endpoint or chain transaction
+
+SERVER ONLY   /   v1 active. A participant leaves during reservation.
+
+FENCED        /   repairing. The former assignment cannot be used.
+
+STALE WRITE   /   DynamoDB: ConditionalCheckFailed. Reservation refused.
+
+RECOVERED     /   v2 active. 4 participants remain.
+
+ROLLBACK      /   eb89dc8 read the repair and a separate pending room.
+
+Candidate dcb48f9c6a9063621371428adcfcc97b7fe6a914
+2026-12-18 12:48 UTC   |   2026-12-18 18:18 IST
