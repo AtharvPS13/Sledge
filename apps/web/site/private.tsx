@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ComponentType } from 'react'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
+import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 export function privateScreens({
   desk,
   room,
@@ -118,7 +119,7 @@ export function privateScreens({
     )
   }
 
-  function Create() {
+  function Create({ template }: { template?: ThemePreviewCard }) {
     return (
       <form
         onSubmit={async (e) => {
@@ -149,15 +150,15 @@ export function privateScreens({
         <p>Gather at least four players, collect their wishes and draw names in private.</p>
         <label>
           Room name
-          <input name="title" required maxLength={60} defaultValue="Winter gift club" />
+          <input name="title" required maxLength={60} defaultValue={template?.title ?? 'Winter gift club'} />
         </label>
         <label>
           Gift budget including shipping (₹)
-          <input type="number" name="budget" min="0" max="100000" required defaultValue="700" />
+          <input type="number" name="budget" min="0" max="100000" required defaultValue={template?.sampleTerms.budgetInr ?? 700} />
         </label>
         <label>
           Gift type
-          <select name="mode">
+          <select name="mode" defaultValue={template?.sampleTerms.giftMode}>
             <option value="bought">Purchased</option>
             <option value="handmade">Handmade</option>
             <option value="digital">Digital</option>

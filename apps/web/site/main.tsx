@@ -5,6 +5,8 @@ import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
 import { Departures, StationShell } from './Station.tsx'
+import { Discover } from './Discover.tsx'
+import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
 const root = createRoot(document.getElementById('app')!)
 const replace = (path: string) => history.replaceState(null, '', path)
@@ -125,9 +127,11 @@ async function boot() {
       return expire()
     root.render(<App />)
   }
-  let screen: 'home' | 'letters' | 'profile' | 'create' = 'home'
-  async function home(next: typeof screen = 'home') {
+  let screen: 'home' | 'letters' | 'profile' | 'create' | 'discover' = 'home'
+  let template: ThemePreviewCard | undefined
+  async function home(next: typeof screen = 'home', theme?: ThemePreviewCard) {
     screen = next
+    template = theme
     clearInvite()
     active = false
     room.suspend()
@@ -230,7 +234,7 @@ async function boot() {
     const busy = !!entry.busy || !!view.busy
     const current = active || offer ? undefined : screen
     const routes = {
-      home: () => home(), create: () => home('create'),
+      home: () => home(), discover: () => home('discover'), create: () => home('create'),
       letters: () => home('letters'), profile: () => home('profile'),
     }
     return (
@@ -274,8 +278,10 @@ async function boot() {
             <Profile identity="Signed in with verified email" />
           ) : screen === 'letters' ? (
             <Letters entry={entry} select={select} />
+          ) : screen === 'discover' ? (
+            <Discover draft={theme => home('create', theme)} />
           ) : screen === 'create' ? (
-            <Create />
+            <Create key={template?.id} template={template} />
           ) : offer ? (
             <form
               onSubmit={async (e) => {

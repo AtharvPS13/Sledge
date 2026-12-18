@@ -1,7 +1,9 @@
 import { useEffect, useState, useRef } from 'react'
-import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
+import { StationShell } from '../site/Station.tsx'
+import { Poster } from '../site/Discover.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { pilotNames as names } from './shared.ts'
+import { names as players } from './shared.ts'
 
 const titles = {
   Books: 'The Midnight Readers',
@@ -362,15 +364,17 @@ export function Directory({ token, profile }: { token: string; profile: string }
     }
   }
   const inbox = detail === 'inbox'
+  const home = '/play/' + profile
   const visible = cards.filter((r) =>
     inbox ? r.arrived || r.received : detail ? r.id === detail : filter === 'All' || filter === r.theme,
   )
   return (
-    <LetterShell
-      brandSubtitle="Public rooms"
-      headerActions={
-        <>
-          <a href={'/play/' + profile}>My rooms</a>
+    <StationShell
+      current="discover"
+      busy={busy}
+      routes={players[+profile] ? { home, discover: home + '?discover', create: profile === '0' ? home + '#create' : undefined,
+        letters: home + '#letters', profile: home + '#profile' } : { discover: home + '?discover' }}
+      account={
           <label>
             Playing as{' '}
             <select
@@ -384,9 +388,9 @@ export function Directory({ token, profile }: { token: string; profile: string }
               ))}
             </select>
           </label>
-        </>
       }
-      aside={
+    >
+      <div className="exchange-layout directory">
         <div className="side">
           <h2>Postcard club</h2>
           <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
@@ -417,8 +421,6 @@ export function Directory({ token, profile }: { token: string; profile: string }
             </form>
           )}
         </div>
-      }
-    >
       <div className="paper">
         <fieldset disabled={busy}>
           <a href="#inbox">Postcard inbox</a>
@@ -446,6 +448,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
           ) : null}
           {visible.map((r) => (
             <section className="ticket" key={r.id}>
+              {(!detail || r.status === 'Open' || r.status === 'Full') && <Poster theme={r.theme.toLowerCase()} />}
               <p className="kicker">
                 {r.theme} · {r.status} · {r.count}/12
               </p>
@@ -471,6 +474,9 @@ export function Directory({ token, profile }: { token: string; profile: string }
                   <Safety r={r} update={update} />
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}
+                  {r.status === 'Paused' && <p>Admissions paused. Refresh for the latest decision.</p>}
+                  {r.status === 'Full' && <p>All seats are taken.</p>}
+                  {!r.eligible && !r.state && <p>This room isn’t available to this account.</p>}
                   {r.eligible && r.status === 'Open' && (!r.state || r.state === 'Withdrawn') && (
                     <form
                       onSubmit={(e) => {
@@ -478,6 +484,8 @@ export function Directory({ token, profile }: { token: string; profile: string }
                         void update({ type: 'request', id: r.id, revision: r.revision, consent: true })
                       }}
                     >
+                      <p>Your room alias is assigned when you request a seat.</p>
+                      <p>Two independent stewards cover the pilot. The host reviews your request.</p>
                       <label>
                         <input type="checkbox" required /> I agree to a ₹0 postcard exchange using an alias,
                         with no contact sharing.
@@ -490,16 +498,18 @@ export function Directory({ token, profile }: { token: string; profile: string }
                       Cancel request
                     </Button>
                   )}
+                  {!!r.requests?.length && <h3>Seat requests</h3>}
                   {r.requests?.map((alias) => (
                     <div className="row" key={alias}>
                       <Button
-                        disabled={r.count >= 12}
+                        disabled={r.count >= 12 || r.status !== 'Open'}
                         onClick={() => update({ type: 'approve', id: r.id, revision: r.revision, alias })}
                       >
                         Approve {alias}
                       </Button>
                       <Button
                         variant="secondary"
+                        disabled={!['Open', 'Full'].includes(r.status)}
                         onClick={() => update({ type: 'decline', id: r.id, revision: r.revision, alias })}
                       >
                         Decline {alias}
@@ -520,6 +530,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
           ))}
         </fieldset>
       </div>
-    </LetterShell>
+      </div>
+    </StationShell>
   )
 }

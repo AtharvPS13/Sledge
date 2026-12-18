@@ -229,6 +229,59 @@
   font-size: .9rem;
   padding: .75rem 1rem;
 }
+.rail .discover .rail-sign { color: #893626 }
+.rail .discover h1 {
+  margin: .35em 0 0;
+  font: clamp(3.3rem, 6vw, 5rem)/1 var(--display);
+}
+.theme-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: end;
+  padding: 1rem 0;
+}
+.theme-filters label {
+  margin: 0;
+  flex: 1 1 10rem;
+}
+.theme-filters button { margin: 0 }
+.discover article {
+  border-top: 1px solid var(--rule);
+  padding: 1.3rem 0;
+}
+.discover details { align-self: center; margin: 0 }
+.rail .discover summary {
+  display: grid;
+  grid-template-columns: minmax(0, 34%) 1fr auto;
+  align-items: center;
+  gap: 1.5rem;
+  font: clamp(1.85rem, 2.6vw, 2.4rem)/1.1 var(--display);
+  text-wrap: balance;
+  text-decoration: none;
+  color: #822d24;
+  min-height: 48px;
+}
+.discover summary::after {
+  content: '';
+  width: .43em;
+  height: .43em;
+  border-right: 2px solid;
+  border-bottom: 2px solid;
+  transform: rotate(45deg);
+  margin: .3em;
+}
+.discover details[open] summary::after { transform: rotate(225deg) }
+.discover summary:hover { text-decoration: underline; text-underline-offset: .15em }
+.poster { width: 100%; max-width: 22rem; height: auto; display: block }
+@media (max-width: 37rem) {
+  .rail .discover summary { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem }
+  .discover .poster { grid-column: 1 / -1 }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover .poster { transition: transform .25s ease-out }
+  .discover article:is(:hover, :focus-within) .poster { transform: rotate(-2deg) }
+}
 @media (max-width: 55rem) {
   .rail-header, .at-station .rail-header {
     flex-wrap: wrap;

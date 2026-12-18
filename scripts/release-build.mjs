@@ -19,6 +19,7 @@ const productionSources = new Set([
   ...entries.map(entry => entry[1]),
   'apps/web/site/private.tsx',
   'apps/web/site/Station.tsx',
+  'apps/web/site/Discover.tsx',
   'packages/contracts/index.ts',
   'packages/matching/draw.ts',
   'packages/verification/index.ts',

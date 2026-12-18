@@ -1,5 +1,6 @@
 import { chromium } from 'playwright'
 import AxeBuilder from '@axe-core/playwright'
+import { evidence } from './evidence.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -11,7 +12,7 @@ for (const name of ['station.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-san
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
-  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock/,
+  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat/,
 )
 const server = await start(0),
   local = 'http://127.0.0.1:' + server.address().port
@@ -175,13 +176,27 @@ async function stationJourney() {
   const nav = p.getByRole('navigation', { name: 'Main' })
   const board = p.getByRole('list', { name: 'My exchanges' })
   await see(p, 'No exchanges yet')
-  assert.deepEqual(await nav.getByRole('button').allTextContents(), ['Home', 'Create', 'Letters', 'Profile'])
+  assert.deepEqual(await nav.getByRole('button').allTextContents(), ['Home', 'Discover', 'Create', 'Letters', 'Profile'])
   assert.equal(await p.getByLabel('Room name').count(), 0)
   await p.keyboard.press('Tab')
   assert.equal(await p.locator(':focus').innerText(), 'Skip to main content')
   await p.keyboard.press('Enter')
   assert.equal(await p.locator('main:focus').count(), 1)
   await p.emulateMedia({ reducedMotion: 'reduce' })
+  requests.length = 0
+  await click(p, 'Discover')
+  await p.getByLabel('Find a theme').fill('no such poster')
+  await see(p, 'No matching themes')
+  await click(p, 'Reset filters')
+  await evidence(p, 'discover')
+  await p.getByLabel('Interest').selectOption('handmade')
+  await p.locator('summary').filter({ hasText: 'Handmade Post & Tea Craft' }).press('Enter')
+  await see(p, 'Example dates and group size')
+  await click(p, 'Use this theme')
+  assert.equal(await p.getByLabel('Gift type').inputValue(), 'handmade')
+  assert.equal(await p.getByLabel(/Gift budget/).inputValue(), '0')
+  assert.equal(await p.getByLabel('Room name').inputValue(), 'Handmade Post & Tea Craft')
+  assert.deepEqual(requests, [])
 
   // Cross the API's 25-room page boundary using real signed writes.
   for (let i = 1; i <= 26; i++) {

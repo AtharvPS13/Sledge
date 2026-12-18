@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict'
+import AxeBuilder from '@axe-core/playwright'
+
+// Only use on synthetic browser rehearsals with the release build or loopback pilot.
+export async function evidence(page, name) {
+  const original = page.viewportSize()
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 860 })
+    await page.evaluate(() => document.fonts.ready)
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${width}`)
+    if (width === 390 || width === 1440) {
+      const report = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
+      assert.deepEqual(report.violations.map(v => [v.id, v.nodes.map(n => n.target)]), [], `${name} at ${width}`)
+      await page.screenshot({ path: `test-results/alpine/${name}-${width}.png`, fullPage: true, animations: 'disabled' })
+    }
+  }
+  await page.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} zoom`)
+  await page.evaluate(() => { document.documentElement.style.zoom = '' })
+  await page.setViewportSize(original)
+}

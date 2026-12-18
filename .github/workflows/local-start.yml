@@ -80,3 +80,10 @@ jobs:
           path: test-results/station/*.png
           if-no-files-found: error
           retention-days: 7
+      - name: Save synthetic Alpine Express views
+        uses: actions/upload-artifact@v4
+        with:
+          name: alpine-journeys
+          path: test-results/alpine/*.png
+          if-no-files-found: error
+          retention-days: 7

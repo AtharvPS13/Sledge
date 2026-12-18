@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
 import { start } from './server.ts'
+import { evidence } from '../site/evidence.mjs'
 const server = await start(0)
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
@@ -9,7 +10,8 @@ const errors = []
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 async function player(i) {
-  const page = await browser.newPage({ viewport: { width: i ? 375 : 1200, height: 850 } })
+  const context = await browser.newContext({ viewport: { width: i ? 375 : 1200, height: 850 } })
+  const page = await context.newPage()
   page.setDefaultTimeout(5000)
   page.on('pageerror', (e) => errors.push(e.name))
   page.on('console', (m) => {
@@ -46,6 +48,8 @@ try {
   await click(guest, 'The Midnight Readers')
   await guest.reload()
   await see(guest, '₹0 · In-app postcards only')
+  await see(guest, 'Your room alias is assigned when you request a seat.')
+  await evidence(guest, 'postcard-request')
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await click(host, 'Unlist room')
   await see(host, 'No rooms found')
@@ -59,6 +63,7 @@ try {
   await guest.getByRole('checkbox').check()
   await click(guest, 'Request seat')
   await see(guest, 'Pending')
+  assert.equal(await guest.getByRole('button', { name: 'Request seat' }).count(), 0)
   await click(guest, 'Cancel request')
   await see(guest, 'Withdrawn')
   await guest.getByRole('checkbox').check()
@@ -76,6 +81,7 @@ try {
   assert.ok(!JSON.stringify(pending).includes('Asha'))
   assert.equal((await send(2, 'approve', { alias: pending })).status, 403)
   await host.reload()
+  await see(host, 'Seat requests')
   await click(host, 'Approve ' + pending)
   await see(host, 'Books · Open · 2/12')
   await guest.reload()
