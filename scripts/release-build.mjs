@@ -21,8 +21,16 @@ const productionSources = new Set([
   'packages/verification/record.ts',
   'packages/verification/verify.ts',
   'packages/ui/src/tokens.ts',
-  ...['Typography', 'Button', 'Stamp', 'Notice', 'Fields', 'ConfirmDialog', 'LetterShell']
+  ...['Typography', 'Button', 'Stamp', 'Notice', 'Fields', 'ConfirmDialog', 'LetterShell',
+    'TermsStrip', 'ReadyList', 'WishCard', 'PairPicker', 'Envelope', 'ReceiptPanel',
+    'FulfilmentStepper', 'ReportSheet', 'ThemePreviewCard']
     .map(name => 'packages/ui/src/components/' + name + '.tsx'),
+  ...['entry', 'rooms', 'wishWait', 'reveal', 'purchaseExit', 'safety', 'themes']
+    .map(name => 'packages/ui/src/contracts/' + name + '.ts'),
+  ...['Welcome', 'SignInRecovery', 'TermsEditor', 'HostRoom', 'InviteAccept', 'WishAndVeto',
+    'WaitingProgress', 'RevealLetter', 'ReceiptDetails', 'PurchaseProgress', 'ExitAndRevision',
+    'SafetySurfaces', 'FestivalThemes']
+    .map(name => 'packages/ui/src/screens/' + name + 'Screen.tsx'),
   'services/api/auth/config.ts',
   'services/api/auth/principal.ts',
   ...['anchor', 'commands', 'draw', 'lambda-adapter', 'privacy', 'progress', 'repair', 'rooms', 'seats', 'transport']
