@@ -10,10 +10,18 @@ Use Node 24, npm and Git. From the root of a clean checkout:
 
 ```sh
 npm ci --ignore-scripts
-npm run ui:gallery
+npm run db:local
 ```
 
-Open the loopback URL printed by Vite. `npm run dev` starts the same gallery. The gallery uses synthetic view data and needs no AWS or Solana account. It is development-only.
+Leave Docker and DynamoDB Local running. In a second terminal at the root, run `npm run dev` and open [Sledge](http://127.0.0.1:5173/). Each server start uses a new disposable table and test signing key. Keep the tab on loopback. **Use only synthetic information.** Anyone with local access can switch players. No cloud account, email, wallet or purchase is involved.
+
+1. Create a room as Host. Choose a guest and select **Create invitation**, then **Review as** that guest. Accept the terms and join. Alternatively copy the invitation into a new tab on the same computer.
+2. Use **Playing as** to switch back to Host after each join. Invite three guests for a draw or four for a repair. Lock the guest list.
+3. Each player including Host saves a wish and confirms. Return to Host, draw names and open a private letter. Switching players clears the open letter.
+4. For a repair, have one of five players leave before reserving. Switch to a remaining player and check draw 2. Dropping below four pauses shopping.
+5. Each giver confirms, reserves and marks their gift bought and sent. Switch to each recipient and confirm delivery. Host uses **Check delivery** first. The last confirmation closes the room.
+
+Use **Refresh** when working in several tabs. The local app uses signed test sessions, the room transport, solver and DynamoDB Local. It builds once on startup. Restart to pick up source edits. For the separate synthetic component gallery run `npm run ui:gallery`. Neither local entry point ships in the release bundle.
 
 For all type checks, unit tests and guarded builds, install Chromium once:
 
@@ -26,18 +34,13 @@ npm run test:e2e
 
 On macOS or Windows omit `--with-deps`. The E2E command runs contract view fixtures, browser controller tests and the UI gallery's responsive, keyboard and accessibility tests. The repo has no separate lint configuration. Type checks, tests and the guarded bundle checks are the current gates.
 
-For the local database, use Docker. Optionally copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`; Bash: `cp .env.example .env`). Leave port 8000 free.
-
-```sh
-npm run db:local
-```
-
-In another terminal at the root:
+For the backend tests and the separate fixture probe, keep the same local database running on port 8000. In another terminal at the root run the following commands.
 
 ```sh
 npm run db:init
 npm run seed:test
 npm run test:integration
+npm run test:local
 npm run api:local
 ```
 
@@ -45,7 +48,7 @@ See the [local probe and backend runbook](infra/local/README.md) for the loopbac
 
 ### Release boundary
 
-`npm run build` bundles the entry, room and public preview controllers, browser auth, UI component exports and Lambda handler into `dist/release/`. It checks esbuild's input graph against reviewed project source paths and rejects local configuration variables. New production modules must be reviewed and added to the list in `scripts/release-build.mjs`. The staging SAM Makefile uses that same guard for Lambda, which also rejects local identity/clock configuration at runtime. Do not deploy the gallery output in `packages/ui/dist/` or local replay fixtures. The C8 integration is a signed HTTP test. A hosted shell and approved configuration are still needed. No deployment command is included here.
+`npm run build` bundles the entry, room and public preview controllers, browser auth, UI component exports and Lambda handler into `dist/release/`. It checks esbuild's input graph against reviewed project source paths and rejects local configuration variables. New production modules must be reviewed and added to the list in `scripts/release-build.mjs`. The staging SAM Makefile uses that same guard for Lambda, which also rejects local identity/clock configuration at runtime. Do not deploy the local app in `apps/web/local/dist/`, the gallery output in `packages/ui/dist/` or local replay fixtures. The C8 integration is a signed HTTP test. A hosted shell and approved configuration are still needed. No deployment command is included here.
 
 The root lockfile pins all nine packages for local development. Existing independent CI and SAM builds retain their package lockfiles and use `npm ci --workspaces=false --ignore-scripts` from their package directories. Update the corresponding package lock and root lock together when changing dependencies. The [Local workspace workflow](.github/workflows/local-start.yml) tests the full root install on PRs and pushes.
 

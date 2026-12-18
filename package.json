@@ -13,7 +13,7 @@
     "infra/local"
   ],
   "scripts": {
-    "dev": "npm run ui:gallery",
+    "dev": "npm run build:local && node apps/web/local/server.ts",
     "ui:gallery": "npm run ui:gallery -w @sledge/ui -- --host 127.0.0.1",
     "db:local": "npm run db:local -w sledge-b1-local",
     "db:init": "node --env-file-if-exists=.env infra/local/bootstrap.ts",
@@ -24,7 +24,9 @@
     "test:integration": "npm test -w sledge-b1-local -w @sledge/rooms -w @sledge/publisher",
     "test:e2e": "npm run test:browser -w @sledge/contracts && npm test -w @sledge/web && npm run test:e2e -w @sledge/ui",
     "build": "node scripts/release-build.mjs",
-    "build:gallery": "npm run build -w @sledge/ui"
+    "build:gallery": "npm run build -w @sledge/ui",
+    "build:local": "vite build apps/web/local --config packages/ui/vite.config.ts",
+    "test:local": "npm run build:local && tsc -p apps/web/local && node apps/web/local/journey.mjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.0"

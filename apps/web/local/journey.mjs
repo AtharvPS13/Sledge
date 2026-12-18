@@ -1,0 +1,142 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { start } from './server.ts'
+
+const server = await start(0)
+const base = 'http://127.0.0.1:' + server.address().port
+const browser = await chromium.launch()
+const errors = []
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const click = (page, name) => button(page, name).click()
+const see = (page, text) => page.getByText(text, { exact: true }).first().waitFor()
+try {
+  const players = []
+  for (const width of [1280, 375, 390, 760, 320]) {
+    const page = await browser.newPage({ viewport: { width, height: 850 } })
+    page.setDefaultTimeout(5000)
+    page.on('pageerror', (e) => errors.push(e.name))
+    page.on('console', (m) => {
+      if (m.type() === 'error') {
+        if (!errors.length) console.log(m.text().slice(0, 250))
+        errors.push(m.type())
+      }
+    })
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: async (text) => {
+            window.copied = text
+          },
+          readText: async () => window.copied,
+        },
+      }),
+    )
+    players.push(page)
+  }
+  const [host, ...guests] = players
+  await host.goto(base)
+  await button(host, 'Create room').waitFor()
+  await host.keyboard.press('Tab')
+  assert.ok(await host.locator(':focus').count())
+  await host.getByLabel('Room name').fill('Winter club')
+  await click(host, 'Create room')
+  await see(host, 'Winter club')
+  for (const [i, guest] of guests.entries()) {
+    await host.getByLabel('Invite a friend').selectOption(String(i + 1))
+    await click(host, 'Create invitation')
+    await click(host, 'Copy invitation')
+    const link = await host.evaluate(() => navigator.clipboard.readText())
+    await guest.goto(link)
+    await see(guest, 'Winter club')
+    assert.equal(new URL(guest.url()).hash, '')
+    await guest.getByRole('checkbox').check()
+    await click(guest, 'Join room')
+    await see(guest, 'Waiting for the host')
+    await click(host, 'Refresh')
+    await see(host, i + 2 + ' players')
+  }
+  await click(host, 'Lock guest list')
+  await see(host, 'Your wish list')
+  for (const p of players) {
+    if (p !== host) await p.reload()
+    await p.getByLabel('Gift wish').fill('A book')
+    await click(p, 'Save and confirm')
+    await see(p, 'You’re ready')
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await click(host, 'Refresh')
+  await click(host, 'Draw names')
+  for (const p of players) {
+    if (p !== host) await p.reload()
+    await click(p, 'Open my letter')
+    await see(p, 'A book')
+    await click(p, 'Hide letter')
+    assert.equal(await p.getByText('A book').count(), 0)
+  }
+  const last = players.pop()
+  await click(last, 'Leave room')
+  await click(last, 'Confirm withdrawal')
+  await see(last, 'You left the room')
+  for (const p of players) {
+    await p.reload()
+    await see(p, 'Draw 2')
+    await click(p, 'Open my letter')
+    for (const action of ['Confirm recipient', 'Reserve gift', 'Mark bought', 'Mark sent'])
+      await click(p, action)
+    await see(p, 'Gift sent')
+  }
+  for (const p of players) {
+    await p.reload()
+    if (p === host) await click(p, 'Check delivery')
+    await click(p, 'Confirm delivery')
+    await button(p, 'Confirm delivery').waitFor({ state: 'hidden' })
+  }
+  await host.reload()
+  await see(host, 'Exchange complete')
+  // A single person can also walk through the exchange without a clipboard or extra tabs.
+  const solo = guests[0]
+  const play = async (index) => {
+    await solo.getByLabel('Playing as').selectOption(String(index))
+    await solo.waitForURL('**/play/' + index + '/rooms/*')
+    await see(solo, 'Winter gift club')
+  }
+  await solo.goto(base)
+  await click(solo, 'Create room')
+  await see(solo, 'Winter gift club')
+  for (const name of ['Asha', 'Dev', 'Ira']) {
+    await click(solo, 'Create invitation')
+    await click(solo, 'Review as ' + name)
+    await solo.getByRole('checkbox').check()
+    await click(solo, 'Join room')
+    await see(solo, 'Waiting for the host')
+    await play(0)
+  }
+  await click(solo, 'Lock guest list')
+  for (let i = 0; i < 4; i++) {
+    if (i) await play(i)
+    await click(solo, 'Save and confirm')
+    await see(solo, 'You’re ready')
+  }
+  await play(0)
+  await click(solo, 'Edit wishes')
+  await solo.getByLabel('Gift wish').fill('Ribbons')
+  await click(solo, 'Save and confirm')
+  await click(solo, 'Draw names')
+  await click(solo, 'Open my letter')
+  await see(solo, 'Your private recipient')
+  await play(1)
+  await button(solo, 'Open my letter').waitFor()
+  assert.equal(await solo.getByText('Your private recipient').count(), 0)
+  await click(solo, 'Leave room')
+  await click(solo, 'Confirm withdrawal')
+  await see(solo, 'You left the room')
+  await play(0)
+  await see(solo, 'Shopping paused. A safe repair isn’t available.')
+  assert.deepEqual(errors, [])
+  console.log('Five isolated players, repair, delivery and close passed')
+} finally {
+  await browser.close()
+  server.close()
+  await once(server, 'close')
+}
