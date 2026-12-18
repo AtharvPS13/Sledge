@@ -313,7 +313,7 @@ export const U4_WISH_WAIT_FIXTURES = {
       roomId: 'room-kerala-books',
       headline: 'Could not load waiting room status',
       message:
-        'The post office status ledger did not respond in time. No wish notes or exclusions were changed.',
+        'The waiting room took too long to load. Your wishes and exclusions are unchanged. Try again.',
       retryLabel: 'Retry status check',
     },
   },

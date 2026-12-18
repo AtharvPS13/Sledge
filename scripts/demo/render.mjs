@@ -70,7 +70,7 @@ try {
         assert.doesNotMatch(body, /devnet|included|@|https?:|asgn-|[a-z0-9_-]{40}/i)
         if (id === 'staleV1') assert.doesNotMatch(body, /Member [57]\b/)
         const focus = {
-          sent: '3. Sent', purchaseReceivedComplete: 'Delivery is confirmed for Member 7',
+          sent: '3. Sent', purchaseReceivedComplete: 'Delivery is confirmed.',
           openV1Included: 'You are giving to Member 5', openV2NeedsAck: 'You are giving to Member 7',
           staleV1: 'Your earlier letter version is out of date', sealed: 'Somewhere, a friend',
           exitPrompt: 'Withdraw from this gift exchange?', exitWithdrawn: 'You have left this exchange round',

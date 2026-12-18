@@ -149,7 +149,7 @@ export function ReportSheet({ state, onSubmit, onClose, returnFocusRef }: Report
     if (dialog.open) {
       dialog.close();
     }
-    const trigger = previousFocusRef.current ?? returnFocusRef?.current ?? null;
+    const trigger = previousFocusRef.current;
     if (trigger && trigger.isConnected) {
       trigger.focus();
     }

@@ -554,6 +554,7 @@ export function GalleryApp() {
     setLastIntent('none');
     setU5RevealOverride(null);
     setU8Override(null);
+    document.getElementById('gallery-toggle')?.focus();
     setSwitcherOpen(false);
   };
 
@@ -641,6 +642,7 @@ export function GalleryApp() {
 
             <Button
               variant="secondary"
+              id="gallery-toggle"
               aria-expanded={switcherOpen}
               aria-controls="gallery-switcher-panel"
               onClick={() => setSwitcherOpen((prev) => !prev)}
