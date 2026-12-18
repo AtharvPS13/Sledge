@@ -2,6 +2,8 @@
 
 Sledge is a private gift exchange project. The [solver](packages/matching) draws assignments and repairs them after withdrawals. The [local backend](infra/local/README.md) has separate setup and integration checks.
 
+See the [release writeup, evidence, limitations and credits](docs/release/README.md) for the ten-person replay and the separate local AWS and Devnet checks.
+
 ## Clean local start
 
 Use Node 24, npm and Git. From the root of a clean checkout:
@@ -11,7 +13,7 @@ npm ci --ignore-scripts
 npm run ui:gallery
 ```
 
-Open the loopback URL printed by Vite. `npm run dev` starts the same gallery until C8 supplies the integrated web shell. The gallery uses synthetic view data and needs no AWS or Solana account. It is development-only.
+Open the loopback URL printed by Vite. `npm run dev` starts the same gallery. The gallery uses synthetic view data and needs no AWS or Solana account. It is development-only.
 
 For all type checks, unit tests and guarded builds, install Chromium once:
 
@@ -43,7 +45,7 @@ See the [local probe and backend runbook](infra/local/README.md) for the loopbac
 
 ### Release boundary
 
-`npm run build` bundles the existing web controller, browser auth, UI component exports and Lambda handler into `dist/release/`. It checks esbuild's input graph against reviewed project source paths and rejects local configuration variables. New production modules must be reviewed and added to the list in `scripts/release-build.mjs`. The staging SAM Makefile uses that same guard for Lambda, which also rejects local identity/clock configuration at runtime. Do not deploy the gallery output in `packages/ui/dist/` or local replay fixtures. A hosted application build awaits the C8 shell and approved configuration. No deployment command is included here.
+`npm run build` bundles the entry, room and public preview controllers, browser auth, UI component exports and Lambda handler into `dist/release/`. It checks esbuild's input graph against reviewed project source paths and rejects local configuration variables. New production modules must be reviewed and added to the list in `scripts/release-build.mjs`. The staging SAM Makefile uses that same guard for Lambda, which also rejects local identity/clock configuration at runtime. Do not deploy the gallery output in `packages/ui/dist/` or local replay fixtures. The C8 integration is a signed HTTP test. A hosted shell and approved configuration are still needed. No deployment command is included here.
 
 The root lockfile pins all nine packages for local development. Existing independent CI and SAM builds retain their package lockfiles and use `npm ci --workspaces=false --ignore-scripts` from their package directories. Update the corresponding package lock and root lock together when changing dependencies. The [Local workspace workflow](.github/workflows/local-start.yml) tests the full root install on PRs and pushes.
 
