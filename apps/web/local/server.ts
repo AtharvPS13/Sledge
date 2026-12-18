@@ -6,7 +6,7 @@ import { readFile } from 'node:fs/promises'
 import { init, localStore } from '../../../infra/local/store.ts'
 import { createTransport } from '../../../services/api/rooms/transport.ts'
 import { createRepairService } from '../../../services/api/rooms/repair.ts'
-import { email, names, origin } from './shared.ts'
+import { email, names, origin, pilotNames } from './shared.ts'
 
 export async function start(port: number) {
   const store = localStore({ ...process.env, FIXTURE_NAMESPACE: 'walk-' + randomUUID().slice(0, 12) })
@@ -22,7 +22,7 @@ export async function start(port: number) {
     cognito,
     allowedOrigin: origin,
     provisionProfiles: true,
-    pilot: { hosts: [names[0]],eligible:names },
+    pilot: { hosts: [names[0]],eligible:names,reviewers:pilotNames.slice(names.length) },
     emailMacKey: randomBytes(32),
     fetchUserInfo: async (_, init) => {
       const jwt = new Headers(init?.headers).get('authorization')!
@@ -74,8 +74,8 @@ export async function start(port: number) {
       }
       if (req.headers['x-sledge-local'] === '1') {
         const session = /^\/session\/(\d+)$/.exec(path)
-        if (session && req.method === 'POST' && names[+session[1]]) {
-          res.end(token(names[+session[1]]))
+        if (session && req.method === 'POST' && pilotNames[+session[1]]) {
+          res.end(token(pilotNames[+session[1]]))
           return
         }
         if (path.startsWith('/v1/')) {

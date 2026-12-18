@@ -110,3 +110,12 @@ npm test
 ```
 
 Node tests deliberately deliver replies after cancellation. Chromium runs the browser bundle against intercepted requests and test-only controls at 320 and 1440 pixels. This covers the controllers in isolation, including browser fragment scrubbing, explicit acceptance and responsive keyboard controls. The signed HTTP/DynamoDB Local test in `services/api/rooms/transport.test.ts` exercises real server email-binding, invite expiry/consumption and same-key lost-response recovery. The userInfo and JWT keys are synthetic; no live Cognito or AWS credentials are used. Hosted login, live services, production screens and settlement require separate integration checks.
+
+## Postcard safety rehearsal
+
+Only the disposable local server enables this pilot. Never use it with real accounts. The test account menu can impersonate any participant, Steward or Backup. Use the Discover page to open a room, expand Safety and help, choose a room alias, hide and block it, then report a category. The applicant queue and complaint queue have separate authorization. Keep the local requests synthetic.
+
+- For a rehearsal, switch to Steward. Review the reported room alias and category. Choose a decision and reason. Quarantine or suspension pauses activity for everyone in this room. A report alone never decides guilt. The affected participant can appeal. Only a different reviewer may decide an appeal. Restoration does not undo personal blocks.
+- Two distinct reviewers outside the participant cohort must be configured. If either goes off duty, stop admission. For a live service, add a verified duty signal, independent escalation path and audit access before enabling it. Handle imminent danger through the established emergency response process. Never post evidence to a public issue.
+- The pilot holds private cases in the room row, scheduled for expiry seven days after the request deadline. Block pairs are scoped to the disposable pilot table. End the test by retiring the disposable data. No permanent storage or retention period for live cases is authorized.
+- To stop the pilot, omit the pilot configuration on server start. The AWS entry point leaves it off. Test that the directory is unavailable and all public writes are denied before removing steward coverage.

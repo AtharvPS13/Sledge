@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LetterShell } from '../../../packages/ui/src/components/LetterShell.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
-import { names } from './shared.ts'
+import { pilotNames as names } from './shared.ts'
 
 const titles = {
   Books: 'The Midnight Readers',
@@ -20,6 +20,121 @@ type Card = {
   alias?: string
   state?: string
   requests?: string[]
+  peers?: { alias: string; hidden: boolean; reported: boolean }[]
+  appeals?: string[]
+  cases?: {
+    id: string
+    category: string
+    alias: string
+    action?: string
+    appealed: boolean
+    canReview: boolean
+  }[]
+}
+function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
+  const [target, pick] = useState('')
+  const peer = r.peers?.find((p) => p.alias === target) ?? r.peers?.[0]
+  const ref = { id: r.id, revision: r.revision }
+  return (
+    <>
+      {peer && (
+        <details>
+          <summary>Safety and help</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              update({
+                ...ref,
+                type: 'report',
+                alias: peer.alias,
+                category: new FormData(e.currentTarget).get('category'),
+              })
+            }}
+          >
+            <label>
+              Room alias to report
+              <select value={peer.alias} onChange={(e) => pick(e.target.value)}>
+                {r.peers?.map((p) => (
+                  <option key={p.alias}>{p.alias}</option>
+                ))}
+              </select>
+            </label>
+            {peer.hidden ? (
+              <p>Hidden</p>
+            ) : (
+              <Button
+                variant="secondary"
+                onClick={() => update({ ...ref, type: 'block', alias: peer.alias })}
+              >
+                Hide and block
+              </Button>
+            )}
+            {peer.reported ? (
+              <p role="status">Report recorded</p>
+            ) : (
+              <>
+                <label>
+                  Category
+                  <select name="category">
+                    <option>Harassment</option>
+                    <option>Privacy</option>
+                    <option>Other</option>
+                  </select>
+                </label>
+                <Button type="submit">Report privately</Button>
+              </>
+            )}
+          </form>
+        </details>
+      )}
+      {r.appeals?.map((caseId) => (
+        <Button key={caseId} onClick={() => update({ ...ref, type: 'appeal', caseId })}>
+          Appeal decision
+        </Button>
+      ))}
+      {r.cases?.map((c) => (
+        <form
+          key={c.id}
+          onSubmit={(e) => {
+            e.preventDefault()
+            update({
+              ...ref,
+              type: 'review',
+              caseId: c.id,
+              ...Object.fromEntries(new FormData(e.currentTarget)),
+            })
+          }}
+        >
+          <strong>
+            {c.alias} · {c.category} · {c.action ?? 'Open'}
+          </strong>
+          {c.appealed && <p>Independent appeal</p>}
+          {c.canReview && (
+            <>
+              <label>
+                Decision
+                <select name="action">
+                  <option>Quarantine</option>
+                  <option>Suspend</option>
+                  <option>Restore</option>
+                </select>
+              </label>
+              <label>
+                Reason
+                <select name="reason" required defaultValue="">
+                  <option value="">Choose a reason</option>
+                  <option>Safety</option>
+                  <option>Evidence reviewed</option>
+                  <option>Appeal upheld</option>
+                </select>
+              </label>
+              <Button type="submit">Record decision</Button>
+            </>
+          )}
+        </form>
+      ))}
+    </>
+  )
 }
 export function Directory({ token, profile }: { token: string; profile: string }) {
   const [cards, setCards] = useState<Card[]>([])
@@ -163,6 +278,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
               </p>
               {detail && (
                 <>
+                  <Safety r={r} update={update} />
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}
                   {r.eligible && r.status === 'Open' && (!r.state || r.state === 'Withdrawn') && (

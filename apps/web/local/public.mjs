@@ -91,6 +91,26 @@ try {
   assert.deepEqual(race.map((r) => r.status).sort(), [200, 409])
   assert.equal((await current(1)).status, 'Full')
   assert.equal((await send(0, 'decline', { alias: (await current(0)).requests[0] })).status, 200)
+  await guest.reload()
+  await guest.getByText('Safety and help', { exact: true }).click()
+  const alias = (await current(2)).alias
+  await guest.getByLabel('Room alias to report').selectOption(alias)
+  await click(guest, 'Hide and block')
+  await see(guest, 'Hidden')
+  await click(guest, 'Report privately')
+  await see(guest, 'Report recorded')
+  const [incident] = (await current(13)).cases
+  assert.equal(incident.alias, alias)
+  assert.equal((await current(0)).cases, undefined)
+  assert.ok(!JSON.stringify(incident).includes(pending))
+  const decision = { caseId: incident.id, action: 'Suspend', reason: 'Safety' }
+  assert.equal((await send(0, 'review', decision)).status, 403)
+  assert.equal((await send(13, 'review', decision)).status, 200)
+  assert.equal((await current(0)).status, 'Paused')
+  assert.equal((await send(2, 'appeal', { caseId: incident.id })).status, 200)
+  assert.equal((await send(13, 'review', { ...decision, action: 'Restore' })).status, 403)
+  assert.equal((await send(14, 'review', { ...decision, action: 'Restore' })).status, 200)
+  assert.equal((await current(0)).status, 'Full')
   assert.deepEqual(errors, [])
   console.log('Public directory passed')
 } finally {

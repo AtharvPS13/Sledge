@@ -7,6 +7,7 @@ test('directory excludes expired and unlisted exchanges and marks a full roster'
     theme: 'Books' as const,
     owner: 'private',
     applicants: [],
+    cases: [],
     members: Array(12).fill('private'),
     listed: true,
     revision: 1,
@@ -16,4 +17,11 @@ test('directory excludes expired and unlisted exchanges and marks a full roster'
   assert.equal(listing({ ...r, listed: false }, 1), undefined)
   assert.equal(listing(r, 1)?.status, 'Full')
   assert.ok(!JSON.stringify(listing(r, 1)).includes('private'))
+})
+import { covered } from './postcards.ts'
+test('public admission needs two distinct non-participant reviewers', () => {
+  const pilot = { hosts: ['h'], eligible: ['h', 'a'], reviewers: ['s', 's'] }
+  assert.equal(covered(pilot), false)
+  assert.equal(covered({ ...pilot, reviewers: ['h', 's'] }), false)
+  assert.equal(covered({ ...pilot, reviewers: ['s', 'b'] }), true)
 })
