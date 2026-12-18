@@ -19,7 +19,7 @@ Each contributor must add or extend relevant CI when their changes lack coverage
 - Devnet Memo adapter and settlement — run the [publisher checks](services/publisher/README.md#checks) in `services/publisher` with DynamoDB Local. CI uses temporary test keys and a simulated RPC.
 - Backend — follow the [local backend checks](infra/local/README.md) for the template, strict types and DynamoDB Local tests. For the local release recording, run `bash tests/backend/replay.sh` from the root with Docker, SAM and the documented dependencies.
 - Client and UI — cover affected contracts, builds, user journeys and accessibility in CI as those packages land.
-- Ready and reveal — run the [web controller checks](apps/web/README.md#checks) in `apps/web` with Node 24 and local Chromium. No service credentials are needed.
+- Create/join and ready/reveal — run the [web controller checks](apps/web/README.md#checks) in `apps/web` with Node 24 and local Chromium. No service credentials are needed.
 
 ## Coordination is mandatory
 

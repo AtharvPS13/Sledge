@@ -1,4 +1,37 @@
-# Ready and reveal controller
+# Web controllers
+
+## Create, join and resume (C5)
+
+The C8 shell calls the entry controller with the existing C4 auth object and trusted configured origins. No UI styling is included.
+
+```ts
+import { createEntryController } from "./entry.ts"
+const entry = createEntryController({ appOrigin: location.origin, apiOrigin, auth, render: renderEntry })
+// Only on the invitation route, before auth or any API request:
+if (location.hash || location.search) {
+  if (entry.captureInvite(new URL(location.href), path => history.replaceState(null, "", path))) {
+    await entry.preview()
+  }
+}
+```
+
+Canonical private link: `/rooms/{roomId}#token={43-character-base64url-token}`. The shell must capture/scrub synchronously on arrival, before auth or third-party content. Tokens are never query parameters, rendered offer data, local/session storage, OIDC state or logs. A full-page sign-in discards the transient token: send the user back to the original private link after the clean C4 callback. Use C4 managed account recovery / fresh sign-in for a wrong inbox; the server alone checks verified email. The public shell must not call capture on the OIDC callback itself.
+
+| Intent | Call |
+| --- | --- |
+| Create room | `entry.create(terms)` (UTC ISO dates, budget including shipping, host plays, gift mode, settlement; zero budget allowed) |
+| Make private link | `await entry.createInvite(email)` (returns a one-time link for the explicit copy control only; never render/log/store the token elsewhere) |
+| Revoke unused | `entry.revokeInvite(inviteId)` using current host room |
+| Review terms | `entry.preview()` publishes only the bound offer |
+| Accept | `entry.accept(alias, consent)` with explicit consent against the current offer |
+| Sign in / recover | Navigate to the URL from `await entry.signIn(fresh)`; reopen the invitation after callback |
+| Retry uncertain mutation | `entry.retry()` reuses the exact key, body and expected revision; respect retryAfterMs |
+| Return / refresh own rooms | `entry.resume()`, then `entry.resume(true)` for next page; `entry.select(roomId)` revalidates membership |
+| Decline, change account, sign out, leave page | `entry.reset()` (or `entry.dispose()` on unmount), clear copy control and all rendered old state |
+
+Render the entire new state, not a merge with old private data. Disable commands while busy or when retryPending is true. A stale offer requires a new preview and deliberate consent; an unavailable invite is neutral (wrong inbox, forwarded, consumed or expired). A host invite replay deliberately returns only reissue: the explicit reissue action obtains a new token and invalidates the old unused one. Do not automatically replay a stale mutation. Retry keys stay in memory; after a reload or auth change, resume own rooms first to discover a possibly successful create/join instead of submitting again. C8 hands a successful room to the controller below. Production bundle: `dist/release/web/entry.js`.
+
+## Ready and reveal (C6)
 
 C6 connects the [v1 room transport](../../services/api/rooms/transport.ts) to a render callback. The application shell supplies the configured HTTPS API origin and the C4 in-memory access token getter. The origin comes from trusted configuration. Never take it from an invitation or query string.
 
@@ -38,4 +71,4 @@ npx --no-install playwright install --only-shell chromium
 npm test
 ```
 
-Node tests deliberately deliver replies after cancellation. Chromium runs the browser bundle against intercepted requests and test-only controls at 320 and 1440 pixels. This covers the controller in isolation. Hosted login, live services, production screens and settlement require separate integration checks.
+Node tests deliberately deliver replies after cancellation. Chromium runs the browser bundle against intercepted requests and test-only controls at 320 and 1440 pixels. This covers the controllers in isolation, including browser fragment scrubbing, explicit acceptance and responsive keyboard controls. The signed HTTP/DynamoDB Local test in `services/api/rooms/transport.test.ts` exercises real server email-binding, invite expiry/consumption and same-key lost-response recovery. The userInfo and JWT keys are synthetic; no live Cognito or AWS credentials are used. Hosted login, live services, production screens and settlement require separate integration checks.
