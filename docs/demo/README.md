@@ -23,3 +23,19 @@ CI renders both cuts in isolated Chromium pages and checks the masked transcript
 The public Solana inserts use the first eight hex digits of each root and the finalized slots from [v1](https://explorer.solana.com/tx/4bL4ndSvcjTKQuXkFEPC2icuAxFztjsG9Bcg2hcDdgemtKDWw4tDAoTGWgCi7ZRA3v2fpGmP4VRk4JiSwqQ7SHqz?cluster=devnet) and [v2](https://explorer.solana.com/tx/66XG3KrykyDmBAReKMRkVZDp5b9sCc49SnfJ41Nd7gs3eV4u9xQxTiQqaJmxqcqi3PkzJhqda44X1QGu4mEEo2hz?cluster=devnet). The rehearsal checked ten original letters and nine replacements. The ten old proofs remain historical. This proves inclusion, not draw fairness. CI uses only the reviewed summaries and does not access RPC or a signer.
 
 Record narration against the cue times from zero. Leave the time-skip and environment labels in place. Check audio sync and phone playback again after adding the voice track. Do not show a joint assignment table, raw receipts, credentials or access links. Use only the reviewed public proof summaries. No new transaction, hosted AWS operation or upload is part of this rehearsal.
+
+## U12 phone review
+
+**Approved for caption-led playback** on both 145-second cuts rebuilt from afbfb61. Checked the actual MP4s in isolated Chrome mobile emulation at 320 × 180 and 640 × 360. The captions are in a separate dark strip. They carry the essential action even when screen details are too small to read.
+
+| Playback | What the viewer can follow |
+| --- | --- |
+| 00:49 and 00:53 | The old letter is out of date. The reservation fails with HTTP 409. No previous recipient appears on the refusal screen. |
+| 01:05 and 01:09 | Member 8 now draws Member 7 and must confirm the change. The old name is absent. |
+| 01:14 and 01:18 | Member 2 keeps the same recipient. Both protected gifts survive. The captions leave the protection notice visible. |
+| 01:29 and 01:39 | The two version prefixes and verification counts are separate from the server-only story. The fallback shows a hold and the exhaustive repair result. |
+| 01:54 and 02:16 | The caption explains the local write refusal. The delivery confirmation no longer includes the recipient alias. |
+
+**Film handoff.** At 320 px wide the smaller in-app copy and local terminal details are hard to read. Use landscape or full screen for a detailed review. Keep the captions visible, preserve the local and synthetic labels, and repeat the check with any player controls and the final voice track. This pass used mobile emulation, without a physical handset or hosted player.
+
+The export suite samples every caption one second into its cue at 320 × 180. It checks the bottom strip for margins and at least six rows per expected line with three or more pixels reaching 4.5 to 1 luminance contrast against the background. These are regression checks for this layout. Review the pictures again when the type, layout, captions or footage change.

@@ -32,5 +32,5 @@ jobs:
           sudo apt-get install -y ffmpeg
       - name: Render the Solana film and server-only backup offline
         run: node scripts/demo/render.mjs --encode
-      - name: Verify captions, duration and decoded pictures
+      - name: Verify duration, decoded frames and phone caption contrast at 320 × 180
         run: node --test scripts/demo/export.test.mjs
