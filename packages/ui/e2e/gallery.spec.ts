@@ -1401,33 +1401,13 @@ test.describe("U11 Accessible release", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
 
-    const views = [
-      "U5 · Letter sealed",
-      "U5 · Open v1 (included)",
-      "U5 · Open v1 (server-only)",
-      "U5 · Open v2 (needs ack)",
-      "U5 · Stale v1",
-      "U5 · Pending",
-      "U5 · Paused offline",
-      "U5 · Mismatch",
-      "U6 · Purchase unreserved",
-      "U6 · Purchase pending lock",
-      "U6 · Purchase reserved protected",
-      "U6 · Purchase handmade sent",
-      "U6 · Purchase blocked check",
-      "U6 · Exit prompt",
-      "U6 · Revision unchanged",
-      "U6 · Revision sealed",
-      "U6 · Protection hold",
-    ];
-    for (const view of views) {
+    await page.getByRole("button", { name: /Switch fixture/ }).click();
+    const views = await page.getByRole("navigation", { name: "Gallery views" })
+      .getByRole("button").allInnerTexts();
+    for (const view of views.filter(label => /^U[56] /.test(label))) {
       await selectGalleryView(page, view);
       const text = await liveRegionText(page);
-      for (const secret of SECRETS) {
-        expect(text, `${view}: live region contains "${secret}"`).not.toContain(
-          secret,
-        );
-      }
+      expect(SECRETS.some(secret => text.includes(secret)), view).toBe(false);
     }
 
     // Open then hide: the moment of change is where a leak would happen.
@@ -1458,17 +1438,15 @@ test.describe("U11 Accessible release", () => {
     }
   });
 
-  test("every gallery view is clean at 200% zoom with reduced motion", async ({
-    page,
-  }) => {
+  test("every gallery view is clean at 200% zoom with reduced motion", async ({ page }) => {
     test.setTimeout(240_000);
-    await page.setViewportSize({ width: 640, height: 450 }); // 200% of 1280 px
+    await page.setViewportSize({ width: 640, height: 450 }); // 200% of 1280 × 900
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
-
-    await page
-      .getByRole("button", { name: /Switch fixture|Hide fixtures/ })
-      .click();
+    const toggle = page.getByRole("button", { name: /Switch fixture|Hide fixtures/ });
+    await page.keyboard.press("Shift+Tab");
+    await expect(toggle).toBeFocused();
+    await page.keyboard.press("Enter");
     const labels = await page
       .getByRole("navigation", { name: "Gallery views" })
       .getByRole("button")
@@ -1476,8 +1454,13 @@ test.describe("U11 Accessible release", () => {
     expect(labels.length).toBeGreaterThan(50);
 
     const problems: string[] = [];
-    for (const label of labels) {
-      await selectGalleryView(page, label.trim());
+    for (const [index, label] of labels.entries()) {
+      if (index) await page.keyboard.press("Enter");
+      for (let i = 0; i <= index; i++) await page.keyboard.press("Tab");
+      await expect(page.getByRole("button", { name: label, exact: true })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(toggle).toBeFocused();
+      await expect(toggle).toHaveAttribute("aria-expanded", "false");
 
       const overflow = await page.evaluate(
         () =>
