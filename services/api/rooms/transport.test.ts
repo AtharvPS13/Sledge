@@ -115,7 +115,7 @@ test('real HTTP CORS, JWT verification and exact private role checks; no private
   assert.ok(entries.every(e => Object.keys(e as object).sort().join(',') === 'action,latencyMs,requestId,status'));
 });
 
-test('private scheduler recovers a fenced room and deletion, while HTTP requires fresh identity', async () => {
+async function activeRoom() {
   const people = await Promise.all(Array.from({ length: 5 }, actor));
   const token = bearer(people[0]), created = await request('/v1/rooms', 'POST', token, terms, command(0));
   const rid = (await created.json()).data.id, path = '/v1/rooms/' + rid;
@@ -126,6 +126,11 @@ test('private scheduler recovers a fenced room and deletion, while HTTP requires
   state.edges = state.seats.map((s, i) => ({ giver: s.seat, receiver: state.seats[(i + 1) % 5].seat,
     version: 1, assignmentId: uuid(), incomingRef: uuid(), status: 'acknowledged', openedVersion: 1, ackVersion: 1 }));
   await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state) }));
+  return { people, token, rid, path, state };
+}
+
+test('private scheduler recovers a fenced room and deletion, while HTTP requires fresh identity', async () => {
+  const { people, token, rid, path } = await activeRoom();
   const leaving = bearer(people[2]);
   const receipt = await request(path + '/me/leave', 'POST', leaving, { confirm: true, untrackedPurchase: false }, command(1));
   assert.equal(receipt.status, 202);
@@ -145,6 +150,80 @@ test('private scheduler recovers a fenced room and deletion, while HTTP requires
   assert.ok(!cleaned.seats.some(s => s.subject === people[1]));
   assert.ok(await get(key('SYS#MAINT', 'CURSOR')));
 });
+
+for (const winner of ['leave', 'reserve']) {
+  test('HTTP reserve vs withdrawal: ' + winner + ' commits first, stale replay discloses no assignment', async () => {
+    const { people, token, rid, path, state } = await activeRoom();
+    const departing = bearer(people[1]), edge = state.edges![0];
+    const canary = 'private-wish-' + uuid();
+    state.seats[1].wish = [canary];
+    state.seats[1].avoidSeatIds = [state.seats[4].seat];
+    await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state) }));
+    const start = entries.length, headers = command(1);
+    const reserve = () => request(path + '/me/reserve', 'POST', token,
+      { version: 1, assignmentId: edge.assignmentId }, headers);
+    const leave = () => request(path + '/me/leave', 'POST', departing,
+      { confirm: true, untrackedPurchase: false }, command(1));
+
+    // Force the winner between the loser's read and its conditional write. No timing sleeps.
+    let first: Response | undefined;
+    let armed = true;
+    client.middlewareStack.add((next, context) => async args => {
+      if (armed && context.commandName === 'TransactWriteItemsCommand') {
+        armed = false;
+        first = await (winner === 'leave' ? leave() : reserve());
+      }
+      return next(args);
+    }, { step: 'initialize', name: 'httpRace' });
+    let second: Response;
+    try { second = await (winner === 'leave' ? reserve() : leave()); }
+    finally { client.middlewareStack.remove('httpRace'); }
+    assert.ok(first);
+    const markers = [canary, state.seats[1].display, state.seats[4].seat, edge.assignmentId,
+      edge.incomingRef, ...people, token, departing, headers['idempotency-key']];
+    const safe = async (response: Response, status: number) => {
+      assert.equal(response.status, status);
+      assert.equal(response.headers.get('cache-control'), 'private, no-store');
+      const body = await response.text();
+      for (const marker of markers) assert.ok(!body.includes(marker));
+      return JSON.parse(body);
+    };
+    if (winner === 'leave') {
+      assert.equal((await safe(first, 202)).phase, 'repairing');
+      assert.equal((await safe(second, 409)).error.code, 'STALE');
+      assert.equal((await safe(await request(path, 'GET', token), 200)).data.phase, 'repairing');
+    } else {
+      assert.equal(first.status, 200);
+      assert.equal(first.headers.get('cache-control'), 'private, no-store');
+      assert.deepEqual((await first.json()).data.recipient.wish, [canary]);
+      assert.deepEqual(await safe(second, 200), { withdrawn: true, hold: true });
+    }
+    await safe(await request(path, 'GET', departing), 404);
+    await safe(await request(path + '/me/card', 'GET', departing), 404);
+    // Restart from persisted state, without any of the first worker's closures.
+    assert.ok(await createMaintenance(client, TableName)());
+    const view = await safe(await request(path, 'GET', token), 200);
+    const repaired = winner === 'leave';
+    assert.deepEqual([view.data.phase, view.activeVersion, view.revision], [repaired ? 'active' : 'hold', repaired ? 2 : 1, 3]);
+    assert.equal((await safe(await reserve(), 409)).error.code, repaired ? 'STALE' : 'PAUSED');
+    const final = parseState(await get(roomKey(rid)));
+    assert.equal(final.revision, 3);
+    if (repaired) {
+      assert.equal(final.edges!.length, 4);
+      assert.ok(final.edges!.every(e => e.status === 'unseen' && e.receiver !== edge.receiver && e.giver !== edge.receiver));
+    } else {
+      assert.equal(final.edges![0].status, 'reserved');
+      assert.equal(final.edges![0].assignmentId, edge.assignmentId);
+    }
+    const logs = entries.slice(start);
+    assert.ok(logs.length >= 5);
+    const ledger = await get(key('R#' + rid, 'CMD#' + people[0] + '#' + headers['idempotency-key']));
+    if (repaired) assert.equal(ledger, undefined);
+    else assert.deepEqual(Object.keys(ledger!).sort(), ['PK', 'SK', 'action', 'digest', 'purgeAtEpoch', 'revision', 'until']);
+    const serialized = JSON.stringify(logs);
+    for (const marker of [...markers, rid, terms.title]) assert.ok(!serialized.includes(marker));
+  });
+}
 
 test('invite preview and join use verified provider email, never request identity', async () => {
   const host = await actor(), member = await actor(), stranger = await actor();
