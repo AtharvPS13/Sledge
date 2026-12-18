@@ -11,6 +11,7 @@ import { createRoomService, encodeRoom, id, key, num, parseState, roomKey, str }
 import { publicationKey } from '../../publisher/job.ts';
 import { createRoomCommands } from './commands.ts';
 import { createEntryController, type EntryView } from '../../../apps/web/entry.ts';
+import { createController, type View } from '../../../apps/web/controller.ts';
 
 const store = localStore({ FIXTURE_NAMESPACE: 'b9-' + uuid().slice(0, 8) });
 const { client, TableName } = store, { get } = createRoomCommands(client, TableName);
@@ -77,6 +78,82 @@ const day = (n: number) => new Date(Date.now() + 86_400_000 * n).toISOString();
 const terms = { title: 'PRIVATE-TRANSPORT-CANARY', budgetINR: 700, plays: true, giftMode: 'bought', settlement: 'server-only',
   joinBy: day(1), sendBy: day(2), openAt: day(3) };
 const command = (revision: number) => ({ 'if-match': '"' + revision + '"', 'idempotency-key': uuid() });
+
+test('C8: four signed sessions reveal only their own assignment and a protected exit holds the room', async t => {
+  const players = await Promise.all(['Pine', 'Maple', 'Birch', 'Aspen'].map(async alias => {
+    const subject = await actor(), token = bearer(subject);
+    const entry = clientFor(subject);
+    let view: View = {};
+    const wire: string[] = [];
+    const room = createController({ origin: allowedOrigin, accessToken: () => token.slice(7),
+      render: next => { view = next; },
+      send: async req => {
+        const headers = new Headers(req.headers);
+        headers.set('origin', allowedOrigin);
+        const response = await fetch(base + new URL(req.url).pathname, {
+          method: req.method, headers, body: req.body ? await req.text() : undefined,
+        });
+        wire.push(await response.clone().text());
+        return response;
+      } });
+    t.after(() => { room.dispose(); entry.controller.dispose(); });
+    return { alias, subject, token, entry, room, wire, view: () => view, rev: () => view.room!.revision };
+  }));
+  const [host, ...guests] = players;
+  await host.entry.controller.create({ ...terms, settlement: 'server-only', giftMode: 'bought' });
+  const rid = host.entry.last().room!.id;
+  for (const guest of guests) {
+    await host.entry.controller.select(rid);
+    const link = await host.entry.controller.createInvite(guest.subject + '@example.test');
+    assert.ok(link);
+    guest.entry.capture(link);
+    await guest.entry.controller.preview();
+    await guest.entry.controller.accept(guest.alias, true);
+    assert.equal(guest.entry.last().room?.role, 'participant');
+  }
+  await host.room.enter(rid, 'host');
+  await host.room.act({ type: 'freeze', revision: host.rev() });
+  for (const p of players) {
+    await p.room.enter(rid, 'player');
+    await p.room.act({ type: 'saveCard', revision: p.rev(), draft: { wish: [p.alias + ' wish'], avoidSeatIds: [] } });
+    await p.room.act({ type: 'ready', revision: p.rev(), consent: true });
+    assert.equal(p.view().room?.self.ready, true);
+  }
+  await host.room.enter(rid, 'host');
+  assert.equal(host.view().room?.summary.ready, 4);
+  await host.room.act({ type: 'draw', revision: host.rev() });
+  assert.equal(host.view().room?.phase, 'active');
+  assert.ok(players.every(p => p.wire.every(raw => !/recipient|assignmentId|edges|witnesses/.test(raw))));
+  for (const p of players) {
+    await p.room.enter(rid, 'player');
+    assert.equal(p.view().letter, undefined);
+    await p.room.act({ type: 'open', revision: p.rev() });
+    const letter = p.view().letter;
+    assert.ok(letter);
+    assert.notEqual(letter.recipient.seat, p.view().room?.self.seat);
+    assert.equal(letter.recipient.wish.length, 1);
+    assert.equal(p.wire.join('').match(/"recipient":/g)?.length, 1);
+  }
+  const path = '/v1/rooms/' + rid + '/me/';
+  const guest = guests.at(-1)!;
+  const spoof = await request(path + 'open', 'POST', host.token,
+    { version: 1, giver: guest.view().room!.self.seat }, command(guest.rev()));
+  assert.equal(spoof.status, 400);
+  assert.ok(!/recipient|assignmentId|wish/.test(await spoof.text()));
+  const assignmentId = guest.view().letter!.assignmentId;
+  assert.ok(host.wire.every(raw => !raw.includes(assignmentId)));
+  for (const type of ['ack', 'reserve'] as const) {
+    await guest.room.act({ type, revision: guest.rev(), version: 1, assignmentId });
+  }
+  assert.equal(guest.view().canOrder, true);
+  await guest.room.act({ type: 'leave', revision: guest.rev(), confirm: true, untrackedPurchase: false });
+  assert.equal(guest.view().withdrawn, 'hold');
+  assert.equal(guest.view().letter, undefined);
+  await host.room.poll();
+  assert.equal(host.view().room?.phase, 'hold');
+  assert.equal(host.view().letter, undefined);
+  assert.ok(!host.view().canOrder);
+});
 
 test('real HTTP CORS, JWT verification and exact private role checks; no private identifiers in logs', async () => {
   const owner = await actor(), other = await actor(), token = bearer(owner);
@@ -304,9 +381,7 @@ test('anchored receipt HTTP route is private, current-only and not a deployed an
   assert.ok(!JSON.stringify(entries).includes(data.salt));
 });
 
-test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, lost join retries exactly once, resume works', async () => {
-  const [owner, friend, wrong, expired] = await Promise.all(Array.from({ length: 4 }, actor));
-  const clientFor = (subject: string, loseJoin = false) => {
+function clientFor(subject: string, loseJoin = false) {
     const views: EntryView[] = [], calls: { path: string, key: string | null, body: string | null }[] = [];
     const access = bearer(subject).slice(7);
     let lost = false;
@@ -329,7 +404,10 @@ test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, l
       const url = new URL(link);
       assert.equal(controller.captureInvite(url, path => assert.equal(path, url.pathname)), true);
     } };
-  };
+}
+
+test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, lost join retries exactly once, resume works', async () => {
+  const [owner, friend, wrong, expired] = await Promise.all(Array.from({ length: 4 }, actor));
   const host = clientFor(owner);
   await host.controller.create({ ...terms, budgetINR: 0 } as Parameters<typeof host.controller.create>[0]);
   const rid = host.last().room!.id, path = '/v1/rooms/' + rid;
