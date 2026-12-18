@@ -19,10 +19,19 @@ const browser = await chromium.launch()
 const layout = readFileSync('scripts/demo/frame.html', 'utf8')
 const errors = []
 const timestamp = seconds => new Date(seconds * 1000).toISOString().slice(11, 19)
+function wrap(text) {
+  if (text.length <= 42) return text
+  const words = text.split(' ')
+  const options = words.slice(1).map((_, i) => [words.slice(0, i+1).join(' '), words.slice(i+1).join(' ')])
+  const width = lines => Math.max(...lines.map(line => line.length))
+  return options.sort((a, b) => width(a) - width(b))[0].join('\n')
+}
+
 try {
   for (const [cut, shots] of Object.entries(cuts)) {
     let seconds = 0
-    const playlist = [], narration = []
+    const playlist = [], narration = [], subtitles = []
+    const total = shots.reduce((sum, [duration]) => sum + duration, 0)
     for (const [duration, id, title, caption, card] of shots) {
       const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, reducedMotion: 'reduce' })
       page.on('pageerror', error => errors.push(error.name))
@@ -32,17 +41,22 @@ try {
       const aws = id.startsWith('sam')
       const proof = id === 'roots' || id === 'proof'
       const label = aws ? 'SAM local + DynamoDB Local, synthetic identities' :
-        proof ? 'Devnet rehearsal   /   18 Dec 2026' : 'Server-only   /   Synthetic fixtures'
+        proof ? 'Solana Devnet   /   18 Dec 2026' : id === 'end' ? 'Winter Hacks' : 'Server-only   /   Synthetic screens'
       const detail = aws ? lines.slice(Number(id.at(-1)), Number(id.at(-1)) + 2).join('\n\n') : card
-      await page.evaluate(({ label, title, caption, detail, seconds, aws }) => {
-        for (const [key, text] of Object.entries({ label, title, caption })) document.getElementById(key).textContent = text
-        document.querySelector('time').textContent = new Date(seconds * 1000).toISOString().slice(14, 19)
+      const chapter = proof ? 'Finalized Memos' : aws ? 'AWS local replay' :
+        id === 'end' ? 'Winter Hacks' : id === 'staleV1' ? 'HTTP 409 · Stale' : 'Gift exchange'
+      await page.evaluate(({ label, title, detail, chapter, aws, id }) => {
+        document.querySelector('#label').textContent = label
+        document.querySelector('#title').textContent = title
+        document.querySelector('small').textContent = chapter
         if (detail) {
           document.querySelector('iframe').remove()
-          document.querySelector('article').textContent = detail
-          if (aws) document.querySelector('article').className = 'terminal'
+          const panel = document.querySelector('article')
+          panel.textContent = detail
+          if (aws) panel.className = 'terminal'
+          if (id === 'roots') panel.className = 'records'
         }
-      }, { label, title, caption, detail, seconds, aws })
+      }, { label, title, detail, chapter, aws, id })
       if (!detail) {
         const frame = page.frames()[1]
         await frame.setContent('<div id="root"></div>')
@@ -50,31 +64,55 @@ try {
         await frame.evaluate(scene => { window.scene = scene }, id)
         await frame.addScriptTag({ content: screen })
         await frame.locator('main').waitFor({ timeout: 3000 })
+        // Let React move focus to the opened letter before choosing a crop.
+        await frame.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
         const body = await frame.locator('body').innerText()
         assert.doesNotMatch(body, /devnet|included|@|https?:|asgn-|[a-z0-9_-]{40}/i)
         if (id === 'staleV1') assert.doesNotMatch(body, /Member [57]\b/)
-        if (id === 'sent' || id === 'purchaseReceivedComplete') {
-          const step = id === 'sent' ? frame.locator('[aria-current="step"]') :
-            frame.getByText('Delivery is confirmed for Member 7', { exact: false })
-          assert.match(await step.innerText({ timeout: 3000 }), id === 'sent' ? /Sent/ : /Delivery is confirmed/)
-          await step.evaluate(el => el.scrollIntoView({ block: 'center' }))
+        const focus = {
+          sent: '3. Sent', purchaseReceivedComplete: 'Delivery is confirmed for Member 7',
+          openV1Included: 'You are giving to Member 5', openV2NeedsAck: 'You are giving to Member 7',
+          staleV1: 'Your earlier letter version is out of date', sealed: 'Somewhere, a friend',
+          exitPrompt: 'Withdraw from this gift exchange?', exitWithdrawn: 'You have left this exchange round',
+          purchaseReservedProtected: 'Protected — locked against repair',
+          revisionProtectedUnchanged: 'Your locked purchase was preserved',
+          revisionReassignedSealed: 'Your letter was updated', protectionHold: 'Round paused to protect',
         }
-        if (id.startsWith('openV')) {
-          const name = id === 'openV1Included' ? 'Member 5' : 'Member 7'
-          await frame.getByText('You are giving to ' + name).evaluate(el => el.scrollIntoView({ block: 'center' }))
-        }
+        const target = frame.getByText(focus[id], { exact: false }).first()
+        await target.evaluate((el, id) => {
+          const box = el.getBoundingClientRect()
+          const heading = document.querySelector('#exit-revision-heading, #purchase-room-heading')
+          const showHeading = heading && !['sent', 'purchaseReceivedComplete'].includes(id)
+          const top = showHeading ? heading.getBoundingClientRect().top - 16 : box.top + box.height / 2 - 120
+          window.scrollBy(0, top)
+        }, id, { timeout: 3000 })
+        assert.ok(await target.evaluate(el => {
+          const { top, bottom, left, width } = el.getClientRects()[0]
+          return top >= 0 && bottom < innerHeight && el.contains(document.elementFromPoint(left + width / 2, (top + bottom) / 2))
+        }), 'Hidden focus in ' + id)
       }
-      assert.ok(await page.evaluate(() => ['section','article','header'].every(selector => {
-        const el = document.querySelector(selector)
-        return el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
-      })), 'Overflow in ' + id)
-      assert.deepEqual(errors, [])
-      await page.screenshot({ path: out + '/' + id + '.png', animations: 'disabled' })
+      for (const [part, text] of caption.split('|').entries()) {
+        const length = part ? Math.ceil(duration / 2) : Math.floor(duration / 2)
+        const cue = wrap(text)
+        await page.evaluate(({ cue, progress }) => {
+          document.querySelector('#caption').textContent = cue
+          document.querySelector('progress').value = progress
+        }, { cue, progress: (seconds + length) / total })
+        assert.ok(await page.evaluate(() => ['section','article','header','footer'].every(selector => {
+          const el = document.querySelector(selector)
+          return el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth
+        })), 'Overflow in ' + id)
+        assert.deepEqual(errors, [])
+        const image = cut + '-' + id + '-' + part + '.png'
+        await page.screenshot({ path: out + '/' + image, animations: 'disabled' })
+        playlist.push("file '" + image + "'", 'duration ' + length)
+        narration.push(timestamp(seconds) + '   ' + text)
+        subtitles.push([subtitles.length + 1, timestamp(seconds) + ',000 --> ' + timestamp(seconds + length) + ',000', cue].join('\n'))
+        seconds += length
+      }
       await page.close()
-      playlist.push("file '" + id + ".png'", 'duration ' + duration)
-      narration.push(timestamp(seconds) + '   ' + caption)
-      seconds += duration
     }
+    writeFileSync(out + '/' + cut + '.srt', subtitles.join('\n\n') + '\n')
     assert.ok(seconds > 0 && seconds < 160)
     console.log(cut, seconds, 'seconds')
     writeFileSync(out + '/' + cut + '-narration.txt', narration.join('\n\n') + '\n')
@@ -84,8 +122,6 @@ try {
       execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-i', out + '/' + cut + '.txt',
         '-t', String(seconds), '-vf', 'fps=24', '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'stillimage',
         '-pix_fmt', 'yuv420p', '-movflags', '+faststart', file])
-      const actual = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file])
-      assert.equal(Number(actual), seconds)
     }
   }
 } finally { await browser.close() }

@@ -1,4 +1,4 @@
-name: Demo rehearsal
+name: Demo film
 on:
   pull_request:
     paths: &demo
@@ -13,7 +13,7 @@ on:
 permissions:
   contents: read
 jobs:
-  rehearse:
+  export-film:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -26,5 +26,11 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npx --no-install playwright install --with-deps --only-shell chromium
       - run: npm run build:gallery
-      - name: Render both synthetic cuts and verify timing, labels and screen privacy
-        run: node scripts/demo/render.mjs
+      - name: Install video encoder on the runner
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Render the Solana film and server-only backup offline
+        run: node scripts/demo/render.mjs --encode
+      - name: Verify captions, duration and decoded pictures
+        run: node --test scripts/demo/export.test.mjs

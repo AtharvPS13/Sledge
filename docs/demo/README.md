@@ -1,15 +1,16 @@
-# Sledge rehearsal
+# Sledge film
 
-Use Node 24 from the repo root. The two silent, captioned cuts use synthetic UI states rendered with the actual Sledge components. They are edited stills for rehearsal. They do not show a continuous hosted session.
+Use Node 24, FFmpeg with libx264 and ffprobe from the repo root. The two silent, captioned cuts use synthetic UI states rendered with the actual Sledge components. They are edited stills with timed captions. The Solana cut is the primary picture edit. Voiceover is pending. They do not show a continuous hosted session.
 
 ```sh
 npm ci --ignore-scripts
 npx --no-install playwright install --only-shell chromium
 npm run build:gallery
-node scripts/demo/render.mjs
+node scripts/demo/render.mjs --encode
+node --test scripts/demo/export.test.mjs
 ```
 
-CI renders both cuts in isolated Chromium pages and checks the masked transcript digest, timing, caption bounds, selected screen states, unexpected requests and console errors. To encode locally with FFmpeg (libx264) and ffprobe available, run `node scripts/demo/render.mjs --encode`. Each MP4 must match the timeline exactly. Find the 1080p cuts and time-coded narration text under `dist/demo/`. Keep generated media outside Git.
+CI renders both cuts in isolated Chromium pages and checks the masked transcript digest, timing, caption bounds, selected screen states, unexpected requests and console errors. CI encodes both cuts and decodes them at 640 × 360, sampling every caption against its source frame. Each 1080p MP4 must match the 145-second timeline including credits. Under `dist/demo/`, use `witness.mp4`, `witness.srt` and `witness-narration.txt` for the final edit. The matching `server` files are the fallback. Captions are already visible in the picture. The SRT is for editing or accessibility. Avoid overlaying a second set of captions. Keep generated media outside Git.
 
 | Time | Take | Evidence |
 | --- | --- | --- |
@@ -19,4 +20,6 @@ CI renders both cuts in isolated Chromium pages and checks the masked transcript
 | 105–126 s | AWS local replay | Masked excerpts from [run 50298343637](https://github.com/LightCreator1007/Sledge/actions/runs/50298343637), build dcb48f9. [Source transcript](sam-local.txt). Five to four is a separate draw. The pending compatibility check is outside this sequence. |
 | 126–145 s | Sent, received, closing credit | Simulated progress back in the nine-person story. |
 
-For the final edit, record the chosen narration at the cues, check phone playback and captions, and retain the time-skip and environment labels. Do not show a joint assignment table, raw receipts, credentials or access links. Use only the reviewed public proof summaries. No new transaction, hosted AWS operation or upload is part of this rehearsal.
+The public Solana inserts use the first eight hex digits of each root and the finalized slots from [v1](https://explorer.solana.com/tx/4bL4ndSvcjTKQuXkFEPC2icuAxFztjsG9Bcg2hcDdgemtKDWw4tDAoTGWgCi7ZRA3v2fpGmP4VRk4JiSwqQ7SHqz?cluster=devnet) and [v2](https://explorer.solana.com/tx/66XG3KrykyDmBAReKMRkVZDp5b9sCc49SnfJ41Nd7gs3eV4u9xQxTiQqaJmxqcqi3PkzJhqda44X1QGu4mEEo2hz?cluster=devnet). The rehearsal checked ten original letters and nine replacements. The ten old proofs remain historical. This proves inclusion, not draw fairness. CI uses only the reviewed summaries and does not access RPC or a signer.
+
+Record narration against the cue times from zero. Leave the time-skip and environment labels in place. Check audio sync and phone playback again after adding the voice track. Do not show a joint assignment table, raw receipts, credentials or access links. Use only the reviewed public proof summaries. No new transaction, hosted AWS operation or upload is part of this rehearsal.
