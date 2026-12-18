@@ -1,6 +1,6 @@
-import { useState, type FormEvent, type ComponentType } from 'react'
+import { useEffect, useState, type FormEvent, type ComponentType } from 'react'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
-import type { createEntryController } from '../entry.ts'
+import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
 export function privateScreens({
   desk,
@@ -24,6 +24,100 @@ export function privateScreens({
     e.preventDefault()
     return new FormData(e.currentTarget)
   }
+  function Letters({ entry, select }: { entry: EntryView; select: (id: string) => void }) {
+    const letters = entry.rooms?.filter((r) => r.role !== 'non-playing-host' && r.activeVersion !== null)
+    return (
+      <>
+        <h1>Letters</h1>
+        <p>Open a room to reveal your recipient privately. Shopping stays paused during a repair.</p>
+        {letters?.length === 0 && !entry.nextCursor && <p>No private letters yet.</p>}
+        {letters?.map((r) => (
+          <Button key={r.id} onClick={() => select(r.id)}>
+            {r.title} · {r.phase}
+          </Button>
+        ))}
+        {entry.nextCursor && <Button onClick={() => desk.resume(true)}>More rooms</Button>}
+      </>
+    )
+  }
+
+  function Profile({ identity }: { identity: string }) {
+    const [confirm, setConfirm] = useState<ReturnType<typeof room.prepareDeletion>>()
+    const cancel = () => {
+      setConfirm(undefined)
+      room.suspend()
+    }
+    useEffect(() => {
+      if (!confirm) return
+      function clear() {
+        if (!read().busy) cancel()
+      }
+      window.addEventListener('blur', clear)
+      return () => window.removeEventListener('blur', clear)
+    }, [confirm])
+    return (
+      <>
+        <h1>Profile</h1>
+        <p>{identity}</p>
+        <h2>Privacy and account</h2>
+        <p>
+          Wishes and exclusions are set separately in each room. Hide your letter before sharing your screen.
+        </p>
+        <p>
+          Deletion disables access immediately and queues cleanup. It can pause other players’ purchases. Sign
+          in again first if your session is older than five minutes.
+        </p>
+        {!confirm ? (
+          <Button
+            variant="wax"
+            onClick={() => {
+              const submit = room.prepareDeletion()
+              void room.resume()
+              setConfirm(() => submit)
+            }}
+          >
+            Delete account
+          </Button>
+        ) : (
+          <form
+            onSubmit={async (e) => {
+              const data = form(e)
+              await confirm({ confirm: data.has('consent'), untrackedPurchase: data.has('ordered') })
+              setConfirm(undefined)
+            }}
+          >
+            <label>
+              <input type="checkbox" name="ordered" /> I have an unrecorded order
+            </label>
+            <label>
+              <input type="checkbox" name="consent" required /> Disable my account and remove my data
+            </label>
+            <div className="row">
+              <Button variant="wax" type="submit">
+                Confirm deletion
+              </Button>
+              <Button type="button" variant="secondary" onClick={cancel}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        )}
+      </>
+    )
+  }
+
+  function Withdrawal() {
+    return (
+      <p role="status">
+        {read().withdrawn === 'pending'
+          ? 'The remaining draw is being repaired. Stop shopping.'
+          : read().withdrawn === 'hold'
+            ? 'Shopping is paused for the group.'
+            : 'Your room access has ended.'}
+      </p>
+    )
+  }
+
   function Create() {
     return (
       <form
@@ -161,7 +255,6 @@ export function privateScreens({
   }
 
   function Exchange() {
-    const [leaving, setLeaving] = useState(false)
     const r = read().room!
     const host = isHost(),
       id = r.id
@@ -183,6 +276,23 @@ export function privateScreens({
               <p key={w}>{w}</p>
             ))}
             <p role="status">{l.progress === 'sent' ? 'Gift sent' : 'Gift status · ' + l.progress}</p>
+            {r.mode !== 'server-only' && <p role="status">Receipt · {l.verification}</p>}
+            {l.can.includes('check') && (
+              <Button
+                onClick={() =>
+                  room.act({ type: 'check', revision, version: l.version, assignmentId: l.assignmentId })
+                }
+              >
+                Check receipt
+              </Button>
+            )}
+            {read().canOrder ? (
+              <p role="status">Reserved. You can order this gift now.</p>
+            ) : (
+              !['bought', 'sent'].includes(l.progress) && (
+                <p>Wait for a confirmed reservation before ordering.</p>
+              )
+            )}
             <div className="row">
               {(['ack', 'reserve', 'bought', 'sent'] as const).map(
                 (type, i) =>
@@ -214,41 +324,12 @@ export function privateScreens({
             </Button>
           )
         )}
-        {!leaving ? (
-          <Button variant="ghost" onClick={() => setLeaving(true)}>
-            Leave room
-          </Button>
-        ) : (
-          <form
-            onSubmit={(e) => {
-              const data = form(e)
-              void room.act({
-                type: 'leave',
-                revision,
-                confirm: true,
-                untrackedPurchase: data.has('ordered'),
-              })
-            }}
-          >
-            <p>Leaving ends your access and may pause everyone’s purchases.</p>
-            <label>
-              <input name="ordered" type="checkbox" /> I already placed an unrecorded order
-            </label>
-            <div className="row">
-              <Button variant="wax" type="submit">
-                Confirm withdrawal
-              </Button>
-              <Button variant="secondary" onClick={() => setLeaving(false)}>
-                Stay
-              </Button>
-            </div>
-          </form>
-        )}
       </>
     )
   }
 
   function Room() {
+    const [leaving, setLeaving] = useState(false)
     const [editing, setEditing] = useState(false)
     const r = read().room!
     const host = isHost(),
@@ -260,6 +341,27 @@ export function privateScreens({
       <>
         <p className="kicker">{r.activeVersion ? 'Draw ' + r.activeVersion : 'Private exchange'}</p>
         <h1>{r.title}</h1>
+        <p>
+          ₹{r.budgetINR} including shipping · {r.giftMode} ·{' '}
+          {r.role === 'non-playing-host' ? 'Organiser' : host ? 'Host and player' : 'Player'}
+        </p>
+        <details>
+          <summary>Schedule and draw details</summary>
+          <p>
+            Join by {new Date(r.joinBy).toLocaleString()}. Send by {new Date(r.sendBy).toLocaleString()}. Open
+            gifts {new Date(r.openAt).toLocaleString()}.
+          </p>
+          <p>Room terms are fixed. Everyone confirms after the guest list locks.</p>
+        </details>
+        <p>
+          {r.mode === 'server-only'
+            ? 'Server-only draw · no blockchain receipt'
+            : 'Devnet draw · check your letter before ordering'}
+        </p>
+        {read().verification && <p role="status">Receipt status · {read().verification}</p>}
+        {r.self.notice?.type === 'UNCHANGED' && (
+          <p role="status">Your recipient stayed the same after the repair.</p>
+        )}
         <div className="row">
           <strong>{active} players</strong>
           {confirm && <strong>{ready} ready</strong>}
@@ -345,6 +447,44 @@ export function privateScreens({
         {r.phase === 'hold' && <h2>Shopping paused. A safe repair isn’t available.</h2>}
         {['repairing', 'pending'].includes(r.phase) && <h2>Updating the draw. Please wait before buying.</h2>}
         {r.phase === 'closed' && <h2>Exchange complete</h2>}
+        {!['closed', 'expired'].includes(r.phase) && r.can.some((x) => x === 'leave') && (
+          <>
+            {!leaving ? (
+              <Button variant="ghost" onClick={() => setLeaving(true)}>
+                Leave room
+              </Button>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  const data = form(e)
+                  void room.act({
+                    type: 'leave',
+                    revision,
+                    confirm: true,
+                    untrackedPurchase: data.has('ordered'),
+                  })
+                }}
+              >
+                <p>
+                  {host && (r.phase === 'open' || r.phase === 'confirming')
+                    ? 'Leaving as host closes this room for everyone and cancels invitations.'
+                    : 'Leaving ends your access and may pause everyone’s purchases.'}
+                </p>
+                <label>
+                  <input name="ordered" type="checkbox" /> I already placed an unrecorded order
+                </label>
+                <div className="row">
+                  <Button variant="wax" type="submit">
+                    Confirm withdrawal
+                  </Button>
+                  <Button variant="secondary" onClick={() => setLeaving(false)}>
+                    Stay
+                  </Button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
         {r.can.some((x) => x === 'report') && (
           <details>
             <summary>Report an issue</summary>
@@ -355,9 +495,16 @@ export function privateScreens({
                 void room.act({
                   type: 'report',
                   revision,
-                  target: 'room',
+                  target:
+                    data.get('target') === 'letter'
+                      ? 'letter'
+                      : data.get('target') === 'incoming'
+                        ? 'incoming'
+                        : 'room',
                   reason:
-                    reason === 'privacy-concern'
+                    reason === 'privacy-concern' ||
+                    reason === 'receipt-mismatch' ||
+                    reason === 'unwanted-invite'
                       ? reason
                       : reason === 'harassment-or-abuse'
                         ? reason
@@ -366,10 +513,22 @@ export function privateScreens({
               }}
             >
               <label>
+                Report about
+                <select name="target">
+                  <option value="room">Room</option>
+                  {read().letter && <option value="letter">My letter</option>}
+                  {r.role === 'participant' && r.incoming && (
+                    <option value="incoming">Incoming delivery</option>
+                  )}
+                </select>
+              </label>
+              <label>
                 Reason
                 <select name="reason">
                   <option value="privacy-concern">Privacy concern</option>
                   <option value="harassment-or-abuse">Harassment or abuse</option>
+                  <option value="receipt-mismatch">Receipt mismatch</option>
+                  <option value="unwanted-invite">Unwanted invitation</option>
                   <option value="other">Other</option>
                 </select>
               </label>
@@ -377,11 +536,11 @@ export function privateScreens({
             </form>
           </details>
         )}
-        {read().caseId && <p role="status">Report received · {read().caseId}</p>}
+
         {r.phase === 'expired' && <h2>Room expired</h2>}
       </>
     )
   }
 
-  return { Create, Room }
+  return { Create, Room, Letters, Profile, Withdrawal }
 }

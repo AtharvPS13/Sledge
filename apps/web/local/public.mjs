@@ -153,7 +153,9 @@ try {
     const [inbox] = await (await send(i, 'inbox')).json()
     assert.deepEqual(Object.keys(inbox.postcard).sort(), ['art', 'greeting'])
     if (i === 1) {
-      await guest.reload()
+      await guest.getByRole('link', { name: 'Postcard inbox' }).click()
+      await guest.getByRole('heading', { name: 'Postcard inbox' }).waitFor()
+      await click(guest, 'The Midnight Readers')
       await click(guest, 'Read postcard')
       await see(guest, 'From your Santa')
       await click(guest, 'Acknowledge postcard')

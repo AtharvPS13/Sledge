@@ -124,12 +124,14 @@ async function boot() {
       return expire()
     root.render(<App />)
   }
-  async function home() {
+  let screen: 'home' | 'letters' | 'profile' | 'create' = 'home'
+  async function home(next: typeof screen = 'home') {
+    screen = next
     clearInvite()
     active = false
     room.suspend()
     desk.reset()
-    await desk.resume()
+    if (next === 'home' || next === 'letters') await desk.resume()
   }
   async function follow() {
     const r = entry.room
@@ -205,7 +207,7 @@ async function boot() {
       </section>
     )
   }
-  const { Create, Room } = privateScreens({
+  const { Create, Room, Profile, Letters, Withdrawal } = privateScreens({
     desk,
     room,
     read: () => view,
@@ -215,6 +217,13 @@ async function boot() {
     clearInvite,
   })
   function App() {
+    if (view.cleanupPending)
+      return (
+        <>
+          <h1>Account disabled. Cleanup pending.</h1>
+          <button onClick={signOut}>Sign out</button>
+        </>
+      )
     const offer = entry.offer
     const problem = view.error ?? entry.error?.code
     const busy = !!entry.busy || !!view.busy
@@ -222,11 +231,21 @@ async function boot() {
       <>
         <nav>
           <strong>Sledge</strong>
-          <button onClick={home} disabled={busy}>
+          <button onClick={() => home()} disabled={busy}>
             My rooms
+          </button>
+          <button disabled={busy} onClick={() => home('letters')}>
+            Letters
+          </button>
+          <button disabled={busy} onClick={() => home('create')}>
+            Create
+          </button>
+          <button disabled={busy} onClick={() => home('profile')}>
+            Profile
           </button>
           <button onClick={signOut}>Sign out</button>
         </nav>
+        {view.caseId && <p role="status">Report received · {view.caseId}</p>}
         {problem && (
           <p role="alert">Action unavailable ({problem}). Review the current details before retrying.</p>
         )}
@@ -247,16 +266,25 @@ async function boot() {
           {busy && <p role="status">Updating…</p>}
           {active ? (
             view.room ? (
-              <>
-                <Room />
-                <p>
-                  ₹{view.room.budgetINR} including shipping · {view.room.giftMode} · send by{' '}
-                  {new Date(view.room.sendBy).toLocaleDateString()}
-                </p>
-              </>
+              <Room />
             ) : view.withdrawn ? (
-              <p>You left the room</p>
+              <>
+                <h1>You left the room</h1>
+                <Withdrawal />
+              </>
+            ) : !busy ? (
+              <p role="alert">
+                {view.verification === 'mismatch'
+                  ? 'Receipt mismatch. Stop shopping.'
+                  : 'Room unavailable. Return to My rooms to refresh.'}
+              </p>
             ) : null
+          ) : screen === 'profile' ? (
+            <Profile identity="Signed in with verified email" />
+          ) : screen === 'letters' ? (
+            <Letters entry={entry} select={select} />
+          ) : screen === 'create' ? (
+            <Create />
           ) : offer ? (
             <form
               onSubmit={async (e) => {
@@ -283,10 +311,14 @@ async function boot() {
                 <input type="checkbox" required name="agree" /> I accept these terms.
               </label>
               <button>Join room</button>
+              <button type="button" onClick={() => home()}>
+                Decline invitation
+              </button>
             </form>
           ) : (
             <>
               <h1>My exchanges</h1>
+              {entry.rooms?.length === 0 && <p>No rooms yet. Join with an invitation or create one below.</p>}
               {entry.rooms?.map((r) => (
                 <button key={r.id} onClick={() => select(r.id)}>
                   {r.title} · {r.phase}

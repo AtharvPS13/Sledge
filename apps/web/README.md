@@ -129,3 +129,11 @@ Serve the entry document at /, /callback and /rooms/{id} with no redirect. Regis
 After a full sign-in, paste the original private invitation in the dashboard. The page removes the fragment before loading configuration. It never saves invitation links or bearer tokens to persistent browser storage. Reloading requires sign-in. The hosted entry uses server-only settlement. The separate public pilot remains local.
 
 With Chromium and DynamoDB Local, run `npm run test:site` after the release build. The test intercepts browser traffic, simulates the provider with ephemeral keys and exercises the real controllers and local room API. No AWS account is used. See staging issues #117–#119 for live checks.
+
+### Functional screen handoff
+
+- Start at Home, choose Create or select a private room. The local Host creates private rooms. Other test identities join using invitations. Declining dismisses the offer. Only the host can revoke a link.
+- Letters lists draws without disclosing recipients. Reopen a room to check the current version before revealing. Use Report an issue on the room, open letter or incoming delivery. A server-only draw has no chain receipt.
+- In local Discover, Postcard inbox lists arrived cards for the current test identity. Open a room and choose Read postcard. No public pilot routes ship in the hosted build.
+- Profile uses the signed session. Confirming deletion disables the account and requests cleanup. This does not promise immediate erasure or remove a Cognito user. Use disposable local identities only.
+- The workspace workflow runs the browser journeys above with a local database and simulated provider. No live account, publisher or cloud credentials are needed.

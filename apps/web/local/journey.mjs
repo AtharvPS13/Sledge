@@ -37,6 +37,12 @@ try {
   const [host, ...guests] = players
   await host.goto(base)
   await button(host, 'Create room').waitFor()
+  await host.getByRole('link', { name: 'Profile' }).click()
+  await click(host, 'Delete account')
+  await click(host, 'Cancel')
+  await host.getByRole('link', { name: 'Letters' }).click()
+  await see(host, 'No private letters yet.')
+  await host.getByRole('link', { name: 'Create', exact: true }).click()
   await host.keyboard.press('Tab')
   assert.ok(await host.locator(':focus').count())
   await host.getByLabel('Room name').fill('Winter club')
@@ -75,6 +81,10 @@ try {
     assert.equal(await p.getByText('A book').count(), 0)
   }
   const last = players.pop()
+  await last.getByRole('link', { name: 'Letters' }).click()
+  await click(last, 'Winter club · active')
+  await button(last, 'Open my letter').waitFor()
+  assert.equal(await last.getByText('A book').count(), 0)
   await click(last, 'Leave room')
   await click(last, 'Confirm withdrawal')
   await see(last, 'You left the room')

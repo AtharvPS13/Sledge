@@ -68,6 +68,8 @@ jobs:
           curl --noproxy '*' --retry 12 --retry-delay 1 --retry-all-errors --max-time 3 \
             --fail --silent --show-error http://127.0.0.1:3001/fixture | grep -F '{"revision":0}'
           npm run test:integration
+      - name: Private rooms, postcard inbox and hosted account journeys
+        run: |
           npm run test:local
           npm run test:public
           npm run test:site

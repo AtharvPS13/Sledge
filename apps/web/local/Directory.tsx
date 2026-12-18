@@ -361,7 +361,10 @@ export function Directory({ token, profile }: { token: string; profile: string }
       setBusy(false)
     }
   }
-  const visible = cards.filter((r) => (detail ? r.id === detail : filter === 'All' || filter === r.theme))
+  const inbox = detail === 'inbox'
+  const visible = cards.filter((r) =>
+    inbox ? r.arrived || r.received : detail ? r.id === detail : filter === 'All' || filter === r.theme,
+  )
   return (
     <LetterShell
       brandSubtitle="Public rooms"
@@ -418,7 +421,8 @@ export function Directory({ token, profile }: { token: string; profile: string }
     >
       <div className="paper">
         <fieldset disabled={busy}>
-          <h1>{detail ? 'Room details' : 'Discover'}</h1>
+          <a href="#inbox">Postcard inbox</a>
+          <h1>{inbox ? 'Postcard inbox' : detail ? 'Room details' : 'Discover'}</h1>
           {detail ? (
             <a href={'/play/' + profile + '?discover'}>All rooms</a>
           ) : (
@@ -438,14 +442,14 @@ export function Directory({ token, profile }: { token: string; profile: string }
           {busy ? (
             <p role="status">Updating…</p>
           ) : !error && !visible.length ? (
-            <p>{detail ? 'Room unavailable' : 'No rooms found'}</p>
+            <p>{inbox ? 'No postcards yet.' : detail ? 'Room unavailable' : 'No rooms found'}</p>
           ) : null}
           {visible.map((r) => (
             <section className="ticket" key={r.id}>
               <p className="kicker">
                 {r.theme} · {r.status} · {r.count}/12
               </p>
-              {detail ? (
+              {detail && !inbox ? (
                 <h2>{titles[r.theme]}</h2>
               ) : (
                 <Button
@@ -456,11 +460,12 @@ export function Directory({ token, profile }: { token: string; profile: string }
                   {titles[r.theme]}
                 </Button>
               )}
+              {inbox && <p>{r.received ? 'Received' : 'Ready to read'}</p>}
               <p>₹0 · In-app postcards only</p>
               <p>
                 Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
               </p>
-              {detail && (
+              {detail && !inbox && (
                 <>
                   <Play r={r} update={update} />
                   <Safety r={r} update={update} />

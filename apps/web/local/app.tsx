@@ -14,7 +14,9 @@ const [, profile = '0', id] = /^\/play\/(\d+)(?:\/rooms\/([\w-]+))?$/.exec(locat
 const me = names[+profile]
 const host = profile === '0'
 const path = (player: string, room = id) => '/play/' + player + (room ? '/rooms/' + room : '')
+const screen = location.hash.slice(1)
 const discover = location.search === '?discover'
+if (!discover) window.addEventListener('hashchange', () => location.reload())
 let invite = location.hash.startsWith('#token=') ? location.hash : ''
 if (!discover && (location.hash || location.search)) history.replaceState(null, '', location.pathname)
 const local = { 'x-sledge-local': '1' }
@@ -179,11 +181,26 @@ function Invitations() {
           <p role="status">{feedback}</p>
         </div>
       )}
+      {r.role !== 'participant' &&
+        r.unusedInvites?.map((inv, i) => (
+          <Button
+            variant="secondary"
+            key={inv.id}
+            onClick={async () => {
+              pendingLink = undefined
+              await desk.select(id)
+              if (entry.room) await desk.revokeInvite(inv.id)
+              await room.refresh()
+            }}
+          >
+            Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString()}
+          </Button>
+        ))}
     </section>
   )
 }
 
-const { Create, Room } = privateScreens({
+const { Create, Room, Letters, Profile, Withdrawal } = privateScreens({
   desk,
   room,
   read: () => view,
@@ -196,6 +213,13 @@ const { Create, Room } = privateScreens({
 })
 
 function App() {
+  if (view.cleanupPending)
+    return (
+      <main className="paper">
+        <h1>Account disabled. Cleanup pending.</h1>
+        <p>Restart the local app to reset test identities.</p>
+      </main>
+    )
   if (discover) return <Directory token={token} profile={profile} />
   const r = view.room,
     offer = entry.offer
@@ -259,20 +283,17 @@ function App() {
             Invite a friend, review as that player and join. Use <b>Playing as</b> to return to Host. Repeat
             until at least four people have joined.
           </p>
-          {entry.rooms?.length ? (
-            <>
-              <h2>My rooms</h2>
-              {entry.rooms.map((x) => (
-                <a key={x.id} href={path(profile, x.id)}>
-                  {x.title} · {x.phase}
-                </a>
-              ))}
-            </>
-          ) : null}
         </div>
       }
     >
       <div className="paper">
+        <nav className="row" aria-label="Exchange">
+          <a href={'/play/' + profile}>Home</a>
+          {host && <a href="/play/0#create">Create</a>}
+          <a href={'/play/' + profile + '#letters'}>Letters</a>
+          <a href={'/play/' + profile + '#profile'}>Profile</a>
+        </nav>
+        {view.caseId && <p role="status">Report received · {view.caseId}</p>}
         {error && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
@@ -290,7 +311,33 @@ function App() {
           </Button>
         )}
         <fieldset disabled={busy || entry.retryPending} aria-busy={busy}>
-          {!id && (host ? <Create /> : <h1>{me}’s rooms</h1>)}
+          {!id &&
+            (screen === 'letters' ? (
+              <>
+                <Letters entry={entry} select={(rid) => location.assign(path(profile, rid))} />
+                <a href={'/play/' + profile + '?discover#inbox'}>Postcard inbox</a>
+              </>
+            ) : screen === 'profile' ? (
+              <Profile
+                identity={
+                  me + ' · Local test player. Deletion affects everyone using this identity until restart.'
+                }
+              />
+            ) : screen === 'create' && host ? (
+              <Create />
+            ) : (
+              <>
+                <h1>My exchanges</h1>
+                {entry.rooms?.length === 0 && <p>No private rooms yet.</p>}
+                {entry.rooms?.map((x) => (
+                  <Button key={x.id} onClick={() => location.assign(path(profile, x.id))}>
+                    {x.title} · {x.phase}
+                  </Button>
+                ))}
+                {entry.nextCursor && <Button onClick={() => desk.resume(true)}>More rooms</Button>}
+                {host && <Create />}
+              </>
+            ))}
           {offer && (
             <form
               onSubmit={async (e) => {
@@ -302,19 +349,21 @@ function App() {
               <p className="kicker">Invitation for {me}</p>
               <h1>{offer.title}</h1>
               <p>
-                Buy a gift within ₹{offer.budgetINR}, including shipping. Check the schedule before joining.
+                Gift type · {offer.giftMode}. Stay within ₹{offer.budgetINR}, including shipping. Check the
+                schedule before joining.
               </p>
               <label>
                 <input type="checkbox" required /> I agree to the room terms and budget.
               </label>
               <Button type="submit">Join room</Button>
+              <a href={'/play/' + profile}>Decline invitation</a>
             </form>
           )}
           {r && <Room />}
           {view.withdrawn && (
             <>
               <h1>You left the room</h1>
-              <p>Switch to a remaining player to see the outcome.</p>
+              <Withdrawal />
             </>
           )}
           {busy && <p role="status">Updating…</p>}
