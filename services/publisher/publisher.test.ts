@@ -1,3 +1,4 @@
+import { rehearsal, verifyRehearsal } from './rehearsal.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
@@ -159,4 +160,27 @@ test('missing history, pending status and null transaction stay unverified', asy
     { getTransaction: { ...landed(wire), version: 1 } },
     { getSignatureStatuses: { value: [{ confirmationStatus: 'confirmed', err: null }] } },
   ]) assert.equal(await checkPublication(fixture(fault).rpc, publisher, job, id), 'pending')
+})
+
+test('V8: two finalized synthetic records, all 19 proofs and rejection of the old receipt as current', async () => {
+  const [first, second] = rehearsal()
+  assert.equal(second.job.previousRoot, first.job.root)
+  assert.equal(second.job.handle, first.job.handle)
+  assert.notEqual(second.job.root, first.job.root)
+  const pins = { publisher, genesis, program, network: 'devnet' as const, handle: first.job.handle }
+  const observations = []
+  for (const version of [first, second]) {
+    const { rpc, options } = fixture()
+    const id = await publishOnce(rpc, version.job, options)
+    const observation = await readMemo(rpc, publisher, id)
+    assert.ok(observation && observation !== 'mismatch')
+    observations.push(observation)
+  }
+  const [one, two] = observations
+  await verifyRehearsal([first, second], pins, [one, two])
+  await assert.rejects(verifyRehearsal([first, second], pins, [one, one]))
+  await assert.rejects(verifyRehearsal([first, second], pins, [one, { ...two, finalized: false }]))
+  await assert.rejects(verifyRehearsal([first, second], pins, [one, { ...two, publisher: program }]))
+  second.job.previousRoot = job.previousRoot
+  await assert.rejects(verifyRehearsal([first, second], pins, [one, two]))
 })

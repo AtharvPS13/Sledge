@@ -7,6 +7,8 @@ on:
       - 'services/publisher/**'
       - 'packages/verification/**'
       - 'packages/contracts/**'
+      - 'services/api/rooms/anchor.ts'
+      - 'services/api/rooms/progress.ts'
       - 'infra/local/**'
       - 'infra/template.yaml'
       - '.github/workflows/publisher.yml'
@@ -36,7 +38,7 @@ jobs:
       - run: npm ci --workspaces=false --prefix ../../infra/local --ignore-scripts
       - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run check
-      - name: Publisher and recovery tests on DynamoDB Local
+      - name: V8 linked proofs, simulated Memo publication and DynamoDB Local recovery
         run: |
           npm --prefix ../../infra/local run db:local &
           curl --noproxy '*' --retry 30 --retry-delay 2 --retry-all-errors --max-time 3 \

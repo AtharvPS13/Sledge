@@ -36,3 +36,9 @@ Use [settlement.ts](settlement.ts) for jobs authorized for retries. A one-send a
 ## Independent reader
 
 Import `readMemo` from `reader.ts` for the [browser verifier](../../packages/verification/README.md#browser). Use a separate read-only RPC with a bounded transport timeout and the independently pinned publisher. Only the signature is supplied by the receipt. The reader checks Devnet, history and finalized metadata, reconstructs the entire expected wire and verifies the Ed25519 signature. It returns an observation for V5 to compare with the receipt, null for pending or unsupported evidence, or `mismatch` for invalid evidence. Transport errors propagate. A trusted RPC is still required for finality and freshness.
+
+## Two-version rehearsal
+
+Run `node --test --test-name-pattern V8 publisher.test.ts` here for the offline §14 check. CI runs it with the full suite. It uses ephemeral keys and simulated RPC. No live credentials or sends are needed.
+
+For an authorized capture, create one private `rehearsal()` pair. Preserve it outside Git, send only each public job through the one-attempt procedure above, and verify v1 before proceeding to v2. Use a separate reader to fetch both finalized observations, then call `verifyRehearsal(pair, pins, observations)`. Pin the original handle and configured publisher independently. Share only public transaction references and aggregate results. A historical receipt authenticates an earlier letter. It cannot satisfy the current version check or authorize a reservation. Keep a failed anchored room fenced and use a separate server-only room for any fallback.
