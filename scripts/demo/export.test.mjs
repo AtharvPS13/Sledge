@@ -39,3 +39,46 @@ for (const [name, shots] of Object.entries(cuts)) {
     assert.equal(samples.length, end * 128 * 72)
   })
 }
+
+// Sample the encoded film, including compression and downscaling. The panel ends at
+// row 132 and the progress rule occupies rows 139–140 at 320 × 180.
+function luminance(rgb, offset) {
+  const linear = value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+  return 0.2126 * linear(rgb[offset] / 255) + 0.7152 * linear(rgb[offset + 1] / 255) +
+    0.0722 * linear(rgb[offset + 2] / 255)
+}
+
+for (const name of Object.keys(cuts)) {
+  test(name + ' phone captions stay legible and clear of the scene at 320 × 180', () => {
+    const path = 'dist/demo/' + name
+    const frames = execFileSync('ffmpeg', ['-v', 'error', '-i', path + '.mp4',
+      '-vf', 'fps=1,scale=320:180,crop=320:38:0:142', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
+      { maxBuffer: 7000000 })
+    const bytes = 320 * 38 * 3
+    const cues = readFileSync(path + '.srt', 'utf8').trim().split('\n\n')
+    for (const cue of cues) {
+      const [number, time, ...lines] = cue.split('\n')
+      const [h, m, s] = time.slice(0, 8).split(':').map(Number)
+      const start = (h * 3600 + m * 60 + s + 1) * bytes
+      const frame = frames.subarray(start, start + bytes)
+      assert.equal(frame.length, bytes)
+      const background = luminance(frame, 0)
+      // Count rows in each expected line box. Dots and descenders can be disjoint.
+      const rows = lines.map(() => 0)
+      for (let y = 0; y < 38; y++) {
+        let ink = 0
+        for (let x = 0; x < 320; x++) {
+          const contrast = (luminance(frame, (y * 320 + x) * 3) + 0.05) / (background + 0.05)
+          if (contrast < 4.5) continue
+          assert.ok(x >= 5 && x < 315 && y >= 3 && y < 35, 'Caption edge in cue ' + number)
+          ink++
+        }
+        if (ink >= 3) {
+          if (lines.length === 1) assert.ok(y >= 10 && y < 27, 'Misplaced caption in cue ' + number)
+          rows[lines.length === 2 && y >= 18 ? 1 : 0]++
+        }
+      }
+      assert.ok(rows.every(count => count >= 6), 'Missing, small or faint line in cue ' + number)
+    }
+  })
+}
