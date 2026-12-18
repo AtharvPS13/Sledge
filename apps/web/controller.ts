@@ -1,17 +1,29 @@
-import { assignmentResponse, errorResponse, playerRoom, roomResponse,
+import { assignmentResponse, errorResponse, incoming, pendingResponse, playerRoom, roomResponse,
   type AssignmentVM, type RoomVM } from '../../packages/contracts/index.ts'
 
 type Role = 'host' | 'player'
+type Progress = { type: 'ack' | 'reserve' | 'bought' | 'sent', version: number, assignmentId: string }
+type Confirmation = { confirm: boolean, untrackedPurchase: boolean }
+const reasons = ['receipt-mismatch', 'unwanted-invite', 'harassment-or-abuse', 'privacy-concern', 'other'] as const
 type Command = { revision: number } & (
   | { type: 'saveCard', draft: { wish: string[], avoidSeatIds: string[] } }
   | { type: 'ready', consent: true }
   | { type: 'freeze' | 'draw' | 'open' }
+  | Progress
+  | { type: 'checkIncoming' }
+  | { type: 'received', version: number, incomingRef: string }
+  | ({ type: 'leave' } & Confirmation)
+  | { type: 'report', target: 'room' | 'letter' | 'incoming', reason: typeof reasons[number] }
 )
 type Problem = ReturnType<typeof errorResponse.parse>['error']['code']
 export type View = {
   room?: RoomVM
   letter?: Extract<AssignmentVM, { kind: 'open' }>
-  busy?: Command['type'] | 'refresh'
+  busy?: Command['type'] | 'refresh' | 'deleteAccount'
+  canOrder?: boolean
+  withdrawn?: 'hold' | 'pending' | 'left'
+  caseId?: string
+  cleanupPending?: true
   error?: Problem
 }
 type Options = {
@@ -28,7 +40,28 @@ export function pollDelay(phase: RoomVM['phase'], elapsed: number) {
   return 14_000 + Math.random() * 2000
 }
 
-function mutation(room: RoomVM, action: Command) {
+function isProgress(action: Command): action is Command & Progress {
+  return ['ack', 'reserve', 'bought', 'sent'].includes(action.type)
+}
+
+function allowed(room: RoomVM, letter: View['letter'], action: Command, source?: RoomVM['role']) {
+  if (isProgress(action)) {
+    return room.phase === 'active' && letter?.version === action.version &&
+      letter.assignmentId === action.assignmentId && letter.can.includes(action.type)
+  }
+  if (action.type === 'checkIncoming') {
+    return source === 'playing-host' && room.role === 'participant' && room.phase === 'active'
+  }
+  if (!room.can.some(a => a === action.type)) return false
+  if (action.type === 'received') {
+    return room.role === 'participant' && room.incoming?.version === action.version &&
+      room.incoming.incomingRef === action.incomingRef
+  }
+  if (action.type === 'leave') return action.confirm === true && typeof action.untrackedPurchase === 'boolean'
+  return true
+}
+
+function mutation(room: RoomVM, action: Exclude<Command, { type: 'checkIncoming' }>, letter?: View['letter']) {
   const rosterEpoch = room.epoch
   switch (action.type) {
     case 'saveCard':
@@ -42,6 +75,23 @@ function mutation(room: RoomVM, action: Command) {
       return { path: '/' + action.type, method: 'POST', body: { epoch: rosterEpoch } }
     case 'open':
       return { path: '/me/open', method: 'POST', body: { version: room.activeVersion } }
+    case 'ack':
+    case 'reserve':
+    case 'bought':
+    case 'sent':
+      return { path: '/me/' + action.type, method: 'POST',
+        body: { version: action.version, assignmentId: action.assignmentId } }
+    case 'received':
+      return { path: '/me/received', method: 'POST',
+        body: { version: action.version, incomingRef: action.incomingRef } }
+    case 'leave':
+      return { path: '/me/leave', method: 'POST', body: { confirm: true, untrackedPurchase: action.untrackedPurchase } }
+    case 'report': {
+      const contentRef = action.target === 'room' ? room.id : action.target === 'letter' ? letter?.assignmentId
+        : action.target === 'incoming' && room.role === 'participant' ? room.incoming?.incomingRef : undefined
+      if (!contentRef || !reasons.includes(action.reason)) throw new Failure('INVALID')
+      return { path: '/reports', method: 'POST', body: { reason: action.reason, contentRef } }
+    }
   }
 }
 
@@ -57,15 +107,16 @@ async function project(data: RoomVM, role: Role, read: Read): Promise<RoomVM> {
   if (data.role !== 'playing-host') throw new Error()
   const { readiness, unusedInvites, ...common } = data
   const player = { ...common, role: 'participant' }
+  const shared = data.can.filter(a => a === 'leave' || a === 'report')
   if (data.phase !== 'open' && data.phase !== 'confirming') {
-    return playerRoom.parse({ ...player, can: data.phase === 'active' ? ['open'] : [] })
+    return playerRoom.parse({ ...player, can: data.phase === 'active' ? ['open', ...shared] : shared })
   }
   const card = await read('/me/card')
   if (!card || typeof card !== 'object' || !('rosterEpoch' in card)) throw new Error()
   const { rosterEpoch, ...ownDraft } = card
   if (rosterEpoch !== data.epoch) throw new Error()
   const roster = readiness?.filter(r => r.seat !== data.self.seat).map(({ seat, display }) => ({ seat, display }))
-  return playerRoom.parse({ ...player, can: ['saveCard', 'ready'], roster, ownDraft })
+  return playerRoom.parse({ ...player, can: ['saveCard', 'ready', ...shared], roster, ownDraft })
 }
 
 class Failure {
@@ -108,16 +159,17 @@ export function createController({ origin, accessToken, render, send = fetch }: 
   async function run(task: Command | 'poll' | 'refresh') {
     if (!scope || paused || disposed) return
     const { id, role, token } = scope
-    const before = state.room
+    const { room: before, letter } = state
     const command = typeof task === 'object' ? task : undefined
     if (command && (!before || state.busy || command.revision !== before.revision ||
-        !before.can.some(a => a === command.type))) return
+        !allowed(before, letter, command, member?.role))) return
     if (task === 'poll' && pending) return
     cancel()
     const request = new AbortController()
     pending = request
     const signal = request.signal
     const base = origin + '/v1/rooms/' + id
+    let caseId: string | undefined
     function guard() {
       signal.throwIfAborted()
       if (accessToken() !== token) throw new Failure('UNAUTHENTICATED')
@@ -130,7 +182,17 @@ export function createController({ origin, accessToken, render, send = fetch }: 
         credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer' }))
       const value = await response.json()
       guard()
-      if (response.status !== 200) throw new Failure(errorResponse.parse(value).error.code)
+      if (path === '/me/leave' && response.status === 202) {
+        pendingResponse.parse(value)
+        return 'pending'
+      }
+      if (response.status !== (path === '/reports' ? 201 : 200)) {
+        throw new Failure(errorResponse.parse(value).error.code)
+      }
+      if (path === '/me/leave') {
+        if (value?.withdrawn !== true || typeof value.hold !== 'boolean') throw new Failure('INVALID')
+        return value.hold ? 'hold' : 'left'
+      }
       return value
     }
     function checkRoom(data: RoomVM) {
@@ -149,10 +211,10 @@ export function createController({ origin, accessToken, render, send = fetch }: 
     }
     async function refetch(error?: Problem) {
       guard()
-      display({ busy: 'refresh' })
+      display({ busy: 'refresh', caseId })
       const next = await room(await read(''))
       guard()
-      display({ room: next, error })
+      display({ room: next, error, caseId })
     }
 
     try {
@@ -167,28 +229,58 @@ export function createController({ origin, accessToken, render, send = fetch }: 
         return await refetch(command ? 'STALE' : undefined)
       }
       if (!command) return
-      const { method, path, body } = mutation(before, command)
+      if (command.type === 'checkIncoming') {
+        let delivery
+        try {
+          delivery = incoming.parse(await read('/me/incoming'))
+        } catch (error) {
+          // The endpoint also returns 404 when nothing has shipped. Recheck membership.
+          if (error instanceof Failure && error.code === 'UNAVAILABLE') return await refetch()
+          throw error
+        }
+        guard()
+        const can = [...new Set([...before.can, 'received'])]
+        return display({ room: playerRoom.parse({ ...before, incoming: delivery, can }) })
+      }
+      const { method, path, body } = mutation(before, command, letter)
       const init = { method, body: JSON.stringify(body), headers: { 'Content-Type': 'application/json',
         'If-Match': '"' + before.revision + '"', 'Idempotency-Key': crypto.randomUUID() } }
       let result
       try {
         result = await read(path, init)
       } catch (error) {
-        if (error instanceof Failure && error.code === 'STALE') return await refetch('STALE')
+        guard()
+        const code = error instanceof Failure ? error.code : 'RETRY'
+        // A lost reserve may have committed. Never replay it or reopen a private letter.
+        if (['STALE', 'LOCKED', 'KEY_REUSED', 'PAUSED'].includes(code) ||
+            (isProgress(command) && code === 'RETRY')) return await refetch(code)
         if (!(error instanceof Failure) || error.code !== 'RETRY' || command.type === 'open') throw error
         result = await read(path, init)
       }
       guard()
-      if (command.type !== 'open') {
+      if (command.type === 'leave') {
+        if (result !== 'pending' && result !== 'hold' && result !== 'left') throw new Failure('INVALID')
+        scope = undefined
+        return display({ withdrawn: result })
+      }
+      if (command.type === 'report') {
+        if (!result || typeof result !== 'object' || !('caseId' in result) ||
+            typeof result.caseId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(result.caseId)) throw new Failure('INVALID')
+        caseId = result.caseId
+        return await refetch()
+      }
+      if (command.type !== 'open' && !isProgress(command)) {
         const next = await room(result)
         guard()
         display({ room: next })
         return
       }
-      // Opening writes a stamp. Check the resulting revision before exposing the name.
+      // Opening and advancing both write a revision. Recheck it before exposing the name.
       const { data, revision, activeVersion } = assignmentResponse.parse(result)
       if (data.kind !== 'open' || activeVersion !== before.activeVersion || revision <= before.revision ||
           data.recipient.seat === before.self.seat ||
+          (isProgress(command) && (data.assignmentId !== command.assignmentId ||
+            data.recipient.seat !== letter?.recipient.seat)) ||
           data.verification !== (before.mode === 'server-only' ? 'serverOnly' : 'checking')) {
         throw new Failure('STALE')
       }
@@ -199,14 +291,16 @@ export function createController({ origin, accessToken, render, send = fetch }: 
           next.mode !== before.mode) return display({ room: next, error: 'STALE' })
       // Only C9 may enable progress after independent verification.
       if (data.verification === 'checking') data.can = data.can.filter(a => a === 'check' || a === 'hide')
-      display({ room: next, letter: data })
+      const canOrder = data.progress === 'reserved' && !data.needsAck &&
+        data.verification === 'serverOnly' && data.can.includes('bought')
+      display({ room: next, letter: data, canOrder })
     } catch (error) {
       if (signal.aborted) return
       const code = error instanceof Failure ? error.code : 'RETRY'
       if (code === 'UNAUTHENTICATED' || code === 'FORBIDDEN' || code === 'UNAVAILABLE' || code === 'EXPIRED') {
         scope = undefined
       }
-      display({ error: code })
+      display(caseId && scope ? { error: code, caseId } : { error: code })
     } finally {
       if (pending === request) {
         pending = undefined
@@ -249,12 +343,49 @@ export function createController({ origin, accessToken, render, send = fetch }: 
     minimum = value
     return refresh()
   }
+  // Begin after fresh login, even when the account has no rooms. The confirmation
+  // expires on navigation, focus loss, token change or first submission.
+  function prepareDeletion() {
+    cancel()
+    scope = undefined
+    member = undefined
+    display({})
+    const token = accessToken()
+    const request = new AbortController()
+    pending = request
+    let submitted = false
+    return async ({ confirm, untrackedPurchase }: Confirmation) => {
+      const { signal } = request
+      if (disposed || paused || submitted || signal.aborted || !token || token !== accessToken() ||
+          confirm !== true || typeof untrackedPurchase !== 'boolean') return
+      submitted = true
+      display({ busy: 'deleteAccount' })
+      try {
+        const response = await send(new Request(origin + '/v1/me', {
+          method: 'DELETE', signal, credentials: 'omit', cache: 'no-store', redirect: 'error', referrerPolicy: 'no-referrer',
+          headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+            'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({ confirm, untrackedPurchase }),
+        }))
+        const result = await response.json()
+        if (signal.aborted || token !== accessToken()) return
+        if (response.status !== 202) throw new Failure(errorResponse.parse(result).error.code)
+        if (result?.disabled !== true || result.cleanupPending !== true) throw new Failure('INVALID')
+        display({ cleanupPending: true })
+      } catch (error) {
+        if (!signal.aborted && token === accessToken()) display({ error: error instanceof Failure ? error.code : 'RETRY' })
+      } finally {
+        if (pending === request) pending = undefined
+      }
+    }
+  }
   function dispose() {
     disposed = true
     scope = undefined
     suspend()
   }
-  return { enter, poll, refresh, act: (action: Command) => run(action), hide, suspend, resume, revision, dispose }
+  return { enter, poll, refresh, act: (action: Command) => run(action), hide, suspend, resume, revision,
+    prepareDeletion, dispose }
 }
 
 export function bindLifecycle(controller: ReturnType<typeof createController>) {

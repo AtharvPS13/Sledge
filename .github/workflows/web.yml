@@ -36,4 +36,5 @@ jobs:
       - run: npm ci --workspaces=false --ignore-scripts
       - run: npm run check
       - run: npx --no-install playwright install --with-deps --only-shell chromium
-      - run: npm test
+      - name: Run all web controller and Chromium tests
+        run: npm test
