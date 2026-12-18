@@ -1,3 +1,7 @@
+import crypto from 'node:crypto';
+import { syncBuiltinESMExports } from 'node:module';
+import { createPrivacyService } from './privacy.ts';
+import { createRepairService } from './repair.ts';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID as uuid, sign } from 'node:crypto';
@@ -468,7 +472,39 @@ test('C5 controller over signed HTTP: forwarded/expired/consumed links denied, l
   assert.ok(!JSON.stringify(entries).includes(rawToken));
 });
 
-test('C12 §14: changed acknowledgement, retained locks, stale tab, fulfilment, close and purge', async () => {
+// Synthetic replay only. No seed, rank or clock controls cross the HTTP boundary.
+async function laboratory(size: number) {
+  const people = await Promise.all(Array.from({ length: size }, actor));
+  const created = await request('/v1/rooms', 'POST', bearer(people[0]), terms, command(0));
+  assert.equal(created.status, 201);
+  const rid: string = (await created.json()).data.id;
+  const state = parseState(await get(roomKey(rid)));
+  state.phase = 'confirming';
+  state.epoch = 1;
+  state.seats = people.map((subject, i) => ({ subject, seat: String(i + 1), display: 'Fixture ' + i,
+    active: true, readyEpoch: 1, wish: [], avoidSeatIds: [] }));
+  if (size === 10) {
+    state.phase = 'active';
+    state.activeVersion = 1;
+    for (const [a, b] of [[1,7], [2,5], [3,9], [6,10]]) state.seats[a - 1].avoidSeatIds.push(String(b));
+    state.edges = [4,8,6,7,10,9,2,5,1,3].map((to, i) => ({
+      giver: String(i + 1), receiver: String(to), version: 1, assignmentId: uuid(), incomingRef: uuid(),
+      openedVersion: 1, ackVersion: 1, status: i === 1 ? 'reserved' : i === 4 ? 'bought' : 'acknowledged',
+    }));
+  }
+  await client.send(new PutItemCommand({ TableName, Item: encodeRoom(state) }));
+  return { rid, path: '/v1/rooms/' + rid, people, state };
+}
+
+const settleExit = (rid: string) => createRepairService(client, TableName).resume(rid);
+
+async function purgeAfter(expiry: number) {
+  const privacy = createPrivacyService(client, TableName, { clock: () => expiry + 1000 });
+  let cursor = await privacy.sweepExpired();
+  while (cursor) cursor = await privacy.sweepExpired(cursor);
+}
+
+test('C12 §14: changed acknowledgement, retained locks, stale tab, fulfilment, close and purge', async t => {
   const { rid, path, people, state } = await laboratory(10);
   const tokens = people.map(subject => bearer(subject));
   const read = async () => parseState(await get(roomKey(rid)));
@@ -480,7 +516,14 @@ test('C12 §14: changed acknowledgement, retained locks, stale tab, fulfilment, 
   const stale = { version: 1, assignmentId: state.edges![7].assignmentId };
   assert.equal((await post(4, 'leave', { confirm: true, untrackedPurchase: false }, 202)).phase, 'repairing');
   assert.equal((await request(path, 'GET', tokens[3])).status, 404);
-  await replayRepair(rid);
+  // Select the second of four equally optimal repairs in this isolated test process.
+  const rank = t.mock.method(crypto, 'randomInt', (limit: number) => {
+    assert.equal(limit, 4);
+    return 1;
+  });
+  syncBuiltinESMExports();
+  try { assert.equal(await settleExit(rid), true); }
+  finally { rank.mock.restore(); syncBuiltinESMExports(); }
   const current = await read();
   assert.equal(current.activeVersion, 2);
   assert.equal((await post(8, 'reserve', stale, 409)).error.code, 'STALE');

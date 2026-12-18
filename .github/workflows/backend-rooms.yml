@@ -38,7 +38,9 @@ jobs:
       - run: npm --prefix services/api/rooms run check
       - name: V4 matching and repair oracles
         run: npm --prefix packages/matching test
-      - name: DynamoDB Local room transactions
+      - name: C12 browser sign-out and revocation
+        run: npm --prefix services/api/auth test
+      - name: DynamoDB Local room transactions and C12 HTTP journeys
         run: |
           npm --prefix infra/local run db:local &
           curl --noproxy '*' --retry 30 --retry-delay 2 --retry-all-errors --max-time 3 \
