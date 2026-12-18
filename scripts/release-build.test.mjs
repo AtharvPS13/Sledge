@@ -23,9 +23,11 @@ test('release builds reject local and test configuration even when empty', async
 test('release input graph denies gallery, local identity, clock, seeds and unknown code', () => {
   const meta = name => ({ inputs: { [name]: { imports: [] } } });
   checkReleaseGraph(meta('apps/web/controller.ts'));
+  checkReleaseGraph(meta('apps/web/public-preview.ts'));
+  checkReleaseGraph(meta('packages/ui/src/contracts/themeExamples.ts'));
   checkReleaseGraph(meta('packages/ui/src/screens/RevealLetterScreen.tsx'));
   for (const source of ['infra/local/http.ts', 'apps/web/local-auth.ts', 'apps/web/fixture-clock.ts',
-    'packages/ui/src/fixtures/u5Reveal.ts', 'packages/ui/src/screens/UnreviewedScreen.tsx',
+    'packages/ui/src/fixtures/u5Reveal.ts', 'packages/ui/src/fixtures/u7Themes.ts', 'packages/ui/src/screens/UnreviewedScreen.tsx',
     'packages/ui/src/screens/RevealLetterScreen.test.tsx',
     'services/api/rooms/seed.ts', 'services/api/rooms/replay.local.ts',
     'packages/ui/src/gallery/main.tsx', 'packages/contracts/fixtures.ts', 'packages/verification/vectors.ts']) {

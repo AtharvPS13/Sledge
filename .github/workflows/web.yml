@@ -6,6 +6,9 @@ on:
     paths: &web_paths
       - 'apps/web/**'
       - 'packages/contracts/**'
+      - 'packages/ui/src/contracts/roomTerms.ts'
+      - 'packages/ui/src/contracts/themes.ts'
+      - 'packages/ui/src/contracts/themeExamples.ts'
       - 'packages/verification/**'
       - 'services/api/auth/browser.ts'
       - 'services/api/rooms/**'

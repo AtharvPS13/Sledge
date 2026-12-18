@@ -7,11 +7,11 @@ import { Stamp } from '../components/Stamp';
 import { ThemePreviewCard } from '../components/ThemePreviewCard';
 import { Body, Display, Heading, Secondary } from '../components/Typography';
 import {
+  filterThemePreviews,
   toFiniteSkeletonCount,
   type FestivalThemeFilter,
   type FestivalThemesIntent,
   type FestivalThemesView,
-  type ThemePreviewCard as ThemePreviewCardContract,
 } from '../contracts/themes';
 
 export interface FestivalThemesScreenProps {
@@ -32,22 +32,6 @@ const CATEGORY_FILTER_LABELS: Record<FestivalThemeFilter, string> = {
   indie: 'Indie',
   handmade: 'Handmade',
 };
-
-function matchesThemeQuery(card: ThemePreviewCardContract, normalizedQuery: string): boolean {
-  if (!normalizedQuery) return true;
-  const haystack = [
-    card.title,
-    card.subtitle,
-    card.category,
-    card.nonJoinableNote,
-    card.sampleTerms.title,
-    card.sampleTerms.giftMode,
-    ...card.sampleWishIdeas,
-  ]
-    .join(' ')
-    .toLowerCase();
-  return haystack.includes(normalizedQuery);
-}
 
 function ThemesAside({ postmarkDateLabel }: { postmarkDateLabel: string }) {
   return (
@@ -200,13 +184,7 @@ export function FestivalThemesScreen({ view, onIntent }: FestivalThemesScreenPro
     );
   }
 
-  const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredThemes = view.themes.filter((card) => {
-    if (activeCategory !== 'all' && card.category !== activeCategory) {
-      return false;
-    }
-    return matchesThemeQuery(card, normalizedQuery);
-  });
+  const filteredThemes = filterThemePreviews(view.themes, activeCategory, searchQuery);
 
   const totalCount = view.themes.length;
   const shownCount = filteredThemes.length;

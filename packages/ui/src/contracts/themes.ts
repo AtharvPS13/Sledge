@@ -1,4 +1,4 @@
-import type { RoomTerms } from './rooms';
+import type { RoomTerms } from './roomTerms.js';
 
 export type FestivalThemeCategory = 'books' | 'indie' | 'handmade';
 
@@ -155,4 +155,25 @@ export function toFiniteSkeletonCount(value: number | undefined, fallback = 3): 
     return safeFallback;
   }
   return Math.min(4, Math.max(1, Math.floor(value)));
+}
+
+/** Match only the explicitly public example metadata; category and keyword are ANDed. */
+export function filterThemePreviews(
+  themes: readonly ThemePreviewCard[],
+  category: FestivalThemeFilter,
+  query: string,
+): readonly ThemePreviewCard[] {
+  const normalized = query.trim().toLowerCase();
+  return themes.filter(card =>
+    (category === 'all' || card.category === category) &&
+    (!normalized || [
+      card.title,
+      card.subtitle,
+      card.category,
+      card.nonJoinableNote,
+      card.sampleTerms.title,
+      card.sampleTerms.giftMode,
+      ...card.sampleWishIdeas,
+    ].join(' ').toLowerCase().includes(normalized)),
+  );
 }

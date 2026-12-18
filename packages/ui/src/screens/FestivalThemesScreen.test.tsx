@@ -1,3 +1,6 @@
+import { useState } from 'react';
+import { createPublicPreviewController } from '../../../../apps/web/public-preview';
+import type { FestivalThemesIntent } from '../contracts/themes';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -50,12 +53,16 @@ describe('FestivalThemesScreen', () => {
     const user = userEvent.setup();
     const onIntent = vi.fn();
 
-    render(
-      <FestivalThemesScreen
-        view={U7_THEMES_FIXTURES.themesBrowseAll.view}
-        onIntent={onIntent}
-      />,
-    );
+    const controller = createPublicPreviewController();
+    function Harness() {
+      const [view, setView] = useState(controller.view);
+      function act(intent: FestivalThemesIntent) {
+        onIntent(intent);
+        setView(controller.act(intent));
+      }
+      return <FestivalThemesScreen view={view} onIntent={act} />;
+    }
+    render(<Harness />);
 
     const allButton = screen.getByRole('button', { name: 'All' });
     const booksButton = screen.getByRole('button', { name: 'Books' });
@@ -89,6 +96,8 @@ describe('FestivalThemesScreen', () => {
     const searchInput = screen.getByLabelText('Filter by keyword');
     await user.type(searchInput, 'ceramics');
     expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(controller.results()).toHaveLength(0);
+    expect(screen.queryByRole('textbox', { name: /email|phone|address|contact/i })).not.toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: 'No sample themes match these filters' }),
     ).toBeInTheDocument();
@@ -104,6 +113,8 @@ describe('FestivalThemesScreen', () => {
     expect(allButton).toHaveFocus();
     expect(allButton).toHaveAttribute('aria-pressed', 'true');
     expect(searchInput).toHaveValue('');
+    expect(controller.results()).toHaveLength(3);
+    expect(controller.view().searchQuery).toBe('');
     expect(screen.getAllByRole('article')).toHaveLength(3);
     expect(screen.getByText('Showing 3 of 3 theme previews.')).toHaveAttribute('role', 'status');
 
