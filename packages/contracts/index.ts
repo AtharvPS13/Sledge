@@ -27,7 +27,7 @@ export type Pins = z.infer<typeof pins>
 
 const roomFields = z.strictObject({
   ...metadata, id, title: z.string().min(1).max(60), phase, epoch: z.int().nonnegative(),
-  budgetINR: z.int().min(0).max(100000), joinBy: timestamp, sendBy: timestamp, openAt: timestamp,
+  budgetINR: z.int().min(0).max(100000), joinBy: timestamp, confirmBy: timestamp.optional(), sendBy: timestamp, openAt: timestamp,
   giftMode: z.enum(['bought', 'handmade', 'digital', 'either']),
   mode, pins: pins.optional(),
   summary: z.strictObject({ active: z.int().min(0).max(12), ready: z.int().min(0).max(12) })
@@ -37,6 +37,7 @@ const roomFields = z.strictObject({
 function validRoom(r: z.infer<typeof roomFields>) {
   return (r.mode === memoMode.value) === (r.pins !== undefined) &&
     (r.phase !== 'active' || r.activeVersion !== null) &&
+    (!r.confirmBy || (r.phase === 'confirming' && Date.parse(r.confirmBy) <= Date.parse(r.sendBy))) &&
     Date.parse(r.joinBy) < Date.parse(r.sendBy) && Date.parse(r.sendBy) <= Date.parse(r.openAt)
 }
 
@@ -86,8 +87,10 @@ export const createRoomTerms = z.strictObject({
   title: z.string().trim().min(1).max(60), budgetINR: roomFields.shape.budgetINR,
   ...termsDates, plays: z.boolean(), giftMode, settlement: mode,
 }).refine(validDates)
-export const inviteAlias = z.string().trim().min(1).max(32)
+const privateText = (max: number) => z.string().trim().min(1).max(max)
   .refine(s => !/[<>\u0000-\u001f]|(?:https?:\/\/|www\.|\S+@\S+)|(?:\d[\s().+-]*){7,}/i.test(s))
+export const inviteAlias = privateText(32)
+export const wishIdea = privateText(100)
 export const inviteOffer = z.strictObject({
   id, title: roomFields.shape.title, budgetINR: roomFields.shape.budgetINR,
   ...termsDates, giftMode, mode, termsDigest: digest, revision: metadata.revision, pins: pins.optional(),

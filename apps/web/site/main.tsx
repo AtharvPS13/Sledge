@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { useState } from 'react'
 import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
-import { createController, type View } from '../controller.ts'
+import { createController, privateLetter, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
 import { Profile, ReportReceipt } from './Account.tsx'
 import { Departures, StationShell, type Destination } from './Station.tsx'
@@ -15,6 +16,24 @@ import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes
 const root = createRoot(document.getElementById('app')!)
 const replace = (path: string) => history.replaceState(null, '', path)
 
+// Only retry reads. An authorization code or a room mutation might already have been consumed.
+async function resilientFetch(input: Request | string, options?: RequestInit) {
+  const request = new Request(input, options)
+  if (request.method !== 'GET') return fetch(request)
+  for (let attempt = 0; ; attempt++) {
+    request.signal.throwIfAborted()
+    try {
+      const response = await fetch(request)
+      if (attempt === 2 || ![500, 502, 503, 504].includes(response.status) || response.headers.has('Retry-After'))
+        return response
+      await response.body?.cancel()
+    } catch (error) {
+      if (attempt === 2 || request.signal.aborted || !(error instanceof TypeError)) throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, 250 * 2 ** attempt))
+  }
+}
+
 async function boot() {
   const callback = location.pathname === '/callback' ? new URL(location.href) : undefined
   const invited = location.pathname.startsWith('/rooms/')
@@ -25,7 +44,7 @@ async function boot() {
   style.rel = 'stylesheet'
   style.href = '/site.css'
   document.head.append(style)
-  const response = await fetch('/settings.json', {
+  const response = await resilientFetch('/settings.json', {
     redirect: 'error',
     cache: 'no-store',
     credentials: 'omit',
@@ -48,6 +67,9 @@ async function boot() {
     },
     sessionStorage,
     replace,
+    (url, { body, ...options }) => resilientFetch(url, {
+      ...options, body: body instanceof Uint8Array ? new Uint8Array(body) : body,
+    }),
   )
   let signingIn = false
   window.addEventListener('pageshow', (e) => {
@@ -86,6 +108,7 @@ async function boot() {
     appOrigin: location.origin,
     apiOrigin,
     auth,
+    send: resilientFetch,
     render: (next) => {
       entry = next
       paint()
@@ -94,6 +117,7 @@ async function boot() {
   const room = createController({
     origin: apiOrigin,
     accessToken: auth.accessToken,
+    send: resilientFetch,
     render: (next) => {
       view = next
       paint()
@@ -148,14 +172,16 @@ async function boot() {
     stop()
     root.unmount()
   }, { once: true })
-  window.addEventListener('blur', () => {
-    if (active && (view.letter || view.busy === 'open')) room.hide()
-  })
+  function conceal() {
+    if (active && privateLetter(view)) flushSync(room.hide)
+  }
+  window.addEventListener('blur', conceal)
+  window.addEventListener('popstate', conceal)
   document.addEventListener('visibilitychange', () => {
     if (!auth.accessToken()) expire()
     else if (document.hidden && active) {
       clearInvite()
-      room.suspend()
+      flushSync(room.suspend)
     }
     else if (active) void room.resume()
   })
@@ -220,6 +246,7 @@ async function boot() {
     const unused = r.unusedInvites ?? []
     return (
       <section className="invitation-desk">
+        {r.summary.active >= 12 ? <h2>All seats are taken</h2> : <>
         <div className="invite-title"><h2>Invite your friends</h2><RobinStamp/></div>
         <p>One private link per verified inbox. Share it yourself. A fresh link replaces any unused one for that address.</p>
         {entry.reissue && <p role="status">The link can’t be recovered. Reissue it for the same inbox.</p>}
@@ -245,6 +272,7 @@ async function boot() {
           </div>
         </form>
         {link && unused.length > 0 && <div className="share-invite"><CopyInvitation link={link}/></div>}
+        </>}
         {unused.map((inv, i) => (
           <button className="revoke" key={inv.id} onClick={() => confirm(inv.id)}>
             Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString('en-IN', {
@@ -273,6 +301,7 @@ async function boot() {
     isHost: () => host,
     Invitations,
     clearInvite,
+    onWishEdit: changed => { dirty = changed },
   })
   function App() {
     const offer = entry.offer
@@ -306,11 +335,14 @@ async function boot() {
             dirty = false
             void home(next)
           }}>
-          <p>These terms haven’t been submitted. Leaving will discard your changes.</p>
+          <p>{active ? 'Leaving will discard your unsaved wishes and exclusions.' :
+            'These terms haven’t been submitted. Leaving will discard your changes.'}</p>
         </Confirm>}
         <ReportReceipt view={view} retry={room.refresh}/>
-        {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' && (
+        {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' &&
+          !(active && (!view.room || (view.error && ['open','confirming'].includes(view.room.phase)))) && (
           <p role="alert">{current === 'profile' ? 'We couldn’t confirm the deletion request. Sign in again to check your access.' :
+            current === 'letters' ? 'We couldn’t check your letters. Refresh the list to check access.' :
             problem === 'INVALID' ? 'Check your entry and try again.' :
             'Action unavailable. Review the current details before retrying.'}</p>
         )}
@@ -321,8 +353,8 @@ async function boot() {
             await room.refresh()
           } else await follow()
         }}/>}
-        <fieldset disabled={busy || entry.retryPending}>
-          {busy && current !== 'home' && <p role="status">Updating…</p>}
+        <fieldset disabled={(busy && !privateLetter(view)) || entry.retryPending}>
+          {busy && current !== 'home' && !privateLetter(view) && <p role="status">Updating…</p>}
           {active ? (
             view.room ? (
               <Room />
@@ -331,6 +363,12 @@ async function boot() {
                 <h1>You left the room</h1>
                 <Withdrawal />
               </>
+            ) : !busy && view.error === 'RETRY' && !view.caseId ? (
+              <div className="booking-retry">
+                <h1>We couldn’t verify the update</h1>
+                <p role="alert">Check the room before trying again.</p>
+                <button onClick={room.refresh}>Refresh room</button>
+              </div>
             ) : !busy && !view.caseId ? (
               <p role="alert">
                 {view.verification === 'mismatch'

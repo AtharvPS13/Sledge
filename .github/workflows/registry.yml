@@ -1,0 +1,28 @@
+name: Local registry
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - 'programs/registry/**'
+      - '.github/workflows/registry.yml'
+  push:
+    branches: [main, 'feature/**', 'fix/**']
+    paths:
+      - 'programs/registry/**'
+      - '.github/workflows/registry.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  registry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - run: bash programs/registry/test.sh

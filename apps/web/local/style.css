@@ -1,89 +1,11 @@
 @import '../../../packages/ui/src/tokens.css';
 @source "../../../packages/ui/src/components";
-@source "../../../packages/ui/src/localPrompt.ts";
-@source "../../../packages/ui/src/screens/LocalPromptRoomScreen.tsx";
-@source "./Directory.tsx";
 @source "./app.tsx";
 @source "../site/private.tsx";
-
-@layer base {
-  body {
-    background: #fff9e9;
-    color: #14352f;
-  }
-  h1,
-  h2 {
-    font-family: Georgia, serif;
-    font-weight: bold;
-    line-height: 1.1;
-  }
-  h1 {
-    font-size: clamp(32px, 4vw, 46px);
-    letter-spacing: -0.035em;
-  }
-  h2 {
-    font-size: 26px;
-  }
-  label {
-    font-weight: 600;
-    display: block;
-  }
-  main label,
-  form,
-  section,
-  fieldset,
-  details,
-  .ticket {
-    width: 100%;
-    min-width: 0;
-  }
-  input:not([type='checkbox']):not([type='radio']) {
-    border: 1px solid #617c73;
-    background: white;
-    border-radius: 9px;
-    font: inherit;
-    font-weight: 400;
-    padding: 10px;
-    min-height: 46px;
-    max-width: 100%;
-  }
-  main input:not([type='checkbox']):not([type='radio']) {
-    display: block;
-    width: 100%;
-    margin-top: 6px;
-  }
-  input[type='checkbox'] {
-    width: 20px;
-    height: 20px;
-    vertical-align: middle;
-    accent-color: #14352f;
-  }
-  summary,
-  a {
-    text-decoration: underline;
-    cursor: pointer;
-    font-weight: 600;
-    padding: 10px 0;
-  }
-  legend {
-    margin-bottom: 8px;
-  }
-  li {
-    background: #dcece9;
-    border-radius: 9px;
-    padding: 6px 12px;
-  }
-  p[role='alert'] {
-    color: #932034;
-    margin-bottom: 12px;
-    font-weight: 700;
-  }
-  :focus-visible {
-    outline: 3px solid #a72338;
-    outline-offset: 3px;
-  }
+body {
+  background: #fff9e9;
+  color: #14352f;
 }
-
 .paper,
 .side {
   border-radius: 16px;
@@ -109,37 +31,14 @@
 .exchange-layout .paper {
   min-width: 0;
 }
-.directory .side {
-  order: 1;
-  background: #f8eacb;
-  border: 1px solid #bb955b;
-}
-.directory .paper {
-  border-top-color: #962e20;
-}
-/* Keep button text legible through the transition from loading to ready. */
-.directory button:disabled {
-  opacity: 1;
-  border-style: dashed;
-  cursor: not-allowed;
-}
-.directory .paper > fieldset > h1,
-.directory .ticket > h2,
-.directory .side > h2 {
-  font: 2.4rem/1.1 var(--display);
-}
-.directory .ticket {
-  border: 1px solid #bd935e;
-  border-radius: 3px;
-}
 @media (min-width: 50rem) {
   .exchange-layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
   }
 }
 .paper > fieldset,
-.paper form:not(.prompt-board *):not(.prompt-dialog *),
-.paper section:not(.prompt-board *):not(.prompt-dialog *),
+form,
+section,
 .side,
 .ticket {
   display: grid;
@@ -148,6 +47,19 @@
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
 }
+h1,
+h2 {
+  font-family: Georgia, serif;
+  font-weight: bold;
+  line-height: 1.1;
+}
+h1 {
+  font-size: clamp(32px, 4vw, 46px);
+  letter-spacing: -0.035em;
+}
+h2 {
+  font-size: 26px;
+}
 .kicker,
 legend {
   font-weight: 750;
@@ -155,8 +67,49 @@ legend {
   color: #932034;
   letter-spacing: 0.04em;
 }
+label {
+  font-weight: 600;
+  display: block;
+}
+main label,
+form,
+section,
+fieldset,
+details,
+.ticket {
+  width: 100%;
+  min-width: 0;
+}
+input:not([type='checkbox']) {
+  border: 1px solid #617c73;
+  background: white;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 400;
+  padding: 10px;
+  min-height: 46px;
+  max-width: 100%;
+}
+main input:not([type='checkbox']) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  accent-color: #14352f;
+}
+summary,
+a {
+  text-decoration: underline;
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
 .row,
-.ticket > ul {
+ul {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -167,17 +120,73 @@ legend {
   flex: 1 1 150px;
   min-width: 0;
 }
+legend {
+  margin-bottom: 8px;
+}
+li {
+  background: #dcece9;
+  border-radius: 9px;
+  padding: 6px 12px;
+}
 .ticket {
   background: #fff9e9;
   border: 2px dashed #b9954c;
   border-radius: 10px;
   padding: 16px;
 }
-.prompt-evidence {
+[role='alert'] {
+  color: #932034;
+  margin-bottom: 12px;
+  font-weight: 700;
+}
+:focus-visible {
+  outline: 3px solid #a72338;
+  outline-offset: 3px;
+}
+
+/* Keep the shared preset controls independent of the pilot's full-width text fields. */
+.directory .prompt-board {
+  min-width: 0;
   width: 100%;
-  border: 1px dashed #617c73;
-  border-radius: 8px;
-  background: #dcece9;
-  padding: 10px 12px;
-  color: #14352f;
+  border-top: 1px dashed var(--rule);
+  padding-top: 1rem;
+}
+.directory .prompt-board section {
+  display: flex;
+  padding: clamp(.75rem, 3vw, 1.5rem);
+}
+.directory .prompt-board ul {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.directory .prompt-board label {
+  display: flex;
+  align-items: start;
+  gap: .6rem;
+  min-width: 0;
+}
+.directory .prompt-board h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.directory .prompt-board input[type='radio'],
+.directory .rail-confirm input[type='radio'] {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  margin: .2rem 0 0;
+  accent-color: var(--ink);
+}
+.directory .rail-confirm label:has(input[type='radio']) {
+  display: flex;
+  gap: .6rem;
+  min-height: 48px;
+  align-items: center;
+  cursor: pointer;
+}
+/* Switch text and surface together so the busy state never fades through low contrast. */
+.directory .prompt-board button {
+  transition-property: transform;
 }

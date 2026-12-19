@@ -6,6 +6,7 @@
     {"seat": "s_D", "display": "Snow", "ready": true}
   ],
   "roomFragments": {
+    "confirmBy": "2026-12-18T14:30:00Z",
     "participant": {
       "self": {"seat": "s_A"},
       "roster": [

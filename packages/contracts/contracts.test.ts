@@ -23,6 +23,18 @@ const host = {
 }
 const envelope = { revision: 8, activeVersion: null, serverTime: room.joinBy }
 
+test('only a confirming room carries the first confirmation deadline', () => {
+  const confirmBy = cases.roomFragments.confirmBy
+  for (const view of [player, host]) {
+    const data = { ...view, confirmBy }
+    assert.deepEqual(roomResponse.parse({ ...envelope, data }).data, data)
+    for (const extra of [{ phase: 'open' }, { phase: 'closed' }, { confirmBy: 'invalid' },
+      { confirmBy: room.openAt }]) {
+      assert.equal(roomResponse.safeParse({ ...envelope, data: { ...data, ...extra } }).success, false)
+    }
+  }
+})
+
 test('D3 host and picker examples parse only in the intended view', () => {
   for (const data of [host, player, { ...host, role: 'playing-host', self: player.self }]) {
     const body = { ...envelope, data }

@@ -1,4 +1,5 @@
 import { chromium } from 'playwright'
+import { build } from 'esbuild'
 import AxeBuilder from '@axe-core/playwright'
 import { choose, evidence } from './evidence.mjs'
 import assert from 'node:assert/strict'
@@ -6,15 +7,19 @@ import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { start } from '../local/server.ts'
 import { names, email } from '../local/shared.ts'
+import checking from '../../../packages/contracts/fixtures/checking.json' with { type: 'json' }
+import { buildTree, encodeRecord } from '../../../packages/verification/index.ts'
+import { initial } from '../../../packages/verification/vectors.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css'])
+for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
-for (const name of ['station.svg', 'carriage.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
-  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat/,
+  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat|Send postcard|Postcard inbox|Preferred illustration|testMemo|Maple Leaf/,
 )
+assert.doesNotMatch(files.get('/site.js'), /Record decision|Appeal decision|Hide and block|Review cases|Steward desk/)
 const server = await start(0),
   local = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
@@ -30,6 +35,15 @@ const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
 const loseReply = new WeakSet()
+const lateCheckIn = new WeakSet()
+const delayedRead = new WeakMap()
+function pauseRead(page) {
+  const gate = { arrived: Promise.withResolvers(), resume: Promise.withResolvers() }
+  const timer = setTimeout(() => gate.arrived.reject(new Error('Expected a final room read')), 6000)
+  gate.arrived.promise.then(() => clearTimeout(timer), () => clearTimeout(timer))
+  delayedRead.set(page, gate)
+  return gate
+}
 async function session(index, intercept, beforeLogin, pass = 'skip', provider = {}) {
   const context = await browser.newContext({ hasTouch: index === 8, viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
@@ -53,6 +67,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       },
     }),
   )
+  const transient = new Set(index === 0 ? ['/settings.json', '/' + settings.userPoolId + '/.well-known/jwks.json', '/v1/me/rooms'] : [])
   let params
   let access
   await p.route('**/*', async (route) => {
@@ -69,6 +84,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       return route.fulfill({ json, headers, status })
     }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (req.method() === 'GET' && transient.delete(path)) return reply({}, 503)
     if (url.origin === site) {
       if (path === '/settings.json') return reply(settings)
       if (path.endsWith('.woff2') || path.endsWith('.svg'))
@@ -150,8 +166,20 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
         method: req.method(),
         body: req.postData() ?? undefined,
       })
+      if (delayedRead.has(p) && req.method() === 'GET' && /\/rooms\/[\w-]+$/.test(path)) {
+        const gate = delayedRead.get(p)
+        delayedRead.delete(p)
+        gate.arrived.resolve()
+        await gate.resume.promise
+      }
       if (res.ok && req.method() !== 'GET' && loseReply.delete(p)) return reply({})
-      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')))
+      if (res.ok && /\/rooms\/[\w-]+$/.test(path) && lateCheckIn.delete(p)) {
+        const room = await res.json()
+        room.serverTime = room.data.confirmBy
+        return reply(room)
+      }
+      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')) ||
+          (res.status === 422 && path.endsWith('/draw')))
         expectedErrors.set(req.url(), res.status)
       return route.fulfill({
         status: res.status,
@@ -176,6 +204,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
   assert.equal(await p.getByRole('dialog').count(), 0)
   assert.equal(p.url(), site + '/')
   assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length))
+  assert.equal(transient.size, 0)
   return p
 }
 
@@ -463,6 +492,14 @@ async function stationJourney() {
   assert.equal(requests[0], '/v1/rooms/' + last.id)
   assert.ok(requests.every(path => !path.includes('assignment') && !path.endsWith('/open')))
 
+  // All 26 rooms are still accepting players. Only show the empty state after the last page.
+  await click(p, 'Letters')
+  await see(p, 'No draws on this page. Check your other rooms.')
+  assert.equal(await p.getByText('No private letters yet.').count(), 0)
+  await p.getByRole('button', { name: 'More rooms' }).press('Enter')
+  await see(p, 'No private letters yet.')
+  assert.equal(await p.locator('.letter-list .booking-page:focus').count(), 1)
+  assert.equal(await p.getByText(/Alpine club/).count(), 0)
   failure = 'list'
   await click(p, 'Home')
   await p.getByRole('alert').waitFor()
@@ -653,6 +690,263 @@ async function inviteFirst(host) {
   return guest
 }
 
+async function privateTicket(p) {
+  const open = p.getByRole('button', { name: 'Open my letter' })
+  const hide = p.getByRole('button', { name: 'Hide letter' })
+  const name = p.locator('[data-recipient]')
+  const stub = p.locator('.ticket-stub')
+  async function sealed() {
+    await open.waitFor()
+    assert.equal(await name.count(), 0)
+    assert.doesNotMatch(await p.locator('body').textContent(), /Asha|Dev|Ira|Cocoa/)
+  }
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  await sealed()
+  await see(p, 'Server-only draw · no blockchain receipt')
+  await evidence(p, 'sealed')
+  const before = await stub.boundingBox()
+  const gate = pauseRead(p)
+  await open.press('Enter')
+  await gate.arrived.promise
+  await see(p, 'Checking your seat and draw…')
+  assert.equal(await name.count(), 0)
+  assert.ok(await hide.isEnabled())
+  assert.deepEqual(await stub.boundingBox(), before)
+  await p.keyboard.press('Escape')
+  gate.resume.resolve()
+  await sealed()
+  await click(p, 'Refresh')
+  await open.waitFor()
+
+  // Interrupt the actual cover motion; no timer may reveal a name after a dismissal.
+  await p.evaluate(() => {
+    window.punch = new Promise(resolve => {
+      function start(e) {
+        if (e.animationName !== 'lift-cover') return
+        document.removeEventListener('animationstart', start)
+        e.target.getAnimations()[0].pause()
+        resolve(true)
+      }
+      document.addEventListener('animationstart', start)
+    })
+  })
+  await open.press('Enter')
+  await see(p, 'Cocoa')
+  await p.waitForFunction(() => document.getAnimations().some(a => a.playState === 'paused'))
+  assert.ok(await p.evaluate(() => window.punch))
+  assert.equal(await name.count(), 1)
+  assert.match(await name.innerText(), /^(Asha|Dev|Ira)$/)
+  assert.equal(await p.getByRole('heading', { name: 'Your private recipient' }).evaluate(n => n === document.activeElement), true)
+  assert.deepEqual(await stub.boundingBox(), before)
+  await p.keyboard.press('Escape')
+  await sealed()
+  assert.equal(await p.locator(':focus').innerText(), 'Open my letter')
+  assert.equal(await p.evaluate(() => document.getAnimations().filter(a => a.animationName === 'lift-cover').length), 0)
+
+  await p.setViewportSize({ width: 390, height: 844 })
+  const cpu = await p.context().newCDPSession(p)
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await open.click()
+  await see(p, 'Cocoa')
+  const motion = await p.evaluate(async () => {
+    const frames = []
+    const animations = document.querySelector('.gift-ticket').getAnimations({ subtree: true })
+    const stub = document.querySelector('.ticket-stub')
+    const control = document.querySelector('[data-conceal]')
+    while (animations.some(a => a.playState === 'running')) {
+      const t = await new Promise(requestAnimationFrame)
+      const { x, y } = stub.getBoundingClientRect()
+      frames.push([t, x, y, control.getBoundingClientRect().y])
+    }
+    const elapsed = frames.slice(1).map(([t], i) => t - frames[i][0]).sort((a,b) => a-b)
+    return { frames: frames.length, positions: new Set(frames.map(f => f.slice(1).join(','))).size,
+      medianMs: Math.round(elapsed[Math.floor(elapsed.length / 2)]) }
+  })
+  assert.ok(motion.frames > 1)
+  assert.equal(motion.positions, 1)
+  console.log('Ticket at 390px with 4× CPU slowdown', motion)
+  await cpu.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  await cpu.detach()
+  await p.setViewportSize({ width: 1280, height: 870 })
+  await evidence(p, 'revealed')
+  assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length && !location.hash))
+  assert.doesNotMatch(await p.title(), /Cocoa|Asha|Dev|Ira/)
+  assert.doesNotMatch((await p.locator('[aria-live], [role=status], [role=alert]').allTextContents()).join(), /Cocoa|Asha|Dev|Ira/)
+  assert.equal(await p.getByRole('button', { name: /Check receipt|Reserve gift/ }).count(), 0)
+  await hide.click()
+  await sealed()
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  for (const type of ['blur', 'popstate', 'visibilitychange']) {
+    await open.press('Enter')
+    await see(p, 'Cocoa')
+    assert.equal(await p.locator('.gift-ticket').evaluate(n => n.getAnimations({ subtree: true }).length), 0)
+    assert.ok(await p.evaluate(type => {
+      if (type !== 'visibilitychange') window.dispatchEvent(new Event(type))
+      else {
+        Object.defineProperty(document, 'hidden', { value: true, configurable: true })
+        document.dispatchEvent(new Event(type))
+      }
+      return !document.querySelector('[data-recipient]') && !document.body.textContent.includes('Cocoa')
+    }, type), `clear the DOM during ${type}`)
+    if (type === 'visibilitychange') await p.evaluate(() => {
+      delete document.hidden
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await sealed()
+  }
+  await open.click()
+  await see(p, 'Cocoa')
+  await click(p, 'Letters')
+  await see(p, 'Winter gift club')
+  assert.equal(await name.count(), 0)
+  await p.getByRole('button', { name: /Winter gift club/ }).click()
+  await sealed()
+
+  // A progress response may contain the full assignment. Interrupt it on its last read.
+  await open.click()
+  await see(p, 'Cocoa')
+  const progress = pauseRead(p)
+  await click(p, 'Confirm recipient')
+  await progress.arrived.promise
+  await see(p, 'Updating your gift…')
+  assert.equal(await name.count(), 0)
+  assert.ok(await hide.isEnabled())
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+  progress.resume.resolve()
+  await sealed()
+  await click(p, 'Refresh')
+  await open.click()
+  await see(p, 'Cocoa')
+  await p.getByRole('button', { name: 'Reserve gift' }).waitFor()
+  assert.doesNotMatch(await p.locator('main').innerText(), /You can order/)
+  await hide.press('Enter')
+  await sealed()
+}
+
+// The release has no independent Memo reader. It must withhold shopping actions even
+// if the assignment response suggests them, and drop the letter on a changed binding.
+async function receiptJourney() {
+  const room = structuredClone(checking.room)
+  const envelope = data => ({ data, activeVersion: 1, revision: room.revision, serverTime: room.joinBy })
+  let expired = false
+  const p = await session(9, async (url, reply) => {
+    if (expired) await reply({ error: { code: 'UNAUTHENTICATED', action: 'signIn' }, requestId: 'test' }, 401)
+    else if (url.pathname === '/v1/me/rooms') await reply({ data: [room], nextCursor: null })
+    else if (url.pathname.endsWith('/me/open')) {
+      room.revision++
+      await reply(envelope({ ...checking.letter, can: ['hide', 'check', 'ack'],
+        recipient: { ...checking.letter.recipient, ...(room.revision > 15 ? {
+          display: '雪'.repeat(32), wish: ['Sketchbooks'.repeat(9), 'دفتر رسم'.repeat(10), 'A pocket notebook'],
+        } : {}) } }))
+    } else {
+      assert.match(url.pathname, /\/rooms\/r_snow(\/status)?$/)
+      await reply(envelope(room))
+    }
+    return true
+  }, undefined, false)
+  await click(p, 'Letters')
+  await p.getByRole('button', { name: /Snow Day Readers/ }).click()
+  await click(p, 'Open my letter')
+  await see(p, 'Maple Leaf')
+  await see(p, 'Check the receipt before confirming your recipient.')
+  await click(p, 'Check receipt')
+  await see(p, 'Receipt unavailable. Keep shopping paused and try again.')
+  assert.equal(await p.getByRole('button', { name: /Confirm recipient|Reserve gift/ }).count(), 0)
+  assert.doesNotMatch(await p.locator('main').innerText(), /Server-only|Inclusion confirmed/)
+  await evidence(p, 'receipt-unavailable')
+  room.pins.publisher = '3'.repeat(43)
+  await click(p, 'Check receipt')
+  await see(p, 'Receipt mismatch. Stop shopping.')
+  assert.equal(await p.locator('[data-recipient]').count(), 0)
+  await click(p, 'Home')
+  await p.getByRole('button', { name: /Snow Day Readers/ }).click()
+  await click(p, 'Open my letter')
+  await see(p, '雪'.repeat(32))
+  const message = p.getByRole('region', { name: 'Private letter' })
+  assert.ok(await message.evaluate(n => n.scrollWidth === n.clientWidth && n.scrollHeight > n.clientHeight))
+  await message.press('End')
+  await p.waitForFunction(() => document.querySelector('.ticket-message').scrollTop > 0)
+  expired = true
+  await click(p, 'Check receipt')
+  await see(p, 'Session expired. Sign in again.')
+  assert.doesNotMatch(await p.locator('body').textContent(), /Maple Leaf|A pocket notebook|雪/)
+  await p.context().close()
+}
+
+// Only this isolated test page has a trusted reader. Exercise the same controller
+// and React ticket as the release, without shipping a fixture or a test switch.
+async function verifiedTicket() {
+  const { job, witnesses } = buildTree(initial)
+  const w = witnesses[0]
+  const room = structuredClone(checking.room)
+  room.pins.handle = initial.handle
+  room.self.seat = w.giver
+  const letter = { ...checking.letter, can: ['check', 'hide', 'ack'],
+    recipient: { ...checking.letter.recipient, seat: w.receiver } }
+  const signature = '1'.repeat(64)
+  const memo = { ...room.pins, signature, record: encodeRecord(job), finalized: true, success: true }
+  const trust = { pins: room.pins, roster: witnesses.map(row => row.giver) }
+  const script = await build({ bundle: true, write: false, jsx: 'automatic', stdin: {
+    loader: 'tsx', resolveDir: process.cwd() + '/apps/web/site', contents: `
+      import {createRoot} from 'react-dom/client'
+      import {createController} from '../controller.ts'
+      import {LetterRoom} from './Letters.tsx'
+      import {Wordmark} from './Station.tsx'
+      const root = createRoot(document.getElementById('app'))
+      const controller = createController({
+        origin: location.origin, accessToken: () => 'synthetic',
+        proof: () => ({ ...${JSON.stringify(trust)}, readMemo: () => window.testMemo }),
+        render: view => root.render(view.room && <div className="rail">
+          <header className="rail-header"><Wordmark/><span>Synthetic receipt</span></header><main>
+          <LetterRoom room={controller} view={view} host={false}/>
+        </main></div>),
+      })
+      controller.enter('${room.id}', 'player')
+    `,
+  } })
+  const context = await browser.newContext({ reducedMotion: 'reduce' })
+  const p = await context.newPage()
+  p.setDefaultTimeout(10000)
+  p.on('pageerror', e => errors.push(e.name))
+  p.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  let checks = 0
+  await p.route('**/*', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/') return route.fulfill({ contentType: 'text/html',
+      body: files.get('/index.html').replace('</head>', '<link rel="stylesheet" href="/site.css"></head>') })
+    if (path === '/site.js') return route.fulfill({ contentType: 'text/javascript', body: script.outputFiles[0].text })
+    if (files.has(path)) return route.fulfill({ body: files.get(path), contentType:
+      path.endsWith('.css') ? 'text/css' : path.endsWith('.svg') ? 'image/svg+xml' : 'font/woff2' })
+    const open = path.endsWith('/me/open'), read = path.endsWith('/me/receipt')
+    if (open) room.revision++
+    if (read) checks++
+    if (path.endsWith('/' + room.id) && checks === 3) {
+      room.revision++
+      room.activeVersion++
+    }
+    return route.fulfill({ json: { data: open ? letter : read ? { ...w, signature } : room,
+      revision: room.revision, activeVersion: read ? 1 : room.activeVersion, serverTime: room.joinBy } })
+  })
+  await p.goto('https://ticket.test/')
+  await p.evaluate(() => { window.testMemo = new Promise(() => {}) })
+  await click(p, 'Open my letter')
+  await click(p, 'Check receipt')
+  await see(p, 'Checking your receipt…')
+  assert.equal(await p.locator('[data-recipient]').count(), 0)
+  await see(p, 'The receipt check timed out. Keep shopping paused and try again.')
+  assert.equal(await p.getByRole('button', { name: /Confirm recipient|Reserve gift/ }).count(), 0)
+  await p.evaluate(memo => { window.testMemo = Promise.resolve(memo) }, memo)
+  await p.getByRole('button', { name: 'Check receipt' }).press('Enter')
+  await see(p, 'Inclusion confirmed for this assignment. This check covers your letter only.')
+  await p.getByRole('button', { name: 'Confirm recipient' }).waitFor()
+  assert.equal(await p.getByRole('button', { name: 'Reserve gift' }).count(), 0)
+  await evidence(p, 'receipt-included')
+  await click(p, 'Check receipt')
+  await see(p, 'This receipt belongs to an earlier draw. Stop shopping and check your current letter.')
+  assert.equal(await p.locator('[data-recipient]').count(), 0)
+  await p.context().close()
+}
+
 async function stationLayout(p) {
   const original = p.viewportSize()
   for (const width of [320, 390, 768, 1440]) {
@@ -674,6 +968,8 @@ async function stationLayout(p) {
   await p.setViewportSize(original)
 }
 try {
+  await receiptJourney()
+  await verifiedTicket()
   await accountJourney()
   await stationJourney()
   let failRefresh = false
@@ -753,6 +1049,7 @@ try {
   assert.equal(await spare.getByText(passenger).count(), 0)
   await click(host, 'Letters')
   await see(host, 'No private letters yet.')
+  await evidence(host, 'letters-empty')
   await click(host, 'Create')
   const players = [host]
   await click(host, 'Review terms')
@@ -784,20 +1081,117 @@ try {
     await click(host, 'Refresh')
     await see(host, i + 2 + ' players')
   }
+  const issued = []
+  for (const p of players) p.on('request', req => {
+    if (req.url().startsWith(api) && ['PUT','POST'].includes(req.method())) issued.push(new URL(req.url()).pathname.split('/').pop())
+  })
+  await evidence(host, 'carriage')
+  await host.getByRole('button', { name: 'Lock guest list' }).press('Enter')
+  await host.getByRole('dialog', { name: 'Lock the guest list?' }).waitFor()
+  await host.keyboard.press('Escape')
+  assert.equal(await host.locator(':focus').innerText(), 'Lock guest list')
+  assert.deepEqual(issued, [])
   await click(host, 'Lock guest list')
+  await click(host, 'Close admissions')
+  await see(host, '0 of 4 ready')
+  assert.ok(await host.getByRole('button', { name: 'Draw names' }).isDisabled())
+  assert.equal(await host.getByLabel('Gift wish').count(), 0)
+  await host.getByText(/First check-in/).waitFor()
+  await see(host, '120 min left')
+  lateCheckIn.add(host)
+  await click(host, 'Write my wishes')
   await see(host, 'Your wish list')
-  for (const p of players) {
-    if (p !== host) await click(p, 'Refresh')
+  await see(host, 'Check-in has passed. Everyone keeps their seat and can still confirm.')
+  await host.getByLabel('Gift wish').fill('An unfinished page')
+  await click(host, 'Home')
+  await click(host, 'Keep editing')
+  assert.equal(await host.getByLabel('Gift wish').inputValue(), 'An unfinished page')
+  await click(host, 'Back to host view')
+  await click(host, 'Discard draft')
+  await click(host, 'Write my wishes')
+  assert.equal(await host.getByLabel('Gift wish').inputValue(), '')
+  await host.getByLabel('Gift wish').fill('private@example.test')
+  await click(host, 'Save wishes')
+  await see(host, 'Leave out links, contact details and angle brackets.')
+  assert.equal(await host.locator(':focus').getAttribute('name'), 'wish')
+  assert.deepEqual(issued, ['freeze'])
+  const author = players[1]
+  for (const [i, p] of players.entries()) {
+    if (p !== host && p !== author) await click(p, 'Refresh')
     await p.getByLabel('Gift wish').fill('Tea')
     await p.getByLabel('Second idea').fill('Cocoa')
-    await click(p, 'Save and confirm')
+    if (p === host) {
+      await p.getByText('Private exclusions', { exact: true }).press('Enter')
+      assert.equal(await p.getByRole('checkbox').count(), 3)
+      for (const peer of ['Asha', 'Dev', 'Ira']) await p.getByLabel(peer, { exact: true }).check()
+      await evidence(p, 'wish-list')
+    }
+    await click(p, 'Save wishes')
+    await see(p, 'Wishes saved')
+    assert.equal(issued.filter(type => type === 'ready').length, i)
+    assert.equal(await p.getByLabel('Gift wish').count(), 0)
+    assert.equal(await p.locator('[role=status], [role=alert], [aria-live]').filter({ hasText: /Tea|Cocoa|Asha|Dev|Ira/ }).count(), 0)
+    if (p === host) {
+      await evidence(p, 'saved')
+      await p.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await p.getByText('Wishes saved').waitFor({ state: 'detached' })
+      assert.equal(await p.getByText('Cocoa').count(), 0)
+      await p.evaluate(() => {
+        delete document.hidden
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await see(p, 'Your wish list')
+      assert.equal(await p.getByLabel('Second idea').inputValue(), 'Cocoa')
+      assert.equal(await p.getByRole('button', { name: 'Confirm I’m ready' }).count(), 0)
+      await click(p, 'Save wishes')
+      await see(p, 'Wishes saved')
+      await click(author, 'Refresh')
+      await author.getByLabel('Gift wish').fill('Keep this draft')
+    }
+    await p.getByRole('button', { name: 'Confirm I’m ready' }).press('Enter')
     await see(p, 'You’re ready')
+    assert.equal(await p.getByText('Cocoa', { exact: true }).count(), 0)
+    if (p === host) {
+      await see(host, '1 of 4 ready')
+      // A different player confirmed while this tab was writing.
+      await click(author, 'Save wishes')
+      await author.getByRole('alert').filter({ hasText: /room changed/ }).waitFor()
+      assert.equal(await author.getByLabel('Gift wish').inputValue(), 'Keep this draft')
+      assert.equal(issued.filter(type => type === 'card').length, 2)
+      await evidence(host, 'waiting')
+    }
   }
   await click(host, 'Refresh')
+  await see(host, '4 of 4 ready')
   await click(host, 'Draw names')
+  await click(host, 'Confirm draw')
+  await see(host, 'A draw isn’t possible yet.')
+  assert.doesNotMatch(await host.getByRole('alert').innerText(), /Asha|Dev|Ira|Cocoa/)
+  assert.equal(issued.filter(type => type === 'draw').length, 1)
+  await click(host, 'Edit wishes')
+  await host.getByText('Private exclusions', { exact: true }).press('Enter')
+  assert.equal(await host.locator('input:checked').count(), 3)
+  for (const peer of ['Asha', 'Dev', 'Ira']) await host.getByLabel(peer, { exact: true }).uncheck()
+  await click(host, 'Save wishes')
+  await see(host, '3 of 4 ready')
+  await click(host, 'Confirm I’m ready')
+  await click(host, 'Draw names')
+  await evidence(host, 'draw')
+  loseReply.add(host)
+  await click(host, 'Confirm draw')
+  await see(host, 'Check the room before trying again.')
+  await click(host, 'Refresh room')
+  await host.getByRole('button', { name: 'Open my letter' }).waitFor()
+  assert.equal(issued.filter(type => type === 'draw').length, 2)
   await click(host, 'Letters')
-  await click(host, 'Winter gift club · active')
-  await see(host, 'Server-only draw · no blockchain receipt')
+  await see(host, 'Winter gift club')
+  assert.doesNotMatch(await host.locator('main').textContent(), /Cocoa|Asha|Dev|Ira/)
+  await evidence(host, 'letters')
+  await host.getByRole('button', { name: /Winter gift club/ }).press('Enter')
+  await privateTicket(host)
   await click(host, 'Open my letter')
   await see(host, 'Cocoa')
   await click(host, `Passenger pass: ${passenger}`)
@@ -851,6 +1245,8 @@ try {
   await see(host, 'Organiser only')
   await click(host, 'Create room')
   await see(host, '0 players')
+  assert.equal(await host.getByRole('button', { name: 'Write my wishes' }).count(), 0)
+  assert.ok(await host.getByRole('button', { name: 'Lock guest list' }).isDisabled())
   await host.getByLabel('Verified email').fill('ira@example.test')
   await click(host, 'Create invitation')
   await host.getByRole('button', { name: /Revoke invitation/ }).click()

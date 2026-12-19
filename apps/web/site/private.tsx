@@ -1,9 +1,11 @@
-import { useState, type FormEvent, type ComponentType } from 'react'
+import { useEffect, useState, type FormEvent, type ComponentType } from 'react'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
 import { Timetable } from './Booking.tsx'
 import { Report } from './Account.tsx'
+import { Carriage } from './Carriage.tsx'
+import { LetterRoom, LetterList } from './Letters.tsx'
 export function privateScreens({
   desk,
   room,
@@ -11,6 +13,7 @@ export function privateScreens({
   isHost,
   Invitations,
   clearInvite,
+  onWishEdit,
 }: {
   desk: ReturnType<typeof createEntryController>
   room: ReturnType<typeof createController>
@@ -18,26 +21,14 @@ export function privateScreens({
   isHost: () => boolean
   Invitations: ComponentType
   clearInvite: () => void
+  onWishEdit?: (changed: boolean) => void
 }) {
   function form(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     return new FormData(e.currentTarget)
   }
   function Letters({ entry, select }: { entry: EntryView; select: (id: string) => void }) {
-    const letters = entry.rooms?.filter((r) => r.role !== 'non-playing-host' && r.activeVersion !== null)
-    return (
-      <>
-        <h1>Letters</h1>
-        <p>Open a room to reveal your recipient privately. Shopping stays paused during a repair.</p>
-        {letters?.length === 0 && !entry.nextCursor && <p>No private letters yet.</p>}
-        {letters?.map((r) => (
-          <Button key={r.id} onClick={() => select(r.id)}>
-            {r.title} · {r.phase}
-          </Button>
-        ))}
-        {entry.nextCursor && <Button onClick={() => desk.resume(true)}>More rooms</Button>}
-      </>
-    )
+    return <LetterList entry={entry} select={select} resume={desk.resume}/>
   }
 
   function Withdrawal() {
@@ -52,260 +43,13 @@ export function privateScreens({
     )
   }
 
-  function Wishes({ done }: { done: () => void }) {
-    const r = read().room!
-    const host = isHost(),
-      id = r.id
-    if (r.role !== 'participant') return null
-    return (
-      <form
-        onSubmit={async (e) => {
-          const data = form(e)
-          const wish = data
-            .getAll('wish')
-            .map((x) => String(x).trim())
-            .filter(Boolean)
-          await room.act({
-            type: 'saveCard',
-            revision: r.revision,
-            draft: { wish, avoidSeatIds: data.getAll('avoid').map(String) },
-          })
-          const saved = read()
-          if (saved.room && !saved.error && saved.room.revision > r.revision)
-            await room.act({ type: 'ready', revision: saved.room.revision, consent: true })
-          if (read().room?.self.ready) done()
-          if (host && read().room?.self.ready) await room.enter(id, 'host')
-        }}
-      >
-        <h2>Your wish list</h2>
-        <label>
-          Gift wish
-          <input
-            name="wish"
-            maxLength={100}
-            defaultValue={r.ownDraft?.wish[0]}
-            placeholder="Something you’d like to receive"
-          />
-        </label>
-        <label>
-          Second idea
-          <input name="wish" maxLength={100} defaultValue={r.ownDraft?.wish[1]} />
-        </label>
-        <label>
-          Third idea
-          <input name="wish" maxLength={100} defaultValue={r.ownDraft?.wish[2]} />
-        </label>
-        <details>
-          <summary>Private exclusions</summary>
-          <p>Don’t pair me in either direction with</p>
-          {r.roster?.map((p) => (
-            <label key={p.seat}>
-              <input
-                type="checkbox"
-                name="avoid"
-                value={p.seat}
-                defaultChecked={r.ownDraft?.avoidSeatIds.includes(p.seat)}
-              />{' '}
-              {p.display}
-            </label>
-          ))}
-        </details>
-        <p>Confirm that you’re ready to take part on these terms.</p>
-        <Button type="submit">Save and confirm</Button>
-      </form>
-    )
-  }
-
-  function Exchange() {
-    const r = read().room!
-    const host = isHost(),
-      id = r.id
-    const l = read().letter
-    const revision = r.revision
-    const incoming = r.role === 'participant' && r.incoming
-    return (
-      <>
-        {r.self.notice?.type === 'CHECK_AGAIN' && (
-          <p role="status">Your assignment changed. Check your new letter before buying.</p>
-        )}
-        {!l ? (
-          <Button onClick={() => room.act({ type: 'open', revision })}>Open my letter</Button>
-        ) : (
-          <section className="ticket">
-            <p className="kicker">Your private recipient</p>
-            <h2>{l.recipient.display}</h2>
-            {l.recipient.wish.map((w) => (
-              <p key={w}>{w}</p>
-            ))}
-            <p role="status">{l.progress === 'sent' ? 'Gift sent' : 'Gift status · ' + l.progress}</p>
-            {r.mode !== 'server-only' && <p role="status">Receipt · {l.verification}</p>}
-            {l.can.includes('check') && (
-              <Button
-                onClick={() =>
-                  room.act({ type: 'check', revision, version: l.version, assignmentId: l.assignmentId })
-                }
-              >
-                Check receipt
-              </Button>
-            )}
-            {read().canOrder ? (
-              <p role="status">Reserved. You can order this gift now.</p>
-            ) : (
-              !['bought', 'sent'].includes(l.progress) && (
-                <p>Wait for a confirmed reservation before ordering.</p>
-              )
-            )}
-            <div className="row">
-              {(['ack', 'reserve', 'bought', 'sent'] as const).map(
-                (type, i) =>
-                  l.can.includes(type) && (
-                    <Button
-                      key={type}
-                      onClick={() =>
-                        room.act({ type, revision, version: l.version, assignmentId: l.assignmentId })
-                      }
-                    >
-                      {['Confirm recipient', 'Reserve gift', 'Mark bought', 'Mark sent'][i]}
-                    </Button>
-                  ),
-              )}
-              <Button variant="secondary" onClick={room.hide}>
-                Hide letter
-              </Button>
-            </div>
-          </section>
-        )}
-        {incoming ? (
-          <Button onClick={() => room.act({ type: 'received', revision, ...incoming })}>
-            Confirm delivery
-          </Button>
-        ) : (
-          host && (
-            <Button variant="secondary" onClick={() => room.act({ type: 'checkIncoming', revision })}>
-              Check delivery
-            </Button>
-          )
-        )}
-      </>
-    )
-  }
-
-  function Room() {
+  function Safety() {
     const [leaving, setLeaving] = useState(false)
-    const [editing, setEditing] = useState(false)
     const r = read().room!
-    const host = isHost(),
-      id = r.id
-    const { active, ready } = r.summary
-    const confirm = r.phase === 'confirming'
+    const host = isHost()
     const revision = r.revision
     return (
-      <>
-        <p className="kicker">{r.activeVersion ? 'Draw ' + r.activeVersion : 'Private exchange'}</p>
-        <h1>{r.title}</h1>
-        <p>
-          ₹{r.budgetINR} including shipping · {r.giftMode} ·{' '}
-          {r.role === 'non-playing-host' ? 'Organiser' : host ? 'Host and player' : 'Player'}
-        </p>
-        <details>
-          <summary>Schedule and draw details</summary>
-          <Timetable terms={r}/>
-          <p>Room terms are fixed. Everyone confirms after the guest list locks.</p>
-        </details>
-        <p>
-          {r.mode === 'server-only'
-            ? 'Server-only draw · no blockchain receipt'
-            : 'Devnet draw · check your letter before ordering'}
-        </p>
-        {read().verification && <p role="status">Receipt status · {read().verification}</p>}
-        {r.self.notice?.type === 'UNCHANGED' && (
-          <p role="status">Your recipient stayed the same after the repair.</p>
-        )}
-        <div className="row">
-          <strong>{active} {active === 1 ? 'player' : 'players'}</strong>
-          {confirm && <strong>{ready} ready</strong>}
-          <Button variant="secondary" onClick={() => { clearInvite(); void room.refresh() }}>
-            Refresh
-          </Button>
-        </div>
-        {r.role !== 'participant' && r.readiness && (
-          <ul>
-            {r.readiness.map((p) => (
-              <li key={p.seat}>
-                {p.display}
-                {p.ready ? ' · Ready' : ''}
-              </li>
-            ))}
-          </ul>
-        )}
-        {r.phase === 'open' &&
-          (host ? (
-            <>
-              <Invitations />
-              <p>
-                Lock the list once everyone has joined. Unused invitations will expire. Everyone then has two
-                hours to confirm.
-              </p>
-              <Button
-                variant="wax"
-                disabled={active < 4}
-                onClick={async () => {
-                  clearInvite()
-                  await room.act({ type: 'freeze', revision })
-                  if (r.role !== 'non-playing-host' && read().room?.phase === 'confirming')
-                    await room.enter(id, 'player')
-                }}
-              >
-                Lock guest list
-              </Button>
-            </>
-          ) : (
-            <>
-              <h2>Waiting for the host</h2>
-              <p>The host can lock the list once everyone has joined.</p>
-            </>
-          ))}
-        {confirm &&
-          (r.role === 'non-playing-host' ||
-          (r.self.ready && !editing && !(host && r.role === 'participant')) ? (
-            <>
-              <h2>{r.role === 'non-playing-host' ? 'Organiser' : 'You’re ready'}</h2>
-              <p>Everyone must confirm their wish list before the host can draw.</p>
-              {r.role !== 'non-playing-host' && (
-                <Button
-                  variant="secondary"
-                  onClick={() => (host ? room.enter(id, 'player') : setEditing(true))}
-                >
-                  Edit wishes
-                </Button>
-              )}
-              {host && (
-                <Button
-                  disabled={active !== ready}
-                  onClick={async () => {
-                    await room.act({ type: 'draw', revision })
-                    if (r.role !== 'non-playing-host' && read().room?.activeVersion)
-                      await room.enter(id, 'player')
-                  }}
-                >
-                  Draw names
-                </Button>
-              )}
-            </>
-          ) : r.role === 'participant' ? (
-            <Wishes done={() => setEditing(false)} />
-          ) : (
-            <Button onClick={() => room.enter(id, 'player')}>Write my wish list</Button>
-          ))}
-        {r.phase === 'active' &&
-          (r.role === 'non-playing-host' ? (
-            <p>Draw complete. Only players can open letters.</p>
-          ) : (
-            <Exchange />
-          ))}
-        {r.phase === 'hold' && <h2>Shopping paused. A safe repair isn’t available.</h2>}
-        {['repairing', 'pending'].includes(r.phase) && <h2>Updating the draw. Please wait before buying.</h2>}
-        {r.phase === 'closed' && <h2>Exchange complete</h2>}
+      <div className="room-safety">
         {!['closed', 'expired'].includes(r.phase) && r.can.some((x) => x === 'leave') && (
           <>
             {!leaving ? (
@@ -345,7 +89,53 @@ export function privateScreens({
           </>
         )}
         {r.can.some(x => x === 'report') && <Report key={revision} room={room} view={read()}/>}
+      </div>
+    )
+  }
 
+  function Room() {
+    const r = read().room!
+    // A draw can activate during a poll or a read-only retry, as well as on a successful POST.
+    const switchRole = r.phase === 'active' && r.role === 'playing-host'
+    useEffect(() => {
+      if (switchRole) void room.enter(r.id, 'player')
+    }, [r.id, switchRole])
+    if (switchRole) return <p role="status">Checking your seat…</p>
+    if (r.phase === 'open' || r.phase === 'confirming')
+      return <Carriage key={`${r.id}:${r.epoch}:${r.role}`} room={room} read={read} host={isHost()}
+        Invitations={Invitations} clearInvite={clearInvite} onWishEdit={onWishEdit}><Safety key={r.revision}/></Carriage>
+    if (r.phase === 'active')
+      return <LetterRoom room={room} view={read()} host={isHost()}><Safety key={r.revision}/></LetterRoom>
+    const { active } = r.summary
+    return (
+      <>
+        <p className="kicker">{r.activeVersion ? 'Draw ' + r.activeVersion : 'Private exchange'}</p>
+        <h1>{r.title}</h1>
+        <p>
+          ₹{r.budgetINR} including shipping · {r.giftMode} ·{' '}
+          {r.role === 'non-playing-host' ? 'Organiser' : isHost() ? 'Host and player' : 'Player'}
+        </p>
+        <details>
+          <summary>Schedule and draw details</summary>
+          <Timetable terms={r}/>
+        </details>
+        <p>
+          {r.mode === 'server-only'
+            ? 'Server-only draw · no blockchain receipt'
+            : 'Devnet draw · check your letter before ordering'}
+        </p>
+        {read().verification && <p role="status">Receipt status · {read().verification}</p>}
+        {r.self.notice?.type === 'UNCHANGED' && (
+          <p role="status">Your recipient stayed the same after the repair.</p>
+        )}
+        <div className="row">
+          <strong>{active} {active === 1 ? 'player' : 'players'}</strong>
+          <Button variant="secondary" onClick={() => { clearInvite(); void room.refresh() }}>Refresh</Button>
+        </div>
+        {r.phase === 'hold' && <h2>Shopping paused. A safe repair isn’t available.</h2>}
+        {['repairing', 'pending'].includes(r.phase) && <h2>Updating the draw. Please wait before buying.</h2>}
+        {r.phase === 'closed' && <h2>Exchange complete</h2>}
+        <Safety key={r.revision}/>
         {r.phase === 'expired' && <h2>Room expired</h2>}
       </>
     )

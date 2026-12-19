@@ -203,8 +203,8 @@
 .rail-confirm form { display: block }
 .rail-confirm .dropdown { margin: 1rem 0 }
 .rail-confirm .dropdown label { font-weight: 700 }
-.rail-confirm .row { align-items: center; gap: .35rem }
-.rail-confirm .row button { margin-inline-end: .1rem }
+.rail-confirm .row { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem }
+.rail .rail-confirm .row button { margin: 0 }
 .rail .purchase-question {
   display: flex;
   flex-wrap: wrap;
