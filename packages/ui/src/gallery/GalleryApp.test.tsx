@@ -272,4 +272,50 @@ describe('GalleryApp', () => {
     expect(screen.queryByText('sparrow@postbox.example')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  it('switches cleanly across U9 local prompt fixtures and wires consent, choice, hide, hidden-entry report, and case review flows', async () => {
+    const user = userEvent.setup();
+    const { container } = render(<GalleryApp />);
+
+    await selectFixture(user, 'U9 · Missing board');
+    expect(screen.getByRole('heading', { level: 1, name: 'Winter Postcard Pilot' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Prompt board unavailable' })).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByRole('checkbox', { name: /Opt in to preset room prompts/i }));
+    expect(screen.getByRole('heading', { level: 2, name: 'No preset answers yet' })).toBeInTheDocument();
+    expect(screen.getByText(/promptConsent \(accepted\)/)).toBeInTheDocument();
+
+    await selectFixture(user, 'U9 · Active board');
+    await user.click(screen.getByRole('button', { name: 'Hide answer from CedarOwl' }));
+    expect(screen.getByText(/hidePrompt \(1101\)/)).toBeInTheDocument();
+
+    const hiddenReportBtn = screen.getByRole('button', {
+      name: 'Report hidden answer 11111111-1111-4111-8111-111111111103',
+    });
+    await user.click(hiddenReportBtn);
+    expect(screen.getByRole('dialog', { name: 'Report preset prompt answer' })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(hiddenReportBtn).toHaveFocus();
+
+    await user.click(hiddenReportBtn);
+    await user.click(screen.getByRole('radio', { name: 'Harassment' }));
+    await user.click(screen.getByRole('button', { name: 'Send private report' }));
+    expect(screen.getByText('SLG-••••-9P4M')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Done' }));
+    expect(hiddenReportBtn).toHaveFocus();
+
+    await selectFixture(user, 'U9 · Forbidden role');
+    expect(screen.getByText(/Review restricted:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U9 · Missing reason');
+    expect(screen.getByText(/Reason required:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await selectFixture(user, 'U9 · Refresh conflict');
+    expect(screen.getByText(/Refresh needed:/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
 });
