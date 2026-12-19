@@ -258,7 +258,7 @@ function App() {
         if (next) setPass(next)
         edit(false)
       }}/>}
-      {discover ? <Directory role={!me ? 'reviewer' : host ? 'host' : 'member'} send={command => send(new Request(origin + '/v1/postcards', {
+      {discover ? !editing && <Directory role={!me ? 'reviewer' : host ? 'host' : 'member'} send={command => send(new Request(origin + '/v1/postcards', {
         method: command ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
         body: JSON.stringify(command),
       }))}/> : current === 'home' ? (

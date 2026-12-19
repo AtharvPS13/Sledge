@@ -172,7 +172,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       for (const k of ['authorization', 'content-type', 'if-match', 'idempotency-key'])
         if (req.headers()[k]) h[k] = req.headers()[k]
       assert.ok(h.authorization === 'Bearer ' + access)
-      if (path !== '/v1/me/pass' && await intercept?.(url, reply, req)) return
+      if (path === '/v1/me/pass' ? await provider.pass?.(reply, req) : await intercept?.(url, reply, req)) return
       assert.ok(path !== '/v1/me' || req.method() !== 'DELETE', 'account deletion requires a synthetic reply')
       const res = await fetch(local + path + url.search, {
         headers: h,
@@ -220,6 +220,41 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
   assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length))
   assert.equal(transient.size, 0)
   return p
+}
+
+async function passPrivacy() {
+  const pass = { name: 'Rowan', portrait: 'Snowy owl', scarf: 'Plum', hat: 'Classic', sky: 'Frost',
+    glasses: 'Natural', knit: 'Solid', changes: 0, revision: 1 }
+  const card = { id: 'club', theme: 'Books', revision: 1, status: 'Sending', state: 'Approved',
+    count: 4, version: 1, peers: [], appeals: [] }
+  const p = await session(7, async (url, reply, req) => {
+    if (url.pathname === '/v1/me/rooms') await reply({ data: [], nextCursor: null })
+    else if (url.pathname === '/v1/postcards')
+      await reply([req.method() === 'POST' ? { ...card, recipient: 'Golden Fox', style: 'Pines' } : card])
+    else throw Error('Unexpected account request')
+    return true
+  }, undefined, 'saved', {
+    pass: async (reply, req) => {
+      if (req.method() === 'GET') await reply({ pass, club: 'member' })
+      else await reply({ error: { code: 'UNAUTHENTICATED' } }, 401)
+      return true
+    },
+  })
+  await click(p, 'Discover')
+  await click(p, 'Open postcard club')
+  await click(p, 'The Midnight Readers')
+  await click(p, 'Open assignment')
+  await see(p, 'For Golden Fox')
+  await click(p, 'Passenger pass: Rowan')
+  await p.getByRole('dialog').waitFor()
+  assert.equal(await p.locator('[data-assignment]').count(), 0)
+  await p.keyboard.press('Escape')
+  await see(p, 'Open assignment')
+  await click(p, 'Passenger pass: Rowan')
+  await click(p, 'Save pass')
+  await see(p, 'Session expired. Sign in again.')
+  assert.equal(await p.locator('.pass-badge, .directory, .pass-dialog').count(), 0)
+  await p.context().close()
 }
 
 const passenger = 'तारा 林'
@@ -1223,6 +1258,7 @@ try {
   await verifiedTicket()
   await testLiveries(session)
   await accountJourney()
+  await passPrivacy()
   await stationJourney()
   let failRefresh = false
   const reports = []

@@ -164,19 +164,26 @@ async function boot() {
   function clearInvite() {
     link = ''
   }
-  const loadAccount = passengerService(apiOrigin, auth.accessToken, resilientFetch)
+  let passenger: Pass | undefined
+  let editor: 'welcome' | 'edit' | undefined
+  async function accountFetch(input: Request | string, options?: RequestInit) {
+    const response = await resilientFetch(input, options)
+    if (response.status === 401) expire()
+    return response
+  }
+  const loadAccount = passengerService(apiOrigin, auth.accessToken, accountFetch)
   const profile = await loadAccount().catch(() => undefined)
-  let passenger: Pass | undefined = profile?.pass ?? undefined
+  if (stopped) return
+  passenger = profile?.pass ?? undefined
   const club = profile?.club
   let postcards = false
   function sendPostcard(command?: object) {
-    return resilientFetch(apiOrigin + '/v1/postcards', {
+    return accountFetch(apiOrigin + '/v1/postcards', {
       method: command ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
       headers: { authorization: 'Bearer ' + auth.accessToken(), 'content-type': 'application/json' },
       body: JSON.stringify(command),
     })
   }
-  let editor: 'welcome' | 'edit' | undefined
   function clearPass() {
     passenger = undefined
     editor = undefined
@@ -436,7 +443,7 @@ async function boot() {
           ) : screen === 'discover' ? (
             club && postcards ? <>
               <button className="club-switch" onClick={() => home('discover')}>Private exchange themes</button>
-              <Directory role={club} send={sendPostcard}/>
+              {!editor && <Directory role={club} send={sendPostcard}/>}
             </> : <Discover draft={theme => home('create', theme)}
               joinClub={club ? () => { replace('/'); postcards = true; paint() } : undefined}/>
 

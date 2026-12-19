@@ -1,8 +1,8 @@
 # B2 room transaction boundary
 
-## B12 · Preset prompts in the disposable postcard pilot
+## B12 · Preset prompts in the postcard club
 
-Only the synthetic local pilot configures `/v1/postcards`. Keep the hosted handler off. No real admission, personal data, live moderation, deployment or retention policy is authorised. A configured test reviewer list does not establish live duty coverage.
+The local rehearsal and the configured staging demo use `/v1/postcards`. Club roles come from server configuration. A disabled reviewer no longer counts toward the required two independent stewards. A configured demo account does not establish live duty coverage.
 
 Use the existing authenticated POST envelope with `id`, current `revision` and the following exact fields. Refresh the directory on stale revisions. Seat approval alone never opts someone in.
 
@@ -70,6 +70,8 @@ The existing Room transactions workflow runs `npm --prefix services/api/rooms ru
 `createPrivacyService(client, TableName, { stewards })` defaults to no case readers. Configure the steward subject allowlist from trusted server configuration only. A current enabled member can report the room or a currently permitted letter with `{reason,contentRef}`; only whitelisted categories are accepted, with five reports/hour and UUID/revision idempotency. No free-text summary, subject or wish content is stored in the case. Case reads require an exact case reference and a live configured steward identity; the response exposes only category, scope, creation time and reference. Cases expire after 30 days.
 
 For account removal, pass a principal from `auth.freshPrincipal(header)` (signed Cognito `auth_time` within five minutes) to `disable(principal,{confirm:true,untrackedPurchase:boolean})`. Disabling the profile and queuing cleanup are atomic. A still-valid token cannot restore access. The internal worker calls `sweepAccounts(cursor?)`, or `purgeAccount(subject)` for one job, repeatedly; each job checkpoints a page of at most 25 table rows, including historical seats whose pointers were removed. Active exits reuse B6 fencing and preserve protected gifts. Identifying seat fields, account pointers and command rows are removed. Keep the minimal disabled profile tombstone, including `providerDeletionPending`; actual Cognito account removal requires the authorised identity-provider process. Do not enable a deleted profile. A worker must resume pages until complete; the proposed 24-hour cleanup target requires scheduling and monitoring in #33. The service does not claim deletion of provider, backups or immutable settlement metadata.
+
+Postcard cleanup removes the player’s application, preferences, posts, exclusions, draw links and deliveries. Open rooms stay open unless their host leaves, in which case they are unlisted. A locked exchange goes on hold when an active member is removed. Completed rooms stay complete. Reports and decisions retain their safety effect without identifying the removed account. The worker removes only that account’s block pairs after all room pages have been processed. A concurrent room or block update causes a retry from the last checkpoint.
 
 Internal `sweepExpired(cursor?)` explicitly deletes expired API items and stale navigation pointers in bounded pages; run until the cursor is exhausted, then restart on the next schedule. TTL remains a backstop. Private reads independently enforce expiry. Publisher rows and disabled profiles are excluded. No new IAM permissions or infrastructure are deployed in B7. Existing room and auth CI cover the service boundaries against DynamoDB Local and synthetic signed tokens.
 
