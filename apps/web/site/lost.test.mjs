@@ -69,6 +69,23 @@ async function play(page, local) {
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await text(page, 'Game paused')
   await evidence(page, 'santa-run')
+  // A browser frame can be timestamped just before the input that requested it.
+  const restart = await page.evaluate(() => {
+    const request = window.requestAnimationFrame
+    let step
+    window.requestAnimationFrame = callback => { step = callback; return 0 }
+    try {
+      const earlier = performance.now() - 8
+      document.getElementById('restart').click()
+      document.getElementById('jump').click()
+      step(earlier)
+      const distance = document.getElementById('distance').textContent
+      step(performance.now() + 16)
+      document.getElementById('pause').click()
+      return [distance, document.getElementById('sledge').classList.contains('airborne')]
+    } finally { window.requestAnimationFrame = request }
+  })
+  assert.deepEqual(restart, ['0 m', true])
   await button(page, 'Restart').click()
   await page.waitForFunction(() => document.querySelector('#score').textContent !== '0 / 18', null, { timeout: 7000 })
   const score = await page.locator('#score').textContent()

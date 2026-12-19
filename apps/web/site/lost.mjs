@@ -86,6 +86,11 @@ function controls() {
 }
 function tick(now) {
   if (!running()) return
+  // A frame stamped before resume must not move the sleigh or consume a queued jump.
+  if (now <= last) {
+    frame = requestAnimationFrame(tick)
+    return
+  }
   const dt = Math.min((now - last) / 1000, .04)
   last = now
   speed = Math.max(180, Math.min(310, speed + (slope(x) * 230 + (242 - speed) * .8) * dt))
