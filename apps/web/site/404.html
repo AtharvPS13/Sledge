@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/lost.css">
   <script type="module" src="/lost.js"></script>
 </head>
-<body>
+<body class="lost">
   <header>
     <span translate="no"><svg viewBox="0 0 88 62" aria-hidden="true" fill="currentColor">
         <path class="north-star" d="M44 0Q46 16 59 18Q46 20 44 34Q42 20 29 18Q42 16 44 0"/>
@@ -24,36 +24,18 @@
     <div id="directions">
       <p class="sign">Alpine Express · 404</p>
       <h1>Page not found</h1>
-      <p>There’s no stop here. Head back to the station or take the long way down.</p>
-      <button id="start" hidden>Ride with Santa</button>
+      <p>There’s no stop here. Head back to the station or race the mail train down the mountain.</p>
+      <button type="button" data-alpine-launch hidden>Race the Alpine Express</button>
     </div>
-    <section id="game" hidden aria-label="The midnight run">
-      <div class="tally">
-        <strong id="distance"></strong>
-        <progress value="0" max="404" aria-label="Metres travelled"></progress>
-        <span aria-label="Stars">✦ <span id="score"></span></span>
-      </div>
-      <p id="result" role="status"></p>
-      <div class="actions" role="group" aria-label="Ride controls">
-        <button id="jump">Jump</button>
-        <button id="glide" hidden>Glide</button>
-        <button id="pause">Pause</button>
-        <button id="restart">Restart</button>
-        <button id="exit">Exit game</button>
-      </div>
-    </section>
-    <svg class="pass" viewBox="0 0 1000 500" role="img" aria-label="Santa rides a red sledge down a snowy mountain above the village.">
+    <svg class="pass" viewBox="0 0 640 508" role="img" aria-label="The Alpine Express crosses a snowy viaduct as a rider races downhill.">
       <defs>
         <linearGradient id="sky" x2="0" y2="1">
-          <stop stop-color="#132d59"/><stop offset=".33" stop-color="#78afea"/>
-          <stop offset=".56" stop-color="#fff2db"/><stop offset=".76" stop-color="#ffe1a5"/>
-        </linearGradient>
-        <linearGradient id="powder" x2=".2" y2="1">
-          <stop stop-color="#f7fbff"/><stop offset=".45" stop-color="#cfe8ff"/><stop offset="1" stop-color="#b4cef5"/>
+          <stop stop-color="#132d59"/><stop offset=".48" stop-color="#689add"/>
+          <stop offset=".85" stop-color="#ffa66e"/>
         </linearGradient>
         <path id="star" d="M0-11Q1-1 8 0 1 1 0 11-1 1-8 0-1-1 0-11" fill="#ffdf99"/>
         <g id="fir">
-          <path fill="#132d59" d="M0-236-48-132l23-8-40 75 25-9-38 73Q0 15 78-1L40-74l25 9-40-75 23 8Z"/>
+          <path fill="#142f62" d="M0-236-48-132l23-8-40 75 25-9-38 73Q0 15 78-1L40-74l25 9-40-75 23 8Z"/>
           <path fill="#cfe8ff" d="m0-236-39 88 22-14 15 7 11-14 19 8-24-43 1 24-12-13-6 9Zm-31 110-25 47 38-15 21 7 11-13 25 7-18-27-15 13-20-9Zm-15 66-19 44 44-19 21 10 16-18 33 11-14-16-21-6-14 10-23-6Z"/>
         </g>
         <g id="chalet">
@@ -61,56 +43,69 @@
           <path stroke="#321e28" stroke-width="7" fill="none" d="m-41-42 41-34 41 34"/>
           <path stroke="#fff0ce" stroke-width="9" fill="none" stroke-linejoin="round" d="m-46-45 46-37 46 37"/>
           <path fill="#ffc574" d="M-23-33h11v15h-11zm34 0h11v15H11Z"/>
-          <path fill="#132d59" d="M-6-24H6V0H-6Z"/>
+          <path fill="#112c54" d="M-6-24H6V0H-6Z"/>
         </g>
-        <g id="ridge">
-          <path fill="#82a8d8" d="M0 257 92 177l50 37 120-102 92 98 30-23 81 63 92-82 39 27 123-88 104 104 32-16 64 45 81 17v195H0Z"/>
-          <path fill="#3767ad" d="m92 177 50 37 120-102-24 106 117 72-158 14Zm465-9 39 27 123-88-22 142 124 75-219 7Z"/>
-          <path fill="#ffe5bc" d="m54 210 38-33 50 37-47-23-3 17-12-15zm88 4 120-102 92 98-73-64 17 36-24-9-22-29-43 66 8-39-30 36 5-17zm342 19 73-65 39 27-36-14 7 26-17-18zm112-38 123-88 104 104-99-79 21 43-34-29-14 36 3-31-57 47 20-36Z"/>
-          <path fill="#1d3e78" d="M0 277 86 232l69 35 81-38 41 19 118-86 44 39 24-7 82 75 43-22 44 22 97-58 28 21 102-103 65 96 76 52v130H0Z"/>
-          <path fill="#3767ad" d="m277 248 118-86-25 85-28 28 13-29-54 39Zm480-16 102-103-32 99-35 18 26-55Z"/>
-          <path fill="#f7bf9a" d="m319 217 76-55 44 39 24-7 45 41-46-29-14 15-9-15-24-13 7 23-28-40-6 21-7-9zm438 15 102-103 49 72-48-51-5 37-12-18-25 41 5-28Z"/>
+        <g id="coach">
+          <path fill="#892139" d="M0 0h109v50H0z"/>
+          <path fill="#e04430" d="M0 4h109v32H0z"/>
+          <path fill="#ffd369" d="M6 9h15v20H6zm21 0h15v20H27zm21 0h15v20H48zm21 0h15v20H69zm21 0h13v20H90zM0 36h109v3H0Z"/>
+          <path fill="#182539" d="M-3-5h115v10H-3zM8 47h20v9H8zm75 0h19v9H83z"/>
+          <path stroke="#ffefcf" stroke-width="5" d="M-1-6h111"/>
         </g>
-        <g id="village">
-          <path fill="#112e42" d="M0 301q121-32 254 12T519 296q156-58 282-15t199 20v157H0Z"/>
-          <path fill="#65899a" d="M0 339q125-34 267 5t252-12q151-59 290-17t191 24v95H0Z"/>
-          <use href="#chalet" transform="translate(51 337) scale(.49)"/>
-          <use href="#fir" transform="translate(89 348) scale(.38)"/>
-          <use href="#chalet" transform="translate(132 333) scale(.65)"/>
-          <use href="#chalet" transform="translate(178 340) scale(.44)"/>
-          <use href="#fir" transform="translate(349 379) scale(.48)"/>
-          <use href="#fir" transform="translate(394 388) scale(.34)"/>
-          <use href="#chalet" transform="translate(576 329) scale(.52)"/>
-          <use href="#chalet" transform="translate(631 324) scale(.81)"/>
-          <use href="#chalet" transform="translate(677 322) scale(.39)"/>
-          <use href="#fir" transform="translate(716 332) scale(.51)"/>
-          <use href="#fir" transform="translate(753 341) scale(.35)"/>
-          <use href="#fir" transform="translate(885 370) scale(.82)"/>
-          <use href="#fir" transform="translate(931 370) scale(.6)"/>
-          <path fill="#14354a" d="M0 374q251 41 507-15t493 15v126H0Z"/>
-        </g>
-        <g id="spark">
-          <circle r="16" fill="#92351d" stroke="#ffcb63" stroke-width="2"/>
-          <use href="#star"/>
+        <g id="bridge"><path d="M0 110V0h126v110h-16V74a47 47 0 0 0-94 0v36z" fill="#2f435c"/>
+          <path fill="none" d="M14 108V74a49 49 0 0 1 98 0v34" stroke="#6693d6" stroke-width="7"/>
         </g>
       </defs>
-      <path fill="url(#sky)" d="M0 0h1000v500H0Z"/>
-      <g id="sun">
-        <circle cx="670" cy="175" r="136" fill="#ffc386" opacity=".09"/>
-        <circle cx="670" cy="175" r="105" fill="#ffc386" opacity=".17"/>
-        <circle cx="670" cy="175" r="84" fill="#ffedb6"/>
-        <path fill="#ffdfac" d="M404 154q45-4 66-10 30-13 67 1l91 9zm260-35 56-5q28-12 50 0l57 5z"/>
+      <g id="winter-pass">
+        <path fill="url(#sky)" d="M0 0h640v430H0Z"/>
+        <circle cx="138" cy="171" r="111" fill="#ffce83" opacity=".11"/>
+        <circle cx="138" cy="171" r="85" fill="#ffdfa4"/>
+        <path fill="#fff1cf" opacity=".64" d="M0 144q52-3 69-9 29-13 65 5l61 4Zm402 80 55-6q40-19 60 0l56 6Z"/>
+        <use href="#star" x="265" y="78"/><use href="#star" x="575" y="121"/>
+        <use href="#star" x="55" y="60"/><use href="#star" x="391" y="180"/>
+        <path stroke="#ffedc6" stroke-linecap="round" stroke-width="3" d="M29 105h.2m40-26h.2m123-5h.2m119 56h.2m-87-15h.2m166-46h.2m179 15h.2m43 74h.2m-61-9h.2m-265-48h.2M171 52h.2m176 136h.2m-76-31h.2M31 178h.2m567-119h.2"/>
+        <path fill="#567bbb" d="M0 241 132 122l97 103 52-43 113 92 151-115 95 117v116H0Z"/>
+        <path fill="#294f90" d="m132 122 97 103 28 55-134-51Zm149 60 113 92-83 20Zm264-23 95 117v38l-129-58Z"/>
+        <path fill="#ffeacc" d="m0 241 132-119 97 103-84-58 10 39-29-34-20 35 3-28-37 34 8-20Zm229-16 52-43 58 47-49-23 1 14-15-19-9 8 1-9Zm200 23 116-89 66 80-60-48-7 25-8-22-29 37 2-22Z"/>
+        <path fill="#194585" d="M0 207q142 14 250 62 80 20 176 0l214-59v202H0Z"/>
+        <path fill="#99c2ff" d="M-10 280q88-30 208 10 115 51 246 16l206-63v146H0Z"/>
+        <use href="#fir" transform="translate(104 327) scale(.43)"/>
+        <use href="#fir" transform="translate(194 323) scale(.26)"/>
+        <use href="#fir" transform="translate(350 333) scale(.35)"/>
+        <use href="#fir" transform="translate(475 331) scale(.48)"/>
+        <use href="#chalet" transform="translate(146 321) scale(.72)"/>
+        <use href="#chalet" transform="translate(217 334) scale(.53)"/>
+        <use href="#chalet" transform="translate(417 342) scale(.76)"/>
+        <use href="#chalet" transform="translate(525 315) scale(.87)"/>
+        <path fill="#e1efff" d="M0 327q55-24 191-5 182 43 390-20l59-4v108H0Z"/>
+        <path fill="#91b8eb" d="M0 346q205 31 382-6 154-38 258 14v72H0Z"/>
+        <use href="#fir" transform="translate(594 378) scale(.76)"/>
+        <use href="#fir" transform="translate(638 370) scale(1.08)"/>
+        <use href="#fir" transform="translate(35 372) scale(.89)"/>
+        <use href="#fir" transform="translate(2 390) scale(1.24)"/>
+        <g transform="translate(-5 300) rotate(-5)">
+          <use href="#bridge"/><use href="#bridge" x="125"/><use href="#bridge" x="250"/><use href="#bridge" x="375"/><use href="#bridge" x="500"/><use href="#bridge" x="625"/>
+          <path fill="#111e32" d="M0-8h660V8H0z"/>
+          <use href="#coach" x="405" y="-62"/><use href="#coach" x="520" y="-62"/><use href="#coach" x="635" y="-62"/>
+          <path fill="#172638" d="M261-65h125v49H261zm20-25h26v26h-26zm-6-6h37v10h-37Z"/>
+          <path fill="#bd302a" d="M335-83h64v75H253l10-18h72z"/>
+          <path fill="#ffb759" d="M344-74h19v28h-19zm26 0h19v28h-19zM262-34h137v6H262zM282-66h6v29h-6zm28 0h6v29h-6z"/>
+          <path stroke="#fff3d7" stroke-width="8" d="M328-86h76"/>
+          <g fill="#0c2033" stroke="#db8e49" stroke-width="3"><circle cx="280" cy="-15" r="11"/><circle cx="313" cy="-15" r="11"/><circle cx="346" cy="-15" r="11"/><circle cx="379" cy="-15" r="11"/></g>
+          <path stroke="#ffa545" stroke-width="4" d="M279-19h101"/>
+          <path fill="#fff5ac" opacity=".55" d="m262-53-132-20v58l132-29Z"/>
+          <circle fill="#fffbd4" cx="262" cy="-48" r="9"/>
+          <path fill="#ffefd4" d="M289-104q-35-37 25-47 14-28 58-22 36-35 90-24 52-23 107 4-44-6-84 20-28 24-108 15-23 26-57 20-34 4-23 34Z"/>
+        </g>
+        <path fill="#fff1d2" d="M0 407q183-27 315-3 97 18 325-81v185H0Z"/>
+        <path fill="#cfe8ff" d="M0 460q182-3 314-22t326-88v158H0Z"/>
+        <use href="#fir" transform="translate(598 438) scale(.88)"/>
+        <use href="#fir" transform="translate(520 408) scale(.53)"/>
+        <use href="#fir" transform="translate(27 477) scale(1.12)"/>
+        <use href="#fir" transform="translate(96 455) scale(.69)"/>
+        <path fill="#f7fbff" d="M0 443q148 43 376 14 200-26 264-5v56H0Z"/>
       </g>
-      <use href="#star" x="90" y="92"/><use href="#star" x="427" y="88"/><use href="#star" x="815" y="52"/>
-      <g id="far"><use href="#ridge"/><use href="#ridge" x="1000"/></g>
-      <g id="near"><use href="#village"/><use href="#village" x="1000"/></g>
-      <g id="trees"></g>
-      <path id="ground" fill="url(#powder)" stroke="#ffedcf" stroke-width="6" d="M0 340Q410 459 1000 390V510H0Z"/>
-      <path id="trail" stroke="#6192a5" fill="none" stroke-width="3" opacity=".64"/>
-      <g id="stars"></g>
-      <g id="powder-trail" fill="#fffbe0"></g>
-      <ellipse id="shadow" rx="55" ry="5" fill="#457288" opacity=".5" transform="translate(234 394)"/>
-      <g id="sledge" transform="translate(234 394)">
+      <g id="sledge" transform="translate(320 442) scale(-1.14 1.14) rotate(7)">
         <path d="M-32-4v-14m55 14v-14M-55-3h90q25 0 23-18-1-8-10-6" stroke="#74251b" stroke-width="6" stroke-linecap="round" fill="none"/>
         <path d="M-55-5h90q25 0 23-16" stroke="#ffbf56" stroke-width="3" stroke-linecap="round" fill="none"/>
         <path d="M-49-30q-22-30 8-40l-6-10 24 3-6 11q18 4 20 37Z" fill="#93602f"/>
@@ -130,7 +125,6 @@
         <path stroke="#ffb843" stroke-width="4" d="M-58-44Q-3-14 48-37" fill="none" stroke-linecap="round"/>
         <use href="#star" transform="translate(0 -23) scale(.66)"/>
       </g>
-      <g id="snowfall" fill="#fff6dc"></g>
     </svg>
   </main>
 </body>

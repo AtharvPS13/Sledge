@@ -1,5 +1,20 @@
 # Web controllers
 
+## Race the Alpine Express
+
+Follow the [local setup](../../README.md#clean-local-start) and run `npm run dev`. Open
+[Platform 404](http://127.0.0.1:5173/old-timetable.html) and choose **Race the Alpine Express**.
+In a signed-in session choose **Profile → Play Alpine Express** below Station colours.
+
+Steer with ← → or A/D, jump with ↑ or Space, spend a boost with B and pause with Escape.
+Touch controls work together. At the split, stay left for the arches or boost right onto the
+lip and jump from the chevrons. Jump left before the tunnel. Retry keeps the course and
+the best run until you choose New run or exit. **Play by turns** offers six untimed decisions.
+
+After `npm run build`, run `node scripts/release-build-race.mjs` to check the independently
+compressed 404 responses and Profile launch cost. Run `node --test apps/web/site/race.test.mjs`
+for the fixed-step simulation and `npm run test:site` with Chromium and DynamoDB Local for both launchers.
+
 ## Create, join and resume (C5)
 
 The C8 shell calls the entry controller with the existing C4 auth object and trusted configured origins. No UI styling is included.
@@ -104,7 +119,7 @@ the gallery without importing gallery fixtures into production.
 
 ## Missing pages and recovery
 
-`npm run build` includes an independent `site/404.html` with local fonts, `lost.css` and `lost.js`. The page needs no account, settings or storage. Home works without JavaScript. Select **Ride with Santa** to start a 404-metre downhill run. Tap the snow, press ↑ or use Jump to collect the high stars. Stay on the snow for low stars. Escape or leaving the tab pauses play. Reduced motion and forced colours offer the same six groups one at a time using Jump or Glide. The score disappears on exit.
+`npm run build` includes an independent `site/404.html` with only `lost.css` and `lost.js`. The page needs no account, settings or storage. Home works without JavaScript. The race described above is optional. Its replay and best time disappear when the game closes.
 
 The opening story supports tapping the left or right side, swiping horizontally and holding to pause. The scene bars and arrow keys also navigate. On desktop, brush the falling snow aside with the mouse or use the snowflake button to stop it. Reduced motion disables snowfall. The analog clock follows local device time. First Light is the default palette. Profile offers two other colours for the current session.
 

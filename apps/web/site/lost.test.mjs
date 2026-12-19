@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { evidence } from './evidence.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -40,72 +40,65 @@ async function play(page, local) {
   assert.equal(response.status(), 404)
   await text(page, 'Page not found')
   const home = page.getByRole('link', { name: 'Back to Home' })
-  const start = button(page, 'Ride with Santa')
+  const start = button(page, 'Race the Alpine Express')
   await start.waitFor()
   assert.equal(await home.getAttribute('href'), '/')
   assert.ok(requests.every(([url, referrer]) => !referrer && url.startsWith(local + '/') &&
     !/session|settings|v1|private-|app\.tsx/.test(url)))
   assert.doesNotMatch(await page.locator('body').innerText(), /private-|token|code=/)
-  assert.equal(await page.getByRole('group', { name: 'Ride controls' }).count(), 0)
+  assert.deepEqual(requests.map(([url]) => new URL(url).pathname).sort(), ['/lost.css', '/lost.js'])
+  assert.equal(await page.locator('canvas').count(), 0)
   await page.keyboard.press('Tab')
   assert.ok(await home.evaluate(node => node.matches(':focus')))
   await page.keyboard.press('Tab')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
   await evidence(page, 'lost-luggage')
+  const art = await page.locator('.pass').evaluate(svg => {
+    const copy = svg.cloneNode(true)
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    return copy.outerHTML
+  })
+  await writeFile('test-results/alpine/express.svg', art)
   const before = requests.length
   await start.press('Enter')
-  const jump = button(page, 'Jump')
-  assert.ok(await jump.evaluate(node => node.matches(':focus')))
-  const santa = page.locator('#sledge')
+  await button(page, 'Next rider').press('Enter')
+  await text(page, 'Workshop elf')
+  await button(page, 'Previous rider').press('Enter')
+  await evidence(page, 'express-platform')
+  await button(page, 'Start race').press('Enter')
+  await page.keyboard.down('ArrowLeft')
   await page.keyboard.press('Space')
-  await page.waitForFunction(() => document.querySelector('#sledge').classList.contains('airborne'))
+  await page.keyboard.up('ArrowLeft')
   await page.keyboard.press('Escape')
   await text(page, 'Game paused')
-  const position = await santa.getAttribute('transform')
-  await page.keyboard.press('ArrowUp')
-  assert.equal(await santa.getAttribute('transform'), position)
+  const paused = await page.locator('.paper').innerText()
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await page.locator('.paper').innerText(), paused)
   await button(page, 'Resume').press('Enter')
-  await page.waitForFunction(() => !document.querySelector('#sledge').classList.contains('airborne'))
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   await text(page, 'Game paused')
-  await evidence(page, 'santa-run')
-  // A browser frame can be timestamped just before the input that requested it.
-  const restart = await page.evaluate(() => {
-    const request = window.requestAnimationFrame
-    let step
-    window.requestAnimationFrame = callback => { step = callback; return 0 }
-    try {
-      const earlier = performance.now() - 8
-      document.getElementById('restart').click()
-      document.getElementById('jump').click()
-      step(earlier)
-      const distance = document.getElementById('distance').textContent
-      step(performance.now() + 16)
-      document.getElementById('pause').click()
-      return [distance, document.getElementById('sledge').classList.contains('airborne')]
-    } finally { window.requestAnimationFrame = request }
+  // Reproduce the stale first RAF from #188. Capture the queued input and
+  // check that the animation clock cannot start before the restart.
+  await page.evaluate(() => {
+    const original = window.requestAnimationFrame
+    let pending
+    window.requestAnimationFrame = callback => { pending = callback; return 42 }
+    const now = performance.now()
+    document.querySelector('[data-do=start]').click()
+    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }))
+    pending(now-8)
+    window.requestAnimationFrame = original
   })
-  assert.deepEqual(restart, ['0 m', true])
+  assert.equal(await page.locator('.metres').innerText(), '0 m')
+  await page.keyboard.press('Escape')
   await button(page, 'Restart').click()
-  await page.waitForFunction(() => document.querySelector('#score').textContent !== '0 / 18', null, { timeout: 7000 })
-  const score = await page.locator('#score').textContent()
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await text(page, 'Game paused')
-  assert.ok(parseInt(await page.locator('#score').textContent()) >= parseInt(score))
-  await button(page, 'Resume').click()
-  await button(page, 'Restart').click()
-  for (let i = 0; i < 6; i++) {
-    await button(page, i % 2 ? 'Jump' : 'Glide').press('Enter')
-  }
-  await text(page, '18 / 18')
-  assert.equal(await page.getByRole('progressbar').getAttribute('value'), '404')
-  assert.ok(await button(page, 'Restart').evaluate(node => node.matches(':focus')))
-  await evidence(page, 'summit-finish')
-  await button(page, 'Restart').press('Enter')
-  await text(page, '0 / 18')
-  await button(page, 'Exit game').press('Enter')
+  await button(page, 'Mute').click()
+  await button(page, 'Sound on').press('Space')
+  await button(page, 'Mute').waitFor()
+  await button(page, 'Pause').click()
+  await button(page, 'Exit').press('Enter')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
-  assert.equal(requests.length, before)
+  assert.deepEqual(requests.slice(before), [])
   assert.ok(await page.evaluate(() => !sessionStorage.length && !localStorage.length))
 }
 
@@ -149,29 +142,43 @@ async function hosted(page, files, settings) {
       path.endsWith('.css') ? 'text/css' : path.endsWith('.svg') ? 'image/svg+xml' : 'font/woff2' })
   })
   assert.equal((await page.goto(origin + unknown)).status(), 404)
-  await button(page, 'Ride with Santa').tap()
-  await button(page, 'Jump').tap()
-  await text(page, '0 / 18')
+  await button(page, 'Race the Alpine Express').tap()
+  await button(page, 'Start turn-based race').tap()
+  await button(page, 'Right').tap()
+  await text(page, 'Stop 2 of 6')
   await button(page, 'Pause').tap()
   await text(page, 'Game paused')
   await button(page, 'Resume').tap()
-  await button(page, 'Jump').tap()
-  await text(page, '3 / 18')
+  await button(page, 'Left').tap()
   assert.ok(await page.evaluate(() => !document.getAnimations().length))
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
-  assert.ok(await button(page, 'Glide').isVisible())
-  await button(page, 'Exit game').tap()
+  await button(page, 'Pause').tap()
+  await button(page, 'Restart').tap()
+  for (let i = 0; i < 6; i++) {
+    const prompt = await page.locator('.paper').innerText()
+    await button(page, prompt.includes('blocks the right') ? 'Left' : 'Right').tap()
+  }
+  await text(page, 'First to the station!')
+  await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
+  await evidence(page, 'express-ticket')
+  await button(page, 'Retry').tap()
+  for (let i = 0; i < 4 && await page.locator('.paper:not(.ticket)').count(); i++) {
+    const prompt = await page.locator('.paper').innerText()
+    await button(page, prompt.includes('blocks the right') ? 'Right' : prompt.includes('blocks the left') ? 'Left' : 'Centre').tap()
+  }
+  await text(page, 'Out of hearts')
+  await button(page, 'Exit').tap()
   assert.deepEqual(calls, [])
   await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
   await page.getByRole('link', { name: 'Back to Home' }).tap()
   await text(page, 'Station settings unavailable')
-  assert.doesNotMatch(await page.locator('body').innerText(), /private-|Ride with Santa/i)
+  assert.doesNotMatch(await page.locator('body').innerText(), /private-|Race the Alpine Express/i)
   await evidence(page, 'station-settings')
   failure = 'offline'
   await page.goto(origin + '/rooms/test#token=private-fragment')
   await text(page, 'Check your connection')
   assert.equal(page.url(), origin + '/')
-  assert.equal(await page.locator('#parcel-run').count(), 0)
+  assert.equal(await page.locator('[data-alpine-launch], dialog.alpine').count(), 0)
   failure = 'ok'
   await button(page, 'Try again').tap()
   await text(page, 'A little more sky')
@@ -196,7 +203,7 @@ async function hosted(page, files, settings) {
   await page.goto(origin + '/callback?error=access_denied&state=cancel')
   await text(page, 'Sign in again')
   assert.equal(page.url(), origin + '/')
-  assert.equal(await page.locator('#parcel-run').count(), 0)
+  assert.equal(await page.locator('[data-alpine-launch], dialog.alpine').count(), 0)
   failure = 'settings'
   await page.goto(origin + '/callback?code=private-query&state=private')
   await text(page, 'Station settings unavailable')
@@ -217,7 +224,7 @@ export async function testRecoveryPages(browser, local, files, settings) {
     await page.addInitScript(() => document.addEventListener('securitypolicyviolation',
       event => console.error('Blocked by document policy:', event.effectiveDirective)))
     const errors = []
-    page.on('pageerror', error => errors.push(error.name))
+    page.on('pageerror', error => errors.push([error.message,error.stack]))
     page.on('console', message => {
       if (message.type() !== 'error') return
       const { url } = message.location()
@@ -230,9 +237,153 @@ export async function testRecoveryPages(browser, local, files, settings) {
     assert.deepEqual(errors, [])
     await context.close()
   }
+  const phone = await browser.newPage({ hasTouch: true, viewport: {width: 390, height: 844} })
+  const cdp = await phone.context().newCDPSession(phone)
+  await phone.goto(local + unknown)
+  await button(phone, 'Race the Alpine Express').tap()
+  await button(phone, 'Start race').tap()
+  const touches = []
+  for (const name of ['Right', 'Jump']) {
+    const {x, y, width, height} = await button(phone, name).boundingBox()
+    assert.ok(width >= 44 && height >= 44)
+    touches.push({ x: x + width/2, y: y + height/2, id: touches.length + 1 })
+    await cdp.send('Input.dispatchTouchEvent', { type:'touchStart', touchPoints: touches })
+  }
+  await phone.waitForFunction(() => !document.querySelector('.metres').textContent.startsWith('0 '))
+  await cdp.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]})
+  await button(phone, 'Pause').tap()
+  await button(phone, 'Exit').tap()
+  // Drive the shipped module from the DOM with a controlled animation clock.
+  // Seed 24 leaves the centre open at most gates. Jump each remaining crossing.
+  const result = await phone.evaluate(() => {
+    let next
+    const request = window.requestAnimationFrame
+    window.requestAnimationFrame = callback => { next = callback; return 1 }
+    const random = Math.random
+    Math.random = () => 24 / 2 ** 32
+    document.querySelector('[data-alpine-launch]').click()
+    Math.random = random
+    const click = id => document.querySelector('[data-do="' + id + '"]').click()
+    click('start')
+    click('mute')
+    let now = performance.now(), previous = 0
+    const cues = new Set()
+    const advance = () => next(now += 125)
+    for (let i = 0; i < 460 && !document.querySelector('.ticket'); i++) {
+      const d = parseInt(document.querySelector('.metres').innerText)
+      cues.add(document.querySelector('.cue').textContent)
+      if ([49,93,153,226,273,326,346,392].some(n => previous < n && d >= n)) click('jump')
+      previous = d
+      advance()
+    }
+    const ticket = document.querySelector('.ticket h2').innerText
+    click('watch')
+    advance()
+    const mode = document.querySelector('dialog').dataset.mode
+    click('skip')
+    click('start')
+    for (let i = 0; i < 8; i++) advance()
+    const progress = document.querySelector('.metres').innerText
+    click('pause')
+    click('exit')
+    window.requestAnimationFrame = request
+    return { ticket, mode, progress, cues: [...cues] }
+  })
+  assert.ok(result.cues.includes('Log · left'))
+  assert.ok(result.cues.includes('Jump now!'))
+  assert.equal(result.mode, 'replay')
+  assert.equal(result.ticket, 'First to the station!')
+  assert.ok(parseInt(result.progress) > 0)
+
+  await phone.evaluate(() => { HTMLCanvasElement.prototype.getContext = () => null })
+  await button(phone, 'Race the Alpine Express').tap()
+  await button(phone, 'Start turn-based race').tap()
+  await text(phone, 'Stop 1 of 6')
+  await button(phone, 'Exit').tap()
+  await phone.close()
+
   const noScripts = await browser.newPage({ javaScriptEnabled: false })
   await noScripts.goto(local + unknown)
   assert.equal(await noScripts.getByRole('link', { name: 'Back to Home' }).getAttribute('href'), '/')
   assert.equal(await noScripts.getByRole('button').count(), 0)
   await noScripts.close()
+}
+
+export async function testRaceProfile(session) {
+  const provider = { account: 9, failGameLoad: true }
+  const page = await session(9, undefined, undefined, 'skip', provider)
+  const requests = []
+  page.on('request', r => requests.push(new URL(r.url()).pathname))
+  await button(page, 'Profile').click()
+  const launcher = button(page, 'Play Alpine Express')
+  await launcher.waitFor()
+  const url = page.url()
+  assert.equal(await page.locator('canvas').count(), 0)
+  assert.ok(!requests.some(path => path.startsWith('/lost.')))
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  // The script fails first, then the sheet. Both failures must remain in Profile.
+  await launcher.click()
+  await button(page, 'Back').click()
+  provider.failNextSheet = true
+  assert.equal(await page.getByRole('dialog').count(), 0)
+  await launcher.click()
+  await button(page, 'Retry').waitFor()
+  assert.equal(await page.locator('canvas').count(), 0)
+  requests.length = 0
+  await button(page, 'Retry').click()
+  await button(page, 'Start turn-based race').waitFor()
+  assert.deepEqual(requests.filter(p => p.startsWith('/lost.')).sort(), ['/lost.css','/lost.js'])
+  const before = requests.length
+  await button(page, 'Start turn-based race').click()
+  assert.deepEqual(requests.slice(before), [])
+  // Axe injects a new document that re-fetches the app's CSS imports.
+  await evidence(page, 'express-profile')
+  assert.ok(requests.slice(before).every(path => /^\/(station|booking|coach|letters)\.css$/.test(path)))
+  const afterAudit = requests.length
+  await button(page, 'Exit').press('Enter')
+  assert.ok(await launcher.evaluate(node => node.matches(':focus')))
+  assert.equal(page.url(), url)
+  // The loading notice used to change the page height before mount saved scrollY.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  const offset = await launcher.evaluate(el => {
+    el.scrollIntoView({ block: 'center' })
+    return scrollY
+  })
+  await launcher.press('Enter')
+  await button(page, 'Exit').press('Enter')
+  assert.equal(await page.evaluate(() => scrollY), offset)
+  assert.ok(await launcher.evaluate(node => node.matches(':focus')))
+  await page.evaluate(() => { document.documentElement.style.zoom = '' })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.evaluate(() => {
+    const active = new Set()
+    const request = window.requestAnimationFrame
+    const cancel = window.cancelAnimationFrame
+    window.requestAnimationFrame = callback => {
+      const id = request(now => { active.delete(id); callback(now) })
+      active.add(id)
+      return id
+    }
+    window.cancelAnimationFrame = id => { active.delete(id); cancel(id) }
+    window.loops = active
+  })
+  for (let i = 0; i < 10; i++) {
+    // Use native clicks to avoid Playwright scheduling its own stability frames.
+    await launcher.press('Enter')
+    await button(page, 'Start race').waitFor()
+    const counts = await page.evaluate(() => {
+      const action = id => document.querySelector('[data-do="' + id + '"]').click()
+      action('start')
+      const running = window.loops.size
+      action('pause')
+      action('exit')
+      return [running, window.loops.size, document.querySelectorAll('dialog.alpine').length]
+    })
+    assert.deepEqual(counts, [1,0,0])
+  }
+  assert.deepEqual(requests.slice(afterAudit), [])
+  assert.equal(page.url(), url)
+  await page.context().close()
 }
