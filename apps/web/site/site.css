@@ -234,6 +234,22 @@ fieldset fieldset,
   width: min(92%, 34rem);
 }
 .ticket-office [role="status"] { font-weight: bold }
+.ticket-office p { text-wrap: pretty }
+.ticket-office .wish-slip button { width: 100%; border: none }
+.ticket-office strong { color: var(--seal) }
+.ticket-office .invite-note {
+  border-block-end: 1px dashed var(--rule);
+  padding-block: .5rem 1.25rem;
+  margin-bottom: 0;
+}
+.account-recovery { margin: .5rem 0 0 }
+.account-recovery summary { touch-action: manipulation }
+.account-recovery p { margin: .5rem 0 0; font-size: 1rem; max-width: 48ch }
+.join-story .account-recovery summary {
+  padding: .85rem 0;
+  text-underline-offset: .25em;
+}
+.join-story :is(strong, summary:hover) { color: var(--brass) }
 .ticket-office [role="alert"] {
   border-left: 4px solid #ad293d;
   color: #6f291f;

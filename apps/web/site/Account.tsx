@@ -169,7 +169,8 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
           {switchAccount && <details>
             <summary>Help with sign-in</summary>
             <p>Use the inbox that received your invitation. To reset a password, choose “Switch account”,
-              then “Forgot your password?” on the sign-in page. Reopen your original invitation afterward.</p>
+              then “Forgot your password?” on the sign-in page. After signing in, paste your original link
+              under “Join by invitation” on Departures.</p>
             <p>Sign out on a shared device. Signing out or switching accounts clears your pass from this tab.</p>
           </details>}
         </div>
