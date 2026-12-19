@@ -196,11 +196,71 @@
   color: var(--wax);
 }
 .directory figcaption svg { width: 24%; flex: none }
+.rail .directory.steward-desk .side {
+  background: #113c42;
+  color: var(--ivory);
+  border: 0;
+  outline: 1px solid var(--rule);
+  outline-offset: -.55rem;
+}
+.steward-lantern {
+  width: min(100%, 16rem);
+  height: auto;
+  justify-self: center;
+  margin-block: .25rem .5rem;
+}
+.steward-cases, .case-list, .postcard-help { width: 100%; min-width: 0 }
+.case-list .mail-heading { padding: .6rem 0; border-top: 1px dashed var(--rule) }
+.steward-cases {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--rule);
+  padding-top: 1rem;
+}
+.directory .case-file {
+  padding: clamp(1rem, 3vw, 1.8rem);
+  background: #fffaf0;
+  border-inline-start: 4px solid var(--ink);
+}
+.case-file > .mail-heading {
+  border-bottom: 1px dashed var(--rule);
+  padding-bottom: .75rem;
+  color: var(--wax);
+}
+.case-file bdi { font-weight: 700 }
+.case-file .mail-options { gap: 1rem }
+.case-file .dropdown { min-width: 0; width: 100% }
+.prompt-evidence { padding: .75rem 1rem; background: var(--ivory); width: 100%; min-width: 0 }
+.prompt-evidence bdi { overflow-wrap: anywhere }
+.appeal h3 + p { margin: .45rem 0 .85rem }
+.postcard-help { border-top: 1px dashed var(--rule); padding-top: .35rem }
+.rail .directory .postcard-help > button {
+  padding-inline: 0;
+  border: none;
+  color: var(--wax);
+  text-underline-offset: .25em;
+  text-decoration: underline;
+}
+.rail .directory .postcard-help > button:enabled:hover {
+  background: transparent;
+  color: #671b12;
+  text-decoration-thickness: 2px;
+}
+.rail .directory .rail-confirm h2 { font-size: clamp(1.85rem,3vw,2.4rem) }
+.postcard-help .rail-confirm::backdrop { background: #041d2bed; backdrop-filter: blur(10px) }
+.postcard-help .rail-confirm .dropdown, .postcard-help .rail-confirm p[role=status] { margin: 0 }
+.postcard-help .rail-confirm .dropdown { width: 100% }
+.directory .postcard-help .rail-confirm form { grid-template-columns: minmax(0,1fr) }
+.postcard-help .rail-confirm [role=status] { color: var(--ink); font-weight: 700 }
 @media (max-width: 54rem) {
   .rail .directory { grid-template-columns: minmax(0,1fr) }
   .rail .directory .side { display: block; border: 0; border-top: 1px dashed #8d6135 }
   .directory .side h2 { font-size: 1.8rem }
   .directory .side .post-office { float: right; width: min(38%, 10rem); margin: 0 0 .45rem 1rem }
+  .steward-lantern { float: right; width: min(32%, 9rem); margin: 0 0 .4rem 1rem }
+  .rail .directory.steward-desk .side { padding: 1.5rem }
   .directory .side p, .directory .side form { margin-top: .75rem }
   .directory .mail-tools { column-gap: .8rem }
 }

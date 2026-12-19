@@ -1,9 +1,11 @@
 import { useEffect, useState, useRef } from 'react'
+import { flushSync } from 'react-dom'
 import { StationShell } from '../site/Station.tsx'
 import { Poster } from '../site/Discover.tsx'
 import { Confirm, PostOffice } from '../site/Booking.tsx'
 import { RobinStamp } from '../site/Story.tsx'
 import { designs, greetings, Postcard } from './Postcard.tsx'
+import { Safety, StewardLantern, type StewardCase } from './PostcardSafety.tsx'
 import { Dropdown } from '../site/Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { pilotNames as names } from './shared.ts'
@@ -14,7 +16,7 @@ const titles = {
   Indie: 'A Very Indie Christmas',
   Handmade: 'Christmas Without Money',
 }
-type Card = {
+export type Card = {
   id: string
   theme: keyof typeof titles
   revision: number
@@ -39,14 +41,7 @@ type Card = {
   requests?: string[]
   peers?: { alias: string; hidden: boolean; reported: boolean }[]
   appeals?: string[]
-  cases?: {
-    id: string
-    category: string
-    alias: string
-    action?: string
-    appealed: boolean
-    canReview: boolean
-  }[]
+  cases?: StewardCase[] | null
 }
 const motifs = Object.keys(designs)
 function Compose({ r, send, hide }: { r: Card; send: (art: string, greeting: string) => void; hide: () => void }) {
@@ -203,133 +198,71 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
     </div>
   )
 }
-function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
-  const [target, pick] = useState('')
-  const peer = r.peers?.find((p) => p.alias === target) ?? r.peers?.[0]
-  const ref = { id: r.id, revision: r.revision }
-  return (
-    <>
-      {peer && (
-        <details>
-          <summary>Safety and help</summary>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              update({
-                ...ref,
-                type: 'report',
-                alias: peer.alias,
-                category: new FormData(e.currentTarget).get('category'),
-              })
-            }}
-          >
-            <Dropdown label="Room alias to report" value={peer.alias} onChange={pick}
-              options={r.peers?.map(p => p.alias) ?? []}/>
-            {peer.hidden ? (
-              <p>Hidden</p>
-            ) : (
-              <Button
-                variant="secondary"
-                onClick={() => update({ ...ref, type: 'block', alias: peer.alias })}
-              >
-                Hide and block
-              </Button>
-            )}
-            {peer.reported ? (
-              <p role="status">Report recorded</p>
-            ) : (
-              <>
-                <Dropdown label="Category" name="category" options={['Harassment', 'Privacy', 'Other']}/>
-                <Button type="submit">Report privately</Button>
-              </>
-            )}
-          </form>
-        </details>
-      )}
-      {r.appeals?.map((caseId) => (
-        <Button key={caseId} onClick={() => update({ ...ref, type: 'appeal', caseId })}>
-          Appeal decision
-        </Button>
-      ))}
-      {r.cases?.map((c) => (
-        <form
-          key={c.id}
-          onSubmit={(e) => {
-            e.preventDefault()
-            update({
-              ...ref,
-              type: 'review',
-              caseId: c.id,
-              ...Object.fromEntries(new FormData(e.currentTarget)),
-            })
-          }}
-        >
-          <strong>
-            {c.alias} · {c.category} · {c.action ?? 'Open'}
-          </strong>
-          {c.appealed && <p>Independent appeal</p>}
-          {c.canReview && (
-            <>
-              <Dropdown label="Decision" name="action" options={['Quarantine', 'Suspend', 'Restore']}/>
-              <Dropdown label="Reason" name="reason" required
-                options={[['', 'Choose a reason'], 'Safety', 'Evidence reviewed', 'Appeal upheld']}/>
-              <Button type="submit">Record decision</Button>
-            </>
-          )}
-        </form>
-      ))}
-    </>
-  )
-}
 const sealed = ({ recipient, style, postcard, ...other }: Card) => other
+const restricted = (r: Card) => r.cases ? { ...sealed(r), cases: null } : sealed(r)
 
 export function Directory({ token, profile }: { token: string; profile: string }) {
   const generation = useRef(0)
   const reveal = useRef(false)
+  const reviewRoom = useRef('')
   const heading = useRef<HTMLHeadingElement>(null)
   const [cards, setCards] = useState<Card[]>([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
+  const [appealed, setAppealed] = useState(false)
   const [filter, setFilter] = useState('All')
   const [detail, select] = useState(location.hash.slice(1))
   function hide() {
     reveal.current = false
     setCards(current => current.map(sealed))
   }
+  function conceal() {
+    reveal.current = false
+    reviewRoom.current = ''
+    flushSync(() => {
+      setCards(current => current.map(restricted))
+      setAppealed(false)
+    })
+  }
   useEffect(() => {
     const changed = () => {
       select(location.hash.slice(1))
-      void update()
+      void update(undefined, reviewRoom.current === location.hash.slice(1))
       heading.current?.focus()
       window.scrollTo(0, 0)
     }
     function escape(e: KeyboardEvent) {
-      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) hide()
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) conceal()
     }
+    const hidden = () => { if (document.hidden) conceal() }
     window.addEventListener('keydown', escape)
-    document.addEventListener('visibilitychange', hide)
-    window.addEventListener('blur', hide)
-    window.addEventListener('pagehide', hide)
+    document.addEventListener('visibilitychange', hidden)
+    window.addEventListener('blur', conceal)
+    window.addEventListener('pagehide', conceal)
     window.addEventListener('hashchange', changed)
-    void update()
+    void update(undefined, false)
     return () => {
       generation.current++
       window.removeEventListener('keydown', escape)
-      document.removeEventListener('visibilitychange', hide)
-      window.removeEventListener('blur', hide)
-      window.removeEventListener('pagehide', hide)
+      document.removeEventListener('visibilitychange', hidden)
+      window.removeEventListener('blur', conceal)
+      window.removeEventListener('pagehide', conceal)
       window.removeEventListener('hashchange', changed)
     }
   }, [])
-  async function update(body?: object) {
+  async function update(body?: object, deliberate = true) {
     const request = ++generation.current
-    hide()
+    setCards(current => current.map(restricted))
+    setAppealed(false)
+    reviewRoom.current = deliberate ? location.hash.slice(1) : ''
     reveal.current = !!body && 'type' in body && (body.type === 'reveal' || body.type === 'inbox')
     setBusy(true)
     setError('')
     try {
       const res = await fetch('/v1/postcards', {
         method: body ? 'POST' : 'GET',
+        cache: 'no-store',
+        referrerPolicy: 'no-referrer',
         headers: {
           authorization: 'Bearer ' + token,
           'x-sledge-local': '1',
@@ -350,7 +283,10 @@ export function Directory({ token, profile }: { token: string; profile: string }
       }
       const data: Card[] = await res.json()
       if (request !== generation.current) return
-      setCards(reveal.current && !document.hidden ? data : data.map(sealed))
+      // Never retain case evidence for another room, or reopen it after a lost focus.
+      const selected = !document.hidden && reviewRoom.current === location.hash.slice(1) && reviewRoom.current
+      setCards(data.map(r => r.id !== selected ? restricted(r) : reveal.current ? r : sealed(r)))
+      if (selected && body && 'type' in body && body.type === 'appeal') setAppealed(true)
     } catch {
       if (request !== generation.current) return
       setCards([])
@@ -360,6 +296,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
     }
   }
   const inbox = detail === 'inbox'
+  const reviewing = !players[+profile] || cards.some(r => r.cases !== undefined)
   const home = '/play/' + profile
   const visible = cards.filter((r) =>
     inbox ? r.arrived || r.received : detail ? r.id === detail : filter === 'All' || filter === r.theme,
@@ -373,21 +310,21 @@ export function Directory({ token, profile }: { token: string; profile: string }
       account={
           <Dropdown label="Playing as" value={profile} options={Object.entries(names)} disabled={busy}
             onChange={player => {
-              hide()
+              conceal()
               location.assign('/play/' + player + '?discover' + location.hash)
             }}/>
       }
     >
-      <div className="exchange-layout directory">
+      <div className={`exchange-layout directory${reviewing ? ' steward-desk' : ''}`}>
       <div className="paper">
         <fieldset disabled={busy}>
           <div className="mail-tools">
             {detail && <a href={'/play/' + profile + '?discover'}>All rooms</a>}
-            {!inbox && <a href="#inbox">Postcard inbox</a>}
-            <button onClick={() => update()}>Refresh</button>
+            {!inbox && !reviewing && <a href="#inbox">Postcard inbox</a>}
+            <button onClick={() => update(undefined, reviewRoom.current === detail)}>Refresh</button>
           </div>
           <h1 tabIndex={-1} ref={heading} className={detail && !inbox ? 'mail-title' : undefined}>
-            {inbox ? 'Postcard inbox' : detail ? 'Room details' : 'Discover'}
+            {inbox ? 'Postcard inbox' : reviewing ? 'Steward desk' : detail ? 'Room details' : 'Discover'}
           </h1>
           {!detail && (
             <Dropdown label="Interest" value={filter} onChange={setFilter} options={['All', ...Object.keys(titles)]}/>
@@ -400,7 +337,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
           ) : null}
           {visible.map((r) => (
             <section className={`ticket${inbox ? ' mail-envelope' : ''}`} key={r.id}>
-              {inbox ? <RobinStamp/> : (!detail || r.status === 'Open' || r.status === 'Full') && <Poster theme={r.theme.toLowerCase()} />}
+              {inbox ? <RobinStamp/> : !reviewing && (!detail || r.status === 'Open' || r.status === 'Full') && <Poster theme={r.theme.toLowerCase()} />}
               <p className="kicker">
                 {r.theme} · {r.status} · {r.count}/12
               </p>
@@ -409,6 +346,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
               ) : (
                 <Button
                   onClick={() => {
+                    reviewRoom.current = r.id
                     location.hash = r.id
                   }}
                 >
@@ -416,20 +354,21 @@ export function Directory({ token, profile }: { token: string; profile: string }
                 </Button>
               )}
               {inbox && <p>{r.received ? 'Received' : r.status === 'Sending' ? 'Ready to read' : 'On hold'}</p>}
-              {!inbox && <p>₹0 · In-app postcards only</p>}
-              {!inbox && ['Open','Full'].includes(r.status) && <p>
+              {!inbox && !reviewing && <p>₹0 · In-app postcards only</p>}
+              {!inbox && !reviewing && ['Open','Full'].includes(r.status) && <p>
                 Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',
                   dateStyle: 'medium', timeStyle: 'short' })} IST
               </p>}
               {detail && !inbox && (
                 <>
                   <Play key={r.revision} r={r} update={update} hide={hide} />
-                  <Safety r={r} update={update} />
+                  <Safety r={r} update={update} conceal={conceal} appealed={appealed}/>
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}
-                  {r.status === 'Paused' && <p>Admissions paused. Refresh for the latest decision.</p>}
-                  {r.status === 'Full' && <p>All seats are taken.</p>}
-                  {!r.eligible && !r.state && <p>This room isn’t available to this account.</p>}
+                  {r.status === 'Paused' && !reviewing && r.state !== 'Approved' &&
+                    <p className="mail-note">Admissions paused. Rooms need two independent stewards. Refresh to check again.</p>}
+                  {r.status === 'Full' && !reviewing && <p>All seats are taken.</p>}
+                  {!r.eligible && !r.state && !reviewing && <p>This room isn’t available to this account.</p>}
                   {r.eligible && r.status === 'Open' && (!r.state || r.state === 'Withdrawn') && (
                     <form
                       onSubmit={(e) => {
@@ -483,7 +422,13 @@ export function Directory({ token, profile }: { token: string; profile: string }
           ))}
         </fieldset>
       </div>
-        <aside className="side">
+        {reviewing ? <aside className="side">
+          <StewardLantern/>
+          <h2>Independent review</h2>
+          <p>Keep the case private. Hosts decide who can join. Only stewards can review reports.</p>
+          <p>A different steward must hear an appeal. Restoring a room keeps every personal block in place.</p>
+          <p>Local pilot · Test accounts only.</p>
+        </aside> : <aside className="side">
           <PostOffice/>
           <h2>Postcard club</h2>
           <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
@@ -504,7 +449,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
               </Button>
             </form>
           )}
-        </aside>
+        </aside>}
       </div>
     </StationShell>
   )

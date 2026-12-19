@@ -19,6 +19,7 @@ assert.doesNotMatch(
   files.get('/site.js'),
   /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat|Send postcard|Postcard inbox|Preferred illustration|testMemo|Maple Leaf/,
 )
+assert.doesNotMatch(files.get('/site.js'), /Record decision|Appeal decision|Hide and block|Review cases|Steward desk/)
 const server = await start(0),
   local = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
