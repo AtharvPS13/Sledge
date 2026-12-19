@@ -1,0 +1,195 @@
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
+import { privateLetter, type View, type createController } from '../controller.ts'
+import type { EntryView } from '../entry.ts'
+import { cost, departure, modes, Timetable } from './Booking.tsx'
+
+type Room = ReturnType<typeof createController>
+
+export function LetterList({ entry, select, resume }: {
+  entry: EntryView; select: (id: string) => void; resume: (more?: boolean) => void
+}) {
+  const letters = entry.rooms?.filter(r => r.role !== 'non-playing-host' && r.activeVersion !== null)
+  const list = useRef<HTMLDivElement>(null)
+  const previous = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    if (entry.busy || previous.current === null) return
+    const next = list.current?.querySelectorAll('li button')[previous.current]
+    previous.current = null
+    const target = next ?? list.current?.querySelector('button') ?? list.current
+    if (document.activeElement === document.body && target instanceof HTMLElement) target.focus()
+  }, [entry])
+  return (
+    <div className="booking letter-list">
+      <div className="booking-plate">
+        <div className="rail-sign">Alpine Express <span>№ 024</span></div>
+        <div className="sorting-office" aria-hidden="true"/>
+        <p>{letters?.length ? 'The night post is in. Find a quiet spot to read your letter.' :
+          'Our elves are sorting the night post.'}</p>
+      </div>
+      <div className="booking-page" ref={list} tabIndex={-1}>
+        <h1>Letters</h1>
+        {entry.error ? <button onClick={() => resume()}>Refresh letters</button> :
+          !entry.busy && !letters?.length && entry.nextCursor ? <p>No draws on this page. Check your other rooms.</p> :
+          !entry.busy && letters?.length === 0 ? <>
+            <h2>No private letters yet.</h2>
+            <p>Once your host draws names, your room will appear here.</p>
+          </> : !entry.busy && <p>Choose a room to check the latest draw. Your letter stays sealed until you open it.</p>}
+        {!!letters?.length && <ul aria-label="Private letters">
+          {letters.map(({id, title, phase, activeVersion}) =>
+            <li key={id}>
+              <button onClick={() => select(id)}>
+                <span><strong>{title}</strong><small>{phase === 'active' ? `Draw ${activeVersion}` :
+                  phase === 'closed' ? 'Closed' : phase === 'expired' ? 'Expired' : 'Shopping paused'}</small></span>
+                <svg viewBox="0 0 56 40" aria-hidden="true">
+                  <path fill="#f8e0a8" stroke="#946339" d="M1 2h54v36H1z"/>
+                  <path fill="#fff9e9" stroke="#946339" d="m1 2 27 23L55 2Z"/>
+                  <path stroke="#946339" d="m1 38 21-18m33 18L34 20"/>
+                  <circle cx="28" cy="23" r="7" fill="#a13024"/>
+                  <path fill="#ffdb86" d="m28 17 1.4 4.6L33 23l-3.6 1.4L28 29l-1.4-4.6L23 23l3.6-1.4Z"/>
+                </svg>
+              </button>
+            </li>)}
+        </ul>}
+        {entry.nextCursor && <button onClick={() => {
+          previous.current = letters?.length ?? 0
+          resume(true)
+        }}>More rooms</button>}
+      </div>
+    </div>
+  )
+}
+
+function Ticket({ view, room }: { view: View; room: Room }) {
+  const { letter, busy, verification } = view
+  const current = view.room!
+  const revision = current.revision
+  const heading = useRef<HTMLHeadingElement>(null)
+  const control = useRef<HTMLButtonElement>(null)
+  const ticket = useRef<HTMLDivElement>(null)
+  const revealed = privateLetter(view)
+  useLayoutEffect(() => {
+    if (!revealed) return
+    function escape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return
+      flushSync(room.hide)
+      control.current?.focus({ preventScroll: true })
+    }
+    window.addEventListener('keydown', escape)
+    return () => window.removeEventListener('keydown', escape)
+  }, [room, revealed])
+  useLayoutEffect(() => {
+    if (letter && ticket.current?.classList.contains('first-read')) heading.current?.focus({ preventScroll: true })
+  }, [letter])
+  const mayOpen = current.role === 'participant' && current.can.includes('open')
+  if (verification === 'mismatch') return <p role="alert">Receipt mismatch. Stop shopping.</p>
+  if (!mayOpen) return <p role="status">Your letter is unavailable. Refresh to check your seat.</p>
+  const checking = busy === 'check'
+  const progress = ['ack', 'reserve', 'bought', 'sent'] as const
+  const act = (type: typeof progress[number] | 'check') => {
+    ticket.current?.classList.remove('first-read')
+    if (letter) void room.act({ type, revision, version: letter.version, assignmentId: letter.assignmentId })
+  }
+  return (
+    <>
+      {verification === 'historical' && <p role="alert">This receipt belongs to an earlier draw. Stop shopping and check your current letter.</p>}
+      <div className="gift-ticket" data-open={!!letter} ref={ticket}>
+        <div className="ticket-paper">
+          {letter && <div className="ticket-message" tabIndex={0} role="region" aria-label="Private letter">
+            <h2 tabIndex={-1} ref={heading}>Your private recipient</h2>
+            <bdi data-recipient="" translate="no">{letter.recipient.display}</bdi>
+            {letter.recipient.wish.length ? letter.recipient.wish.map((wish, i) =>
+              <p key={i} dir="auto">{wish}</p>) : <p>They’ve left the choice to you.</p>}
+          </div>}
+          <div className="ticket-cover" aria-hidden={!!letter}>
+            <svg viewBox="0 0 110 46" aria-hidden="true">
+              <path fill="currentColor" d="M55 1Q57 20 71 23Q57 25 55 45Q53 25 39 23Q53 20 55 1M1 15h37l5 4H7zm13 9h18l7 4H19zm95-9H72l-5 4h36zM96 24H78l-7 4h20z"/>
+            </svg>
+            <strong>Your draw is ready.</strong>
+            <span>Open your letter somewhere private.</span>
+          </div>
+        </div>
+        <div className="ticket-stub" aria-hidden="true"><i/>24</div>
+      </div>
+      <div className="ticket-controls">
+        <button ref={control} data-conceal={revealed ? '' : undefined} className="wax" disabled={!!busy && !revealed}
+          onClick={() => {
+            if (revealed) {
+              flushSync(room.hide)
+              control.current?.focus({ preventScroll: true })
+            } else {
+              ticket.current?.classList.add('first-read')
+              void room.act({ type: 'open', revision })
+            }
+          }}>{revealed ? 'Hide letter' : 'Open my letter'}</button>
+        {busy && revealed && <span role="status">{checking ? 'Checking your receipt…' :
+          busy === 'open' ? 'Checking your seat and draw…' : 'Updating your gift…'}</span>}
+        {letter?.can.includes('check') && <button onClick={() => act('check')}>Check receipt</button>}
+        {letter && progress.map((type, i) => letter.can.includes(type) &&
+          <button key={type} onClick={() => act(type)}>
+            {['Confirm recipient', 'Reserve gift', 'Mark bought', 'Mark sent'][i]}
+          </button>)}
+      </div>
+      {letter && <>
+        {letter.verification !== 'serverOnly' && <p className="receipt-note" role="status">
+          {letter.verification === 'included' ? 'Inclusion confirmed for this assignment. This check covers your letter only.' :
+            letter.verification === 'checking' ? 'Check the receipt before confirming your recipient.' :
+            view.checkTimedOut ? 'The receipt check timed out. Keep shopping paused and try again.' :
+            'Receipt unavailable. Keep shopping paused and try again.'}
+        </p>}
+        <p role="status">{letter.progress === 'sent' ? 'Gift sent' : 'Gift status · ' + letter.progress}</p>
+        {view.canOrder ? <p role="status">Reserved. You can order this gift now.</p> :
+          !['bought','sent','received'].includes(letter.progress) &&
+            <p>Wait for a confirmed reservation before ordering.</p>}
+      </>}
+    </>
+  )
+}
+
+export function LetterRoom({ room, view, host, children }: {
+  room: Room; view: View; host: boolean; children: ReactNode
+}) {
+  const r = view.room!
+  const incoming = r.role === 'participant' && r.incoming
+  const organiser = r.role === 'non-playing-host'
+  return (
+    <div className="booking letter-room">
+      <div className="letter-page">
+        <div className="rail-sign"><span>Alpine Express</span><span>Draw {r.activeVersion}</span></div>
+        <h1>{r.title}</h1>
+        <p>{cost.format(r.budgetINR)} including shipping · {modes[r.giftMode]}</p>
+        <p>Send by <time dateTime={r.sendBy}>{departure.format(new Date(r.sendBy))} IST</time></p>
+        {r.self.notice?.type === 'CHECK_AGAIN' && <p role="status">Your assignment changed. Check your new letter before buying.</p>}
+        {r.self.notice?.type === 'UNCHANGED' && <p role="status">Your recipient stayed the same after the repair.</p>}
+        {organiser ? <p className="no-letter">Draw complete. Only players can open letters.</p> :
+          <Ticket view={view} room={room}/>}
+        <p className="letter-mode">{r.mode === 'server-only' ?
+          'Server-only draw · no blockchain receipt' : 'Devnet draw · check your letter before ordering'}</p>
+        <fieldset className="letter-tools" disabled={!!view.busy}>
+          <details>
+            <summary>Schedule and draw details</summary>
+            <Timetable terms={r}/>
+            <p>{r.summary.active} players · {organiser ? 'Organiser' : host ? 'Host and player' : 'Player'}</p>
+          </details>
+          <button onClick={room.refresh}>Refresh</button>
+        </fieldset>
+      </div>
+      <div className="letter-parcel">
+        <div className="sorting-office" aria-hidden="true"/>
+        {!organiser && <div>
+          <h2>Your incoming gift</h2>
+          {incoming && r.can.some(action => action === 'received') ? (
+            <button disabled={!!view.busy} onClick={() => room.act({ type: 'received', revision: r.revision, ...incoming })}>
+              Confirm delivery
+            </button>
+          ) : host ? (
+            <button disabled={!!view.busy} onClick={() => room.act({ type: 'checkIncoming', revision: r.revision })}>
+              Check delivery
+            </button>
+          ) : <p>When there’s a delivery to confirm, it’ll appear here.</p>}
+        </div>}
+      </div>
+      <fieldset className="letter-safety" disabled={!!view.busy}>{children}</fieldset>
+    </div>
+  )
+}

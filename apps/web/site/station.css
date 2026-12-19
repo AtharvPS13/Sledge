@@ -1,5 +1,6 @@
 @import './booking.css';
 @import './coach.css';
+@import './letters.css';
 @font-face {
   font-family: 'Libre Caslon Display';
   src: url('./libre-caslon.woff2') format('woff2');

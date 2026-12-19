@@ -20,6 +20,7 @@ type Command = { revision: number } & (
 type Problem = ReturnType<typeof errorResponse.parse>['error']['code']
 export type View = {
   verification?: 'historical' | 'mismatch'
+  checkTimedOut?: boolean
   room?: RoomVM
   clockOffset?: number
   rosterChanged?: boolean
@@ -30,6 +31,11 @@ export type View = {
   caseId?: string
   cleanupPending?: true
   error?: Problem
+}
+
+// An acknowledgement or progress reply can contain the same private letter as an open.
+export function privateLetter(view: View) {
+  return !!view.letter || ['open', 'check', 'ack', 'reserve', 'bought', 'sent'].includes(view.busy ?? '')
 }
 type Options = {
   proof?: (roomId: string, version: number) => (Pick<Binding, 'pins' | 'roster'> & {
@@ -137,6 +143,8 @@ function samePins(a: RoomVM['pins'], b: RoomVM['pins']) {
     a?.network === b?.network && a?.program === b?.program
 }
 
+const bindingChanged = Symbol('receipt binding changed')
+
 async function checkProof(room: RoomVM, letter: NonNullable<View['letter']>, proof: Options['proof'],
   read: Read): Promise<Verdict> {
   if (!proof) return 'unavailable'
@@ -157,7 +165,7 @@ async function checkProof(room: RoomVM, letter: NonNullable<View['letter']>, pro
 export function createController({ origin, accessToken, render, send = fetch, proof }: Options) {
   if (new URL(origin).origin !== origin || !origin.startsWith('https://')) throw new Error('Invalid API origin')
   let scope: { id: string, role: Role, token: string } | undefined
-  let member: { role: RoomVM['role'], seat: string | null } | undefined
+  let member: { role: RoomVM['role'], seat: string | null, pins: RoomVM['pins'] } | undefined
   let state: View = {}
   let pending: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -232,6 +240,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       guard()
       if (data.id !== id || data.revision < minimum ||
           (member && (data.role !== member.role || data.self.seat !== member.seat))) throw new Failure('STALE')
+      // The contract requires pins exactly for anchored rooms. Bind them for the whole visit,
+      // including the final read after opening and refreshes that have cleared the previous view.
+      if (member && !samePins(member.pins, data.pins)) throw bindingChanged
     }
     async function room(value: unknown) {
       const { data, serverTime } = roomResponse.parse(value)
@@ -239,7 +250,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       clockOffset = Date.parse(serverTime) - Date.now()
       const next = await project(data, role, read)
       guard()
-      member ??= { role: data.role, seat: data.self.seat }
+      member ??= { role: data.role, seat: data.self.seat, pins: data.pins }
       minimum = next.revision
       return next
     }
@@ -259,9 +270,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       const snapshot = roomResponse.parse(await read('/status'))
       const status = snapshot.data
       checkRoom(status)
-      if (!samePins(status.pins, before.pins)) return display({ verification: 'mismatch' })
       if (status.revision !== before.revision || status.activeVersion !== before.activeVersion ||
-          status.phase !== before.phase || status.epoch !== before.epoch || status.mode !== before.mode) {
+          status.phase !== before.phase || status.epoch !== before.epoch ||
+          (status.role === 'participant' && privateLetter(state) && !status.can.includes('open'))) {
         minimum = status.revision
         // Someone else checking in must not erase an in-progress wish. Keep the
         // editor only for the same verified seat, saved card and guest list.
@@ -280,11 +291,14 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       if (command.type === 'check') {
         if (!letter) return
         let timer: ReturnType<typeof setTimeout> | undefined
+        let checkTimedOut = false
         let verdict: Verdict
         try {
           verdict = await Promise.race([
             checkProof(before, letter, proof, read),
-            new Promise<'unavailable'>(resolve => { timer = setTimeout(() => resolve('unavailable'), 5000) }),
+            new Promise<'unavailable'>(resolve => {
+              timer = setTimeout(() => { checkTimedOut = true; resolve('unavailable') }, 5000)
+            }),
           ])
         } finally {
           clearTimeout(timer)
@@ -296,8 +310,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
         const next = await room(await read(''))
         guard()
         if (next.revision !== before.revision || next.phase !== 'active' ||
-            next.activeVersion !== letter.version || next.mode !== before.mode ||
-            !samePins(next.pins, before.pins)) {
+            next.activeVersion !== letter.version || next.role !== 'participant' || !next.can.includes('open')) {
           return display({ room: next, verification: 'historical' })
         }
         const can: typeof letter.can = ['hide', 'check']
@@ -309,7 +322,8 @@ export function createController({ origin, accessToken, render, send = fetch, pr
             if (next.giftMode === 'handmade') can.push('sent')
           } else if (letter.progress === 'bought') can.push('sent')
         }
-        return display({ room: next, letter: { ...letter, verification: verdict, can }, canOrder: can.includes('bought') })
+        return display({ room: next, letter: { ...letter, verification: verdict, can },
+          canOrder: can.includes('bought'), checkTimedOut })
       }
       if (command.type === 'checkIncoming') {
         let delivery
@@ -370,7 +384,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       const next = await room(await read(''))
       guard()
       if (next.phase !== 'active' || next.revision !== revision || next.activeVersion !== activeVersion ||
-          next.mode !== before.mode) return display({ room: next, error: 'STALE' })
+          next.role !== 'participant' || !next.can.includes('open')) return display({ room: next, error: 'STALE' })
       // A fresh assignment response invalidates any earlier verification.
       if (data.verification === 'checking') data.can = data.can.filter(a => a === 'check' || a === 'hide')
       const canOrder = data.progress === 'reserved' && !data.needsAck &&
@@ -378,6 +392,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       display({ room: next, letter: data, canOrder })
     } catch (error) {
       if (signal.aborted) return
+      if (error === bindingChanged) return display({ verification: 'mismatch' })
       const code = error instanceof Failure ? error.code : 'RETRY'
       if (code === 'UNAUTHENTICATED' || code === 'FORBIDDEN' || code === 'UNAVAILABLE' || code === 'EXPIRED') {
         scope = undefined

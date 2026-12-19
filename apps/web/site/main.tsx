@@ -1,8 +1,9 @@
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { useState } from 'react'
 import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
-import { createController, type View } from '../controller.ts'
+import { createController, privateLetter, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
 import { Profile, ReportReceipt } from './Account.tsx'
 import { Departures, StationShell, type Destination } from './Station.tsx'
@@ -171,14 +172,16 @@ async function boot() {
     stop()
     root.unmount()
   }, { once: true })
-  window.addEventListener('blur', () => {
-    if (active && (view.letter || view.busy === 'open')) room.hide()
-  })
+  function conceal() {
+    if (active && privateLetter(view)) flushSync(room.hide)
+  }
+  window.addEventListener('blur', conceal)
+  window.addEventListener('popstate', conceal)
   document.addEventListener('visibilitychange', () => {
     if (!auth.accessToken()) expire()
     else if (document.hidden && active) {
       clearInvite()
-      room.suspend()
+      flushSync(room.suspend)
     }
     else if (active) void room.resume()
   })
@@ -339,6 +342,7 @@ async function boot() {
         {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' &&
           !(active && (!view.room || (view.error && ['open','confirming'].includes(view.room.phase)))) && (
           <p role="alert">{current === 'profile' ? 'We couldn’t confirm the deletion request. Sign in again to check your access.' :
+            current === 'letters' ? 'We couldn’t check your letters. Refresh the list to check access.' :
             problem === 'INVALID' ? 'Check your entry and try again.' :
             'Action unavailable. Review the current details before retrying.'}</p>
         )}
@@ -349,8 +353,8 @@ async function boot() {
             await room.refresh()
           } else await follow()
         }}/>}
-        <fieldset disabled={busy || entry.retryPending}>
-          {busy && current !== 'home' && <p role="status">Updating…</p>}
+        <fieldset disabled={(busy && !privateLetter(view)) || entry.retryPending}>
+          {busy && current !== 'home' && !privateLetter(view) && <p role="status">Updating…</p>}
           {active ? (
             view.room ? (
               <Room />

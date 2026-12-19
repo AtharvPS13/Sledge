@@ -1,0 +1,240 @@
+.sorting-office {
+  width: 100%;
+  aspect-ratio: 360/310;
+  align-self: center;
+  background: url('./sorting.svg') center/contain no-repeat;
+  margin-block: 1.2rem;
+}
+.letter-list ul {
+  display: block;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+  margin: 1.2rem 0;
+}
+.letter-list li { background: transparent; padding: 0; border-radius: 0; border-bottom: 1px dashed var(--rule) }
+.rail .letter-list li button {
+  width: 100%;
+  border: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1rem .65rem;
+  text-align: start;
+  gap: 1rem;
+  margin: 0;
+  color: var(--night);
+}
+.letter-list li strong { font: 1.95rem/1.12 var(--display); display: block; margin-bottom: .35rem }
+.letter-list li small { display: block; font-size: .95rem }
+.rail .letter-list .booking-page:focus-visible { outline: 3px solid #156274; outline-offset: -.5rem }
+.letter-list li svg { width: 3.5rem; flex: none }
+.rail .letter-list + a { color: var(--brass); padding-top: 1rem; min-height: 48px }
+.rail .letter-list + a:focus-visible { outline-color: var(--brass) }
+.rail .letter-room {
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  --red: #8e2d21;
+  --teal: #174a4b;
+}
+.letter-page, .letter-parcel { padding: clamp(1.55rem,3vw,2.55rem); min-width: 0 }
+.letter-page { outline: 1px solid var(--rule); outline-offset: -.52rem }
+.letter-page .rail-sign { color: var(--red); font-size: 1rem; align-items: center; flex-wrap: wrap; gap: .3rem }
+.letter-page h1 {
+  margin: .28em 0 .18em;
+  font: clamp(2.45rem,4.5vw,4.25rem)/1 var(--display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.letter-page p { margin: .25rem 0; text-wrap: pretty }
+.letter-page > [role=alert], .letter-page .receipt-note, .letter-page .no-letter {
+  margin: 1rem 0;
+  padding: .6rem .9rem;
+  border-inline-start: 4px solid currentColor;
+  background: #fffaf0;
+}
+.letter-page > [role=alert] { color: var(--red) }
+.letter-page .letter-mode { font-size: .94rem; margin: .85rem 0; color: var(--teal) }
+.letter-page .letter-tools, .letter-room .letter-safety {
+  border: none;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  min-width: 0;
+  border-top: 1px dashed var(--rule);
+}
+.letter-tools, .letter-safety .room-safety, .ticket-controls {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: .6rem .8rem;
+  flex-wrap: wrap;
+}
+.letter-tools details { width: auto; margin: 0 }
+.letter-tools details[open] { width: 100% }
+.rail .letter-tools button, .letter-tools summary,
+.rail .letter-safety .room-safety > button, .rail .letter-safety .report-desk > button {
+  font: inherit;
+  cursor: pointer;
+  padding: .75rem .1rem;
+  min-height: 48px;
+  margin: 0;
+  color: var(--teal);
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+.letter-tools summary { display: list-item; text-decoration: none }
+.letter-tools summary:hover { text-decoration: underline }
+.letter-safety .room-safety {
+  padding: .5rem clamp(1.35rem,3vw,2.55rem);
+  align-items: center;
+}
+.rail .letter-safety .report-desk > button, .rail .letter-safety .room-safety > button { color: var(--red) }
+.rail .letter-tools button:enabled:hover, .rail .letter-safety .report-desk > button:enabled:hover,
+.rail .letter-safety .room-safety > button:enabled:hover {
+  background: transparent;
+  color: #681f17;
+  text-decoration-thickness: 2px;
+}
+.letter-room .letter-safety { grid-column: 1/-1; border-top: 1px solid var(--rule) }
+.letter-safety .report-desk { width: auto; margin: 0; padding: 0; border: 0 }
+.letter-room .letter-parcel {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  background: var(--pine);
+  color: var(--ivory);
+  outline: 1px solid var(--rule);
+  outline-offset: -.52rem;
+}
+.letter-room .letter-parcel h2 { color: var(--ivory); font-size: clamp(1.8rem,2.7vw,2.5rem) }
+.letter-parcel > div:last-child:not(.sorting-office) { padding-top: 1.25rem; border-top: 1px solid var(--rule) }
+.letter-parcel p { margin: .75rem 0 0 }
+.rail .letter-parcel button { color: var(--ivory); border-color: var(--brass); margin: 1rem 0 0 }
+.rail .letter-parcel button:enabled:hover { background: var(--brass); color: var(--night) }
+.rail .letter-room :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.rail .letter-parcel :focus-visible { outline-color: var(--brass) }
+.gift-ticket {
+  margin: 1.4rem 0 1.1rem;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) clamp(2.8rem,5vw,4rem);
+  height: 15.75rem;
+  background: #fffaf0;
+  box-shadow: 0 3px #a47948, 0 7px 18px #683e1e33;
+}
+.ticket-stub {
+  display: grid;
+  position: relative;
+  place-items: center;
+  background: var(--red);
+  color: var(--ivory);
+  font: 2.1rem/1 var(--display);
+  border-left: 3px dashed var(--ivory);
+}
+.ticket-stub::after, .ticket-stub::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 1.14rem;
+  height: 1.14rem;
+  border: 1px solid #f2b85b;
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+.ticket-stub::before { top: 1.75rem }
+.ticket-stub::after { bottom: 1.75rem }
+.ticket-stub i {
+  position: absolute;
+  top: 1.75rem;
+  width: 1.14rem;
+  height: 1.14rem;
+  border-radius: 50%;
+  background: var(--night);
+  box-shadow: inset 0 3px 0 #03131e;
+}
+.gift-ticket[data-open=false] i { display: none }
+.ticket-paper { position: relative; overflow: hidden; min-width: 0 }
+.ticket-cover, .ticket-message {
+  position: absolute;
+  inset: 0;
+  padding: clamp(1.25rem,2.5vw,2rem);
+  outline: 1px solid var(--rule);
+  outline-offset: -.55rem;
+}
+.ticket-cover {
+  pointer-events: none;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .7rem;
+  color: var(--ivory);
+  background: #113e44;
+  text-align: center;
+}
+.ticket-cover strong { font: clamp(2rem,3vw,2.9rem)/1 var(--display); letter-spacing: -.025em; text-wrap: balance }
+.ticket-cover span { text-wrap: balance }
+.ticket-cover svg { width: clamp(4.5rem,8vw,7rem); color: var(--brass) }
+.ticket-message {
+  overflow-y: auto;
+  scrollbar-color: #89603e #f1e1c4;
+  overscroll-behavior: contain;
+}
+.rail .ticket-message:focus-visible { outline-offset: -.3rem }
+.rail .ticket-message h2 {
+  font: 700 1rem/1.3 'Barlow Condensed', sans-serif;
+  text-transform: uppercase;
+  color: var(--teal);
+  letter-spacing: .1em;
+  width: fit-content;
+}
+.ticket-message [data-recipient] {
+  display: block;
+  margin: .15em 0 .27em;
+  font: clamp(2.8rem,5.3vw,4.7rem)/1 var(--display);
+  color: var(--red);
+  letter-spacing: -.025em;
+}
+.ticket-message p { margin: .55rem 0; font-size: 1.08rem; line-height: 1.35 }
+.gift-ticket[data-open=true] .ticket-cover { transform: translateY(-102%) }
+.ticket-controls { align-items: center; justify-content: start }
+.ticket-controls span { flex: 1 1 11rem; color: var(--teal) }
+.rail .ticket-controls button { margin: 0; min-width: min(100%, 9.25rem) }
+.ticket-controls + p[role=status] { margin-top: 1rem }
+@media (max-width: 56rem) {
+  .rail .letter-room { grid-template-columns: minmax(0,1fr) }
+  .letter-page { padding: clamp(1.25rem,5.5vw,2rem) }
+  .letter-room .letter-parcel {
+    grid-template-rows: auto;
+    grid-template-columns: minmax(0, 30%) minmax(0,1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 1.35rem;
+  }
+  .sorting-office { margin: 0 }
+  .letter-parcel > div:last-child:not(.sorting-office) { padding: 0; border: 0 }
+  .letter-parcel > .sorting-office:only-child { grid-column: 1/-1; width: min(12rem,100%); justify-self: center }
+  .letter-page .rail-sign { font-size: .95rem }
+  .letter-page h1 { font-size: clamp(2.2rem,8vw,3.2rem) }
+  .letter-tools { gap: 0 .6rem }
+}
+@media (max-width: 26rem) {
+  .rail .ticket-controls button { min-width: 0; padding-inline: .75rem }
+  .ticket-controls { gap: .5rem }
+  .ticket-cover { padding: 1rem }
+  .letter-page .letter-mode { font-size: .875rem }
+  .rail .letter-parcel button { padding-inline: .65rem }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .gift-ticket.first-read[data-open=true] .ticket-stub i { animation: punch-ticket .25s ease-out }
+  .gift-ticket.first-read[data-open=true] .ticket-cover { animation: lift-cover .8s .16s cubic-bezier(.28,.75,.24,1) both }
+  @keyframes punch-ticket {
+    from { transform: scale(.28); opacity: .2 }
+    60% { transform: scale(1.14); opacity: 1 }
+  }
+  @keyframes lift-cover { from { transform: translateY(0) } to { transform: translateY(-102%) } }
+}
+@media (forced-colors: active) {
+  .ticket-cover { background: Canvas }
+  .gift-ticket, .ticket-stub { border: 1px solid CanvasText }
+  .ticket-stub i { background: CanvasText }
+}

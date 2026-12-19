@@ -239,6 +239,40 @@ test('a pending proof stays checking and cannot authorize a purchase or show a s
   assert.deepEqual(last().letter?.can, ['check', 'hide'])
 })
 
+test('a receipt binding cannot change during the final room read or a later refresh', async t => {
+  for (const changed of [
+    { ...anchored.room, pins: { ...anchored.room.pins, publisher: '3'.repeat(43) } },
+    { ...room, id: anchored.room.id },
+  ]) {
+    const { controller: c, replies, views, last } = harness(t)
+    const initial = envelope(anchored.room)
+    const replacement = envelope({ ...changed, revision: 15 }, 15)
+    replies.push(initial, initial, envelope(anchored.letter, 15), replacement, replacement)
+    await c.enter(anchored.room.id, 'player')
+    await c.act(open)
+    assert.equal(last().verification, 'mismatch')
+    await c.refresh()
+    assert.equal(last().verification, 'mismatch')
+    assert.ok(views.every(v => !v.letter && v.room?.mode !== 'server-only'))
+  }
+})
+
+test('the final read must still allow opening, including after a delayed reply', async t => {
+  for (const next of [{ ...current, can: ['report'] }, { ...current, phase: 'hold', can: ['report'] }, changed]) {
+    const { controller: c, replies, views, last } = harness(t)
+    const late = Promise.withResolvers<unknown>()
+    replies.push(envelope(room), envelope(room), opened, late.promise)
+    await c.enter(room.id, 'player')
+    const pending = c.act(open)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(last().busy, 'open')
+    late.resolve(envelope(next, next.revision, next.activeVersion))
+    await pending
+    assert.ok(views.every(v => !v.letter))
+    assert.equal(last().error, 'STALE')
+  }
+})
+
 test('a focus refresh cannot replace the player seat until the shell explicitly switches context', async t => {
   const { controller: c, replies, last } = harness(t)
   const different = envelope({ ...room, self: { ...room.self, seat: 'other' } })
@@ -512,6 +546,7 @@ for (const scenario of ['included', 'needsAck', 'historical', 'wrong seat', 'wro
       assert.deepEqual(reads, [signature])
     } else if (['offline', 'timeout'].includes(scenario)) {
       assert.equal(last().letter?.verification, 'unavailable')
+      assert.equal(!!last().checkTimedOut, scenario === 'timeout')
       assert.deepEqual(last().letter?.can, ['hide', 'check'])
     } else {
       assert.equal(last().letter, undefined)

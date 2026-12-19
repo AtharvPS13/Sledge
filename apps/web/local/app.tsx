@@ -1,5 +1,6 @@
 import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { privateScreens } from '../site/private.tsx'
 import { Profile, ReportReceipt } from '../site/Account.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
@@ -10,7 +11,7 @@ import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import './style.css'
 import '../site/station.css'
 import { createEntryController, type EntryView } from '../entry.ts'
-import { createController, type View } from '../controller.ts'
+import { createController, privateLetter, type View } from '../controller.ts'
 import { email, names, origin } from './shared.ts'
 
 const root = createRoot(document.getElementById('root')!)
@@ -35,6 +36,8 @@ async function send(req: Request) {
     headers,
     signal: req.signal,
     redirect: 'error',
+    cache: 'no-store',
+    referrerPolicy: 'no-referrer',
     credentials: 'omit',
     body: req.body ? await req.text() : undefined,
   })
@@ -102,15 +105,18 @@ window.addEventListener('pagehide', () => {
   room.dispose()
   desk.dispose()
   token = ''
+  root.unmount()
 })
 window.addEventListener('pageshow', (e) => {
   if (e.persisted) location.reload()
 })
-window.addEventListener('blur', () => {
-  if (view.letter || view.busy === 'open') room.hide()
-})
+function conceal() {
+  if (privateLetter(view)) flushSync(room.hide)
+}
+window.addEventListener('blur', conceal)
+window.addEventListener('popstate', conceal)
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && view.letter) room.hide()
+  if (document.hidden) conceal()
 })
 
 function follow() {
@@ -217,7 +223,7 @@ function App() {
     <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
       account={
         <Dropdown label="Playing as" value={profile} options={Object.entries(names)}
-          onChange={player => location.assign(path(player))} disabled={busy || entry.retryPending}/>
+          onChange={player => { conceal(); location.assign(path(player)) }} disabled={busy || entry.retryPending}/>
       }
     >
       {current === 'home' ? (
@@ -261,7 +267,8 @@ function Exchange({ busy }: { busy: boolean }) {
           <Button onClick={() => location.reload()}>Reload room</Button>
         )}
         {entry.retryPending && <RetryRequest entry={entry} retry={async () => { await desk.retry(); follow() }}/>}
-        <fieldset disabled={busy || entry.retryPending} aria-busy={busy}>
+        {view.verification === 'mismatch' && !r && <p role="alert">Receipt mismatch. Stop shopping.</p>}
+        <fieldset disabled={(busy && !privateLetter(view)) || entry.retryPending} aria-busy={busy}>
           {!id &&
             (screen === 'letters' ? (
               <>
@@ -288,11 +295,11 @@ function Exchange({ busy }: { busy: boolean }) {
               <Withdrawal />
             </>
           )}
-          {busy && <p role="status">Updating…</p>}
+          {busy && !privateLetter(view) && <p role="status">Updating…</p>}
         </fieldset>
       </div>
       <aside className="side">
-        {terms && !['open','confirming'].includes(terms.phase) && (
+        {terms && !['open','confirming','active'].includes(terms.phase) && (
           <>
             <h2>Room terms</h2>
             <strong>₹{terms.budgetINR} including shipping</strong>
