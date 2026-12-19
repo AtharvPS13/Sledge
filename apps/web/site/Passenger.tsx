@@ -1,3 +1,4 @@
+import { isNameText } from '../../../packages/contracts/index.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { lookAhead, lookAt } from './Scenery.tsx'
 
@@ -111,6 +112,7 @@ export function PassengerPass({ saved, welcome, close }: {
     const name = draft.name.trim().normalize('NFC')
     if (!/[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(name)) explain('Enter a name for your pass.')
     else if (/[\p{Cc}\p{Bidi_Control}]/u.test(name)) explain('Remove control characters from your name.')
+    else if (!isNameText(name)) explain('Use letters, numbers or emoji. Hyphens and apostrophes are welcome.')
     else if ([...letters.segment(name)].length > 32) explain('Use up to 32 characters.')
     else return close({ ...draft, name })
     input.current?.focus()

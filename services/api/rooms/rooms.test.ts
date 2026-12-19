@@ -97,6 +97,7 @@ test('disabled and cutoff profiles deny read, new command and retries', async ()
 test('strict inputs, deadline bounds, unavailable settlement and expired room awaiting TTL', async () => {
   for (const bad of [
     { ...req, extra: true }, { ...req, title: ' ' }, { ...req, budgetINR: 100001 },
+    { ...req, title: '<Winter>' }, { ...req, title: 'Winter\u202e' },
     { ...req, joinBy: new Date(now - 1).toISOString() },
     { ...req, sendBy: new Date(now + 10_799_999).toISOString() },
     { ...req, openAt: new Date(now + 31 * 86_400_000).toISOString() },

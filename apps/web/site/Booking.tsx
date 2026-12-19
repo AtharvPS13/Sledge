@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { inviteAlias, type CreateRoomTerms, type InviteOffer } from '../../../packages/contracts/index.ts'
+import { inviteAlias, roomTitle, type CreateRoomTerms, type InviteOffer } from '../../../packages/contracts/index.ts'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 import type { createEntryController, EntryView } from '../entry.ts'
 import { Dropdown } from './Dropdown.tsx'
@@ -197,6 +197,8 @@ export function Create({ desk, follow, template, dirty }: {
       node.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus()
     }
     if (!value('title')) return fail('title', 'Enter a name for the exchange.')
+    if (!roomTitle.safeParse(value('title')).success)
+      return fail('title', 'Remove angle brackets and hidden formatting from the room name.')
     const amount = Number(value('budget'))
     if (!value('budget') || !Number.isInteger(amount) || amount < 0 || amount > 100000)
       return fail('budget', 'Enter a whole amount from ₹0 to ₹1,00,000.')
@@ -213,15 +215,17 @@ export function Create({ desk, follow, template, dirty }: {
     })
   }
   const invalid = (field: string) => error?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'booking-error' } : {}
+  const message = error && <p id="booking-error" role="alert">{error.note}</p>
   function change() { edit(true); dirty?.(); explain(undefined) }
   return (
     <Booking heading={terms ? 'Review your exchange' : 'Start a gift exchange'}
       caption="A private carriage for 4–12 friends. You choose who gets an invitation.">
       <form hidden={!!terms} noValidate onSubmit={check} onChange={change}>
         <label>Room name
-          <input ref={title} name="title" autoComplete="off" required maxLength={60}
+          <input ref={title} name="title" dir="auto" autoComplete="off" required maxLength={60}
             defaultValue={template?.title ?? 'Winter gift club'} {...invalid('title')}/>
         </label>
+        {error?.field === 'title' && message}
         <div className="booking-fields">
           <label>Gift budget (₹)
             <input name="budget" type="number" inputMode="numeric" min="0" max="100000" required
@@ -243,7 +247,7 @@ export function Create({ desk, follow, template, dirty }: {
           </div>
         </fieldset>
         <label className="tick"><input type="checkbox" name="organise"/> Organise without taking part in the draw</label>
-        {error && <p id="booking-error" role="alert">{error.note}</p>}
+        {error?.field !== 'title' && message}
         <button className="wax">Review terms</button>
       </form>
       {terms && <>
@@ -279,10 +283,10 @@ export function Invitation({ offer, desk, account, alias, follow, decline }: {
         follow()
       }}>
         <label>Display name
-          <input name="alias" autoComplete="off" required spellCheck="false" maxLength={32} defaultValue={alias}
+          <input name="alias" dir="auto" autoComplete="off" required spellCheck="false" maxLength={32} defaultValue={alias}
             aria-invalid={invalid} onChange={() => mark(false)} aria-describedby="alias-help"/>
         </label>
-        <p id="alias-help" role={invalid ? 'alert' : undefined}>{invalid ? 'Use a name without links or contact details.'
+        <p id="alias-help" role={invalid ? 'alert' : undefined}>{invalid ? 'Use letters, numbers or emoji. Leave out links and contact details.'
           : 'Choose a unique name for this room. Everyone on the guest list will see it.'}</p>
         <label className="tick"><input type="checkbox" required name="agree"/> I agree to the room terms and budget.</label>
         <div className="row">

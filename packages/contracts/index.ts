@@ -1,5 +1,8 @@
 import { z } from 'zod'
 
+// Browser parsing must work without generating or probing executable code.
+if (typeof document !== 'undefined') z.config({ jitless: true })
+
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/)
 const version = z.int().min(1).max(0xffffffff)
 const timestamp = z.iso.datetime()
@@ -85,13 +88,26 @@ const giftMode = roomFields.shape.giftMode
 const termsDates = { joinBy: timestamp, sendBy: timestamp, openAt: timestamp }
 const validDates = (v: { joinBy: string, sendBy: string, openAt: string }) =>
   Date.parse(v.joinBy) + 7_200_000 <= Date.parse(v.sendBy) && Date.parse(v.sendBy) <= Date.parse(v.openAt)
+
+// Validate new submissions only. Older room text remains readable as ordinary text.
+const plainText = (max: number) => z.string().trim().min(1).max(max, { abort: true })
+  .refine(s => !/[<>\p{Cc}\p{Cs}\p{Bidi_Control}\p{Zl}\p{Zp}]/u.test(s) &&
+    /[^\s\p{Default_Ignorable_Code_Point}]/u.test(s))
+const privateText = (max: number) => plainText(max)
+  .refine(s => !/(?:https?:\/\/|www\.|\S+@\S+)|(?:\d[\s().+-]*){7,}/i.test(s))
+
+// Keep the pass's grapheme limit independent of the room alias's wire length.
+export function isNameText(value: string) {
+  const name = value.normalize('NFKC')
+  return /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(name) &&
+    /^[\p{L}\p{M}\p{N}\p{Zs}\p{Pd}\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200c\u200d_.'’·・]+$/u.test(name)
+}
+export const roomTitle = plainText(60)
 export const createRoomTerms = z.strictObject({
-  title: z.string().trim().min(1).max(60), budgetINR: roomFields.shape.budgetINR,
+  title: roomTitle, budgetINR: roomFields.shape.budgetINR,
   ...termsDates, plays: z.boolean(), giftMode, settlement: mode,
 }).refine(validDates)
-const privateText = (max: number) => z.string().trim().min(1).max(max)
-  .refine(s => !/[<>\u0000-\u001f]|(?:https?:\/\/|www\.|\S+@\S+)|(?:\d[\s().+-]*){7,}/i.test(s))
-export const inviteAlias = privateText(32)
+export const inviteAlias = privateText(32).refine(isNameText)
 export const wishIdea = privateText(100)
 export const inviteOffer = z.strictObject({
   id, title: roomFields.shape.title, budgetINR: roomFields.shape.budgetINR,
@@ -104,7 +120,8 @@ export const inviteResult = z.union([
   z.strictObject({ room: roomResponse, invite: z.strictObject({ id, token: inviteToken, expiresAt: timestamp }) }),
   z.strictObject({ room: roomResponse, reissue: z.literal(true) }),
 ])
-export const inviteEmail = z.string().trim().toLowerCase().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/)
+export const inviteEmail = plainText(254).toLowerCase().max(254)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/).refine(s => !/\p{Default_Ignorable_Code_Point}/u.test(s))
 export type CreateRoomTerms = z.input<typeof createRoomTerms>
 export type InviteOffer = z.output<typeof inviteOffer>
 

@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import cases from '../../tests/backend/visibility_cases.json' with { type: 'json' }
 import {
-  assignmentResponse, canReadReceipt, errorResponse, hostRoom, intent,
-  pendingResponse, playerRoom, receiptResponse, roomResponse,
+  assignmentResponse, canReadReceipt, createRoomTerms, errorResponse, hostRoom, intent,
+  inviteAlias, inviteEmail, pendingResponse, playerRoom, receiptResponse, roomResponse, wishIdea,
 } from './index.ts'
 
 const { participant, nonPlayingHost, incomingSent } = cases.roomFragments
@@ -22,6 +22,33 @@ const host = {
   role: 'non-playing-host', can: ['draw'],
 }
 const envelope = { revision: 8, activeVersion: null, serverTime: room.joinBy }
+
+test('write contracts keep multilingual names, titles, wishes and invitation addresses plain', () => {
+  const terms = { joinBy: room.joinBy, sendBy: room.sendBy, openAt: room.openAt,
+    budgetINR: 0, plays: true, giftMode: 'either', settlement: 'server-only' }
+  for (const name of ['O’Neill-Snow', 'تارا', 'तारा 林', 'Zoë 🌲', '👩🏾‍🎨', '星'.repeat(32)])
+    assert.equal(inviteAlias.parse(` ${name} `), name)
+  for (const name of ['<Mira>', 'Mira()', 'Nora\u202e', '\u200b', 'a@example.test', '星'.repeat(33)])
+    assert.equal(inviteAlias.safeParse(name).success, false)
+  for (const text of ['<Winter>', 'A\u0001B', 'Snow\u2067', '\u200b']) {
+    assert.equal(createRoomTerms.safeParse({ ...terms, title: text }).success, false)
+    assert.equal(wishIdea.safeParse(text).success, false)
+    assert.equal(inviteEmail.safeParse(`${text}@example.test`).success, false)
+  }
+  assert.equal(createRoomTerms.parse({ ...terms, title: ' Tea & books! ' }).title, 'Tea & books!')
+  assert.equal(createRoomTerms.safeParse({ ...terms, title: '雪'.repeat(60) }).success, true)
+  assert.equal(createRoomTerms.safeParse({ ...terms, title: '雪'.repeat(61) }).success, false)
+  assert.equal(wishIdea.parse('A sketchbook (A5) & pencils'), 'A sketchbook (A5) & pencils')
+  assert.ok(wishIdea.safeParse('雪'.repeat(100)).success)
+  assert.ok(!wishIdea.safeParse('雪'.repeat(101)).success)
+  assert.equal(inviteEmail.parse(' Winter+Tag@EXAMPLE.test '), 'winter+tag@example.test')
+})
+
+test('previously saved text remains readable without applying new submission rules', () => {
+  const data = { ...player, title: 'Gift club <3', roster: [{ seat: 'friend', display: 'Mira (M)' }],
+    ownDraft: { wish: ['Paper & pencils'], avoidSeatIds: [] } }
+  assert.deepEqual(roomResponse.parse({ ...envelope, data }).data, data)
+})
 
 test('only a confirming room carries the first confirmation deadline', () => {
   const confirmBy = cases.roomFragments.confirmBy

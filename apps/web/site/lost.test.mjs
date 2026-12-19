@@ -113,6 +113,15 @@ async function hosted(page, files, settings) {
   const origin = 'https://lost.test'
   for (const name of ['404.html', 'lost.css', 'lost.js'])
     files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
+  assert.doesNotMatch(files.get('/site.css'), /@import\b/)
+  for (const file of ['/index.html', '/404.html']) {
+    const html = files.get(file)
+    const content = html.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)
+    assert.ok(content && content.index < html.indexOf('<script'), file)
+    const directives = content[1].split(';').map(s => s.trim())
+    for (const policy of ["default-src 'none'", "script-src 'self'", "style-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'"])
+      assert.ok(directives.includes(policy), `${file} requires ${policy}`)
+  }
   const calls = []
   let failure = 'settings'
   let blockSheet = true
@@ -123,6 +132,10 @@ async function hosted(page, files, settings) {
     if (path === '/settings.json') {
       calls.push(failure)
       if (failure === 'offline') return route.abort('internetdisconnected')
+      if (failure === 'extra') return route.fulfill({ json: { ...settings, unexpected: 'private-marker' } })
+      if (failure === 'type') return route.fulfill({ json: { ...settings, clientId: [settings.clientId] } })
+      if (failure === 'path') return route.fulfill({ json: { ...settings, apiOrigin: settings.apiOrigin + '/api' } })
+      if (failure === 'region') return route.fulfill({ json: { ...settings, userPoolId: 'ap-south-2_example' } })
       return route.fulfill({ json: failure === 'settings' ? { apiOrigin: 'invalid-private-setting' } : settings })
     }
     if (blockSheet && failure === 'offline' && path === '/site.css') return route.abort('internetdisconnected')
@@ -163,8 +176,18 @@ async function hosted(page, files, settings) {
   await button(page, 'Try again').tap()
   await text(page, 'A little more sky')
   assert.deepEqual(calls, ['settings', 'offline', 'offline', 'offline', 'ok'])
+  const connections = page.locator('meta[http-equiv="Content-Security-Policy"][content^="connect-src"]')
+  assert.equal(await connections.getAttribute('content'),
+    `connect-src 'self' ${settings.apiOrigin} ${settings.hostedOrigin} https://cognito-idp.ap-south-1.amazonaws.com`)
   await page.waitForFunction(() => getComputedStyle(document.querySelector('.story')).display === 'grid')
   blockSheet = false
+  for (failure of ['extra', 'type', 'path', 'region']) {
+    await page.goto(origin)
+    await text(page, 'Station settings unavailable')
+    assert.doesNotMatch(await page.locator('body').innerText(), /private-marker/)
+    assert.equal(await button(page, 'Sign in').count(), 0)
+    assert.equal(await connections.count(), 0)
+  }
   failure = 'offline'
   await page.goto(origin + '/rooms/test#token=private-fragment')
   await text(page, 'Check your connection')
@@ -191,6 +214,8 @@ export async function testRecoveryPages(browser, local, files, settings) {
       viewport: { width: 390, height: 820 } } : {})
     const page = await context.newPage()
     page.setDefaultTimeout(5000)
+    await page.addInitScript(() => document.addEventListener('securitypolicyviolation',
+      event => console.error('Blocked by document policy:', event.effectiveDirective)))
     const errors = []
     page.on('pageerror', error => errors.push(error.name))
     page.on('console', message => {
