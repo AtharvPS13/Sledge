@@ -1,18 +1,37 @@
-import { isNameText } from '../../../packages/contracts/index.ts'
+import { isNameText, passengerStyle, passengerAccount, passengerRecord } from '../../../packages/contracts/index.ts'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { lookAhead, lookAt } from './Scenery.tsx'
 
-const portraits = ['Pine conductor', 'Holly reader', 'Snowy owl', 'Fox in a scarf', 'Winter elf'] as const
-const scarves = { Cranberry: '#ad293d', Spruce: '#145451', Marigold: '#d7821e' }
+const { portrait: { options: portraits }, scarf: { options: colours } } = passengerStyle.shape
+const scarves = { Cranberry: '#ad293d', Spruce: '#145451', Marigold: '#d7821e', Blueberry: '#305bb0', Plum: '#724397', Rose: '#de647d' }
+const skies = { Dawn: '#efb47e', Twilight: '#29447c', Frost: '#cfe8ff' }
+const trim = { hat: 'Headwear', glasses: 'Eyewear', knit: 'Scarf knit', sky: 'Sky' } as const
+const details = Object.keys(trim) as (keyof typeof trim)[]
 const suggestions = ['Juniper Finch', 'Winter Wren', 'Cedar Bell', 'Maple Nightjar', 'Holly Post', 'Pepper Quill']
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-export type Pass = { name: string; portrait: typeof portraits[number]; scarf: keyof typeof scarves }
-const original: Pass = { name: '', portrait: 'Pine conductor', scarf: 'Cranberry' }
+type Style = ReturnType<typeof passengerStyle.parse>
+export type Pass = ReturnType<typeof passengerRecord.parse>
+const original: Style = { name: '', portrait: 'Pine conductor', scarf: 'Cranberry',
+  sky: 'Dawn', hat: 'Classic', glasses: 'Natural', knit: 'Ribbed' }
+
+export function passengerService(origin: string, token: () => string | undefined, send: (request: Request) => Promise<Response>) {
+  return async (draft?: Style, revision = 0) => {
+    const access = token()
+    if (!access) throw Error()
+    const response = await send(new Request(origin + '/v1/me/pass', {
+      method: draft ? 'PUT' : 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+      headers: { authorization: 'Bearer ' + access, 'content-type': 'application/json', 'if-match': '"' + revision + '"' },
+      body: JSON.stringify(draft),
+    }))
+    if (!response.ok) throw Error(response.status === 409 ? 'stale' : 'unavailable')
+    return passengerAccount.parse(await response.json())
+  }
+}
 
 // Each head and scarf shares the same crop, from the printed pass down to the header.
-export function Portrait({ pass, preview = false }: { pass: Pass, preview?: boolean }) {
-  const { portrait, scarf } = pass
+export function Portrait({ pass, preview = false }: { pass: Style, preview?: boolean }) {
+  const { portrait, scarf, sky, glasses, hat, knit } = pass
   const owl = portrait === 'Snowy owl', fox = portrait === 'Fox in a scarf'
   const elf = portrait === 'Winter elf', reader = portrait === 'Holly reader'
   const hair = elf ? '#963922' : reader ? '#29232e' : '#40232a'
@@ -20,7 +39,7 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
   return (
     <svg className="portrait" viewBox="0 0 100 100" role={preview ? 'img' : undefined} aria-hidden={!preview}
       aria-label={preview ? `${portrait} with a ${scarf.toLowerCase()} scarf` : undefined}>
-      <circle cx="50" cy="50" r="50" fill={owl ? '#1d3e78' : fox || reader ? '#cfe8ff' : '#efc480'}/>
+      <circle cx="50" cy="50" r="50" fill={skies[sky]}/>
       <path fill="#fff5d3" d="m11 33 1 5 4 1-4 1-1 5-1-5-4-1 4-1zm76-8 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
       <path fill={reader || elf ? '#81262a' : '#1d3e78'} d="M6 104q9-34 44-34t44 34"/>
       <path fill="#fff4d1" opacity=".52" d="m0 65 16-17 12 9 38-26 34 25v37H0z"/>
@@ -63,10 +82,10 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
         <path fill="none" stroke={hair} strokeLinecap="round" strokeWidth="1.6" d="M35 49q3-2 7-1m16 0q4-1 7 1"/>
         <path fill="#863728" opacity=".55" d="m50 56-3 6 6-1z"/>
         <path d="M45 66q5 6 10 0" stroke="#572225" strokeWidth="2" strokeLinecap="round" fill="none"/>
-        {reader && <g stroke="#35232a" strokeWidth="2" fill="none">
+        {reader && glasses === 'Natural' && <g stroke="#35232a" strokeWidth="2" fill="none">
           <path d="M47 56h6m-22-1h-8m46 0h7"/><circle cx="39" cy="56" r="8"/><circle cx="61" cy="56" r="8"/>
         </g>}
-        {reader || elf ? <g>
+        {hat === 'Classic' && (reader || elf ? <g>
           <path fill={elf ? '#3767ad' : '#b23926'} d={elf ? 'M17 36Q31-9 81 14q-14 0 0 22Z' : 'M18 36Q17 9 45 11q28-6 38 25Z'}/>
           <path d="M18 36q32-9 64 0" stroke="#ffefcd" fill="none" strokeWidth="9" strokeLinecap="round"/>
           <circle cx={elf ? 81 : 55} cy={elf ? 14 : 11} r="7" fill="#ffefcd"/>
@@ -77,11 +96,31 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
           <path stroke="#d6a55a" d="M22 36H78" strokeWidth="4"/>
           <path fill="#101c2a" d="M21 39H79Q48 54 21 39"/>
           <path fill="#ffd483" d="m50 16 2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/>
-        </g>}
+        </g>)}
+      </g>}
+      {hat === 'Bobble' && <g>
+        <path d="M20 36Q21 11 49 11T80 36Z" fill={scarves[scarf]}/>
+        <path d="M28 32Q30 15 48 12M43 30L48 12M56 30L51 12M70 32Q67 16 51 12" stroke="#fff6d4" strokeOpacity=".48" fill="none" strokeWidth="2"/>
+        <path d="M21 36Q49 27 79 36" fill="none" stroke="#fff6d4" strokeWidth="9" strokeLinecap="round"/>
+        <circle cx="49" cy="11" r="8" fill="#fff6d4"/>
+      </g>}
+      {hat === 'Crown' && <g stroke="#8e4526" strokeWidth="1.4">
+        <path d="M29 34 23 12l17 10L50 6l10 16 17-10-6 22Q50 30 29 34Z" fill="#ffc34e"/>
+        <path d="M50 17l5 8-5 5-5-5z" fill={scarves[scarf]}/>
+        <path d="M31 32q19-4 38 0" stroke="#fff4bd" strokeWidth="3"/>
+      </g>}
+      {glasses !== 'Natural' && <g transform={owl ? 'translate(-19 -24) scale(1.38)' : fox ? 'translate(-15 -13) scale(1.3)' : undefined}
+        fill="none" stroke="#292338" strokeWidth="2.4">
+        <path d="M47 56h6m-22-1h-8m46 0h7"/>
+        {glasses === 'Round' ? <><circle cx="39" cy="56" r="9"/><circle cx="61" cy="56" r="9"/></> : <>
+          <path d="M28 49q22-4 44 0v9q-3 11-16 4l-6-5-6 5q-13 7-16-4Z" fill="#3158a4"/>
+          <path d="M33 58l7-8m-2 9 5-6m17 5 6-7" stroke="#b9f5ff"/>
+        </>}
       </g>}
       <path fill={scarves[scarf]} d="m59 84 13-3 7 22H65z"/>
       <path d="M24 78Q49 90 76 78" fill="none" stroke={scarves[scarf]} strokeWidth="13" strokeLinecap="round"/>
-      <path d="M24 78Q49 90 76 78" fill="none" stroke="#fff6cd" opacity=".4" strokeWidth="11" strokeDasharray="1 4"/>
+      {knit !== 'Solid' && <path d="M24 78Q49 90 76 78" fill="none" stroke="#fff6cd" opacity={knit === 'Ribbed' ? .4 : .9}
+        strokeWidth="11" strokeDasharray={knit === 'Ribbed' ? '1 4' : '5 7'}/>}
       <path d="M22 79Q49 92 78 79M65 92l10-3" fill="none" stroke="#ffdda2" strokeWidth="2"/>
     </svg>
   )
@@ -102,14 +141,21 @@ export function ProfilePass({ pass, edit }: { pass?: Pass; edit: () => void }) {
   </>
 }
 
-export function PassengerPass({ saved, welcome, close }: {
+export function PassengerPass({ saved, welcome, close, account }: {
+  account: ReturnType<typeof passengerService>
   saved?: Pass
   welcome: boolean
   close: (pass?: Pass) => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const input = useRef<HTMLInputElement>(null)
-  const [draft, set] = useState(() => saved ?? { ...original, name: suggestions[Math.floor(Math.random() * suggestions.length)] })
+  const [saving, busy] = useState(false)
+  const remaining = 2 - (saved?.changes ?? 0)
+  const [draft, set] = useState<Style>(() => {
+    if (!saved) return { ...original, name: suggestions[Math.floor(Math.random() * suggestions.length)] }
+    const { revision, changes, ...style } = saved
+    return style
+  })
   const [error, explain] = useState('')
   useLayoutEffect(() => {
     const node = dialog.current!
@@ -123,17 +169,37 @@ export function PassengerPass({ saved, welcome, close }: {
     set({ ...draft, name })
     explain('')
   }
-  function save() {
+  function shuffle() {
+    const pick = <T,>(options: readonly T[]) => options[Math.floor(Math.random() * options.length)]
+    set({ name: draft.name, portrait: pick(portraits), scarf: pick(colours), sky: pick(passengerStyle.shape.sky.options),
+      hat: pick(passengerStyle.shape.hat.options), glasses: pick(passengerStyle.shape.glasses.options),
+      knit: pick(passengerStyle.shape.knit.options) })
+  }
+  async function save() {
+    if (saving) return
     const name = draft.name.trim().normalize('NFC')
     if (!/[^\p{White_Space}\p{Default_Ignorable_Code_Point}]/u.test(name)) explain('Enter a name for your pass.')
     else if (/[\p{Cc}\p{Bidi_Control}]/u.test(name)) explain('Remove control characters from your name.')
     else if (!isNameText(name)) explain('Use letters, numbers or emoji. Hyphens and apostrophes are welcome.')
     else if ([...letters.segment(name)].length > 32) explain('Use up to 32 characters.')
-    else return close({ ...draft, name })
+    else {
+      busy(true)
+      try {
+        const { pass } = await account({ ...draft, name }, saved?.revision)
+        if (!pass) throw Error()
+        close(pass)
+        return
+      } catch (e) {
+        busy(false)
+        explain(e instanceof Error && e.message === 'stale'
+          ? 'This pass changed elsewhere. Reload and sign in again to see it.'
+          : 'Couldn’t save your pass. Check your connection and try again.')
+      }
+    }
     input.current?.focus()
   }
   return (
-    <dialog className="pass-dialog" ref={dialog} aria-labelledby="pass-title" onCancel={() => close()}>
+    <dialog className="pass-dialog" ref={dialog} aria-labelledby="pass-title" onCancel={e => saving ? e.preventDefault() : close()}>
       <form onSubmit={e => { e.preventDefault(); save() }}>
         <div className="pass-print" onPointerLeave={e => lookAhead(e.currentTarget)}
           onPointerMove={e => {
@@ -142,7 +208,7 @@ export function PassengerPass({ saved, welcome, close }: {
             lookAt(e.currentTarget, e.clientX - box.x - box.width / 2, e.clientY - box.y - box.height / 2)
           }}>
           <div className="rail-sign">Alpine Express <span>№ 024</span></div>
-          <Portrait pass={draft} preview/>
+          <Portrait key={[draft.portrait, draft.hat, draft.glasses].join()} pass={draft} preview/>
           <bdi>{draft.name.trim() || 'Passenger'}</bdi>
           <p>{draft.portrait} · {draft.scarf}</p>
           <svg className="pass-route" viewBox="0 0 240 100" aria-hidden="true">
@@ -159,9 +225,9 @@ export function PassengerPass({ saved, welcome, close }: {
             </g>
           </svg>
         </div>
-        <div className="pass-fields">
+        <fieldset className="pass-fields" disabled={saving}>
           <h1 id="pass-title">Your passenger pass</h1>
-          <p>Private to this tab until you reload or sign out. Your name in each room stays separate.</p>
+          <p>Private to you. Room names stay separate.</p>
           <fieldset>
             <legend>Choose a portrait</legend>
             <div className="pass-options">
@@ -177,31 +243,47 @@ export function PassengerPass({ saved, welcome, close }: {
           <fieldset>
             <legend>Scarf colour</legend>
             <div className="pass-options">
-              {(Object.keys(scarves) as Pass['scarf'][]).map(scarf => (
+              {colours.map(scarf => (
                 <label key={scarf} title={scarf}>
                   <input type="radio" name="scarf" aria-label={scarf} checked={draft.scarf === scarf}
                     onChange={() => set({ ...draft, scarf })}/>
                   <span style={{ backgroundColor: scarves[scarf] }}/>
                 </label>
               ))}
-              <button className="pass-link" type="button" onClick={() => set({ ...original, name: draft.name })}>Reset portrait</button>
+
             </div>
           </fieldset>
+          <div className="stitch">
+            {details.map(key => <fieldset key={key}>
+              <legend>{trim[key]}</legend>
+              <div>{passengerStyle.shape[key].options.map(option =>
+                <label key={option}>
+                  <input type="radio" name={key} checked={draft[key] === option} onChange={() => set({ ...draft, [key]: option })}/>
+                  <span>{option}</span>
+                </label>)}</div>
+            </fieldset>)}
+          </div>
+          <div className="pass-label">
+            <button className="pass-link" type="button" onClick={shuffle}>Surprise me</button>
+            <button className="pass-link" type="button" onClick={() => set({ ...original, name: draft.name })}>Reset portrait</button>
+          </div>
           <div className="pass-label">
             <label htmlFor="pass-name">Passenger name</label>
-            <button className="pass-link" type="button" onClick={() =>
+            {remaining > 0 && <button className="pass-link" type="button" onClick={() =>
               rename(suggestions[(suggestions.indexOf(draft.name) + 1) % suggestions.length])
-            }>Suggest another</button>
+            }>Suggest another</button>}
           </div>
           <input id="pass-name" ref={input} name="passenger" dir="auto" autoComplete="off" spellCheck={false}
-            maxLength={1024} value={draft.name} onChange={e => rename(e.target.value)}
+            readOnly={!remaining} maxLength={1024} value={draft.name} onChange={e => rename(e.target.value)}
             aria-invalid={!!error} aria-describedby="name-hint"/>
-          <p id="name-hint" role={error ? 'alert' : undefined}>{error || 'Up to 32 characters, in any language.'}</p>
+          <p id="name-hint" role={error ? 'alert' : undefined}>{error || (!saved ? 'Choose your name. You can change it twice later.' : remaining
+            ? remaining === 1 ? 'One name change left.' : 'Two name changes left.'
+            : 'Name changes used. You can still change your look.')}</p>
           <div className="row">
-            <button type="submit">Save pass</button>
+            <button type="submit">{saving ? 'Saving…' : 'Save pass'}</button>
             <button className="pass-link" type="button" onClick={() => close()}>{welcome ? 'Skip for now' : 'Cancel'}</button>
           </div>
-        </div>
+        </fieldset>
       </form>
     </dialog>
   )

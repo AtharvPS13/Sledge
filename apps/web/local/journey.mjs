@@ -144,7 +144,7 @@ try {
   await host.keyboard.press('Escape')
   await host.reload()
   await see(host, 'No private letters yet.')
-  assert.equal(await host.locator('.pass-badge').count(), 0)
+  await button(host, 'Passenger pass: Juniper Finch').waitFor()
   await host.getByRole('link', { name: 'Create', exact: true }).click()
   await host.keyboard.press('Tab')
   assert.ok(await host.locator(':focus').count())

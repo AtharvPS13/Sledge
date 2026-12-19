@@ -1,10 +1,10 @@
 import { postcards, type Pilot } from './postcards.ts';
 import { randomUUID } from 'node:crypto';
-import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import { ConditionalCheckFailedException, DynamoDBClient, PutItemCommand, QueryCommand, UpdateItemCommand } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
 import { AuthError, createPrincipalAdapter } from '../auth/principal.ts';
 import type { CognitoSettings } from '../auth/config.ts';
-import { errorResponse } from '../../../packages/contracts/index.ts';
+import { errorResponse, passengerRecord, passengerStyle } from '../../../packages/contracts/index.ts';
 import { createRoomCommands } from './commands.ts';
 import { createRoomService, key, num, RoomError, str } from './rooms.ts';
 import { createSeatService } from './seats.ts';
@@ -105,6 +105,36 @@ export function createTransport(client: DynamoDBClient, TableName: string,
         if(req.method==='POST') return reply(200,await catalog.execute(await auth.principal(bearer),await json(req)));
       }
       const p = await auth.principal(bearer);
+      if (path === '/v1/me/pass' && !url.search && (req.method === 'GET' || req.method === 'PUT')) {
+        action = 'pass';
+        const Key = key('U#' + p.subject, 'PROFILE');
+        const profile = await get(Key);
+        if (profile?.disabled?.BOOL !== false) throw new RoomError('FORBIDDEN');
+        const saved = profile.pass?.S ? passengerRecord.parse(JSON.parse(profile.pass.S)) : null;
+        const group = options.pilot;
+        const club = group?.reviewers.includes(p.subject) ? 'reviewer' :
+          group?.hosts.includes(p.subject) ? 'host' : group?.eligible.includes(p.subject) ? 'member' : null;
+        if (req.method === 'GET') return reply(200, { pass: saved, club });
+        const draft = passengerStyle.safeParse(await json(req));
+        if (!draft.success) throw new RoomError('INVALID');
+        if (req.headers.get('if-match') !== '"' + (saved?.revision ?? 0) + '"') throw new RoomError('STALE');
+        const changes = (saved?.changes ?? 0) + (saved && draft.data.name !== saved.name ? 1 : 0);
+        if (changes > 2) throw new RoomError('LOCKED');
+        const pass = { ...draft.data, changes, revision: (saved?.revision ?? 0) + 1 };
+        try {
+          await client.send(new UpdateItemCommand({ TableName, Key,
+            UpdateExpression: 'SET #pass = :next',
+            ConditionExpression: 'disabled = :active AND ' + (saved ? '#pass = :old' : 'attribute_not_exists(#pass)'),
+            ExpressionAttributeNames: { '#pass': 'pass' },
+            ExpressionAttributeValues: { ':active': { BOOL: false }, ':next': str(JSON.stringify(pass)),
+              ...(saved ? { ':old': profile.pass } : {}) },
+          }));
+        } catch (error) {
+          if (error instanceof ConditionalCheckFailedException) throw new RoomError('STALE');
+          throw error;
+        }
+        return reply(200, { pass, club });
+      }
       if (path === '/v1/me/rooms' && req.method === 'GET') {
         action = 'list';
         const cursor = url.searchParams.get('cursor');

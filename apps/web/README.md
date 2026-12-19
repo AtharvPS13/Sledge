@@ -121,7 +121,7 @@ the gallery without importing gallery fixtures into production.
 
 `npm run build` includes an independent `site/404.html` with only `lost.css` and `lost.js`. The page needs no account, settings or storage. Home works without JavaScript. The race described above is optional. Its replay and best time disappear when the game closes.
 
-In the local app, open [Profile](http://127.0.0.1:5173/play/0#profile) and choose **Make a passenger pass** under **Your avatar**. Save a portrait, scarf and name. The portrait in the header reopens the editor. The pass stays in memory as you move between Home, Letters, Create and Profile. Reloading, visiting the separate postcard or room pages, or switching test players clears it. Your room alias stays separate.
+In Profile, choose **Make a passenger pass** under **Your avatar**. Choose a name and outfit, then select **Save pass**. The portrait in the header reopens the editor. The signed-in account keeps the portrait and name across reloads. After the first name, two saved renames are allowed. Outfit changes remain unlimited. The private pass never sets a room alias. Use the [test station](http://127.0.0.1:5173/play/0#profile) only with synthetic data.
 
 The opening story supports tapping the left or right side, swiping horizontally and holding to pause. The scene bars and arrow keys also navigate. On desktop, brush the falling snow aside with the mouse or use the snowflake button to stop it. Reduced motion disables snowfall. The analog clock follows local device time. First Light is the default palette. Profile offers two other colours for the current session.
 
@@ -144,12 +144,12 @@ Node tests deliberately deliver replies after cancellation. Chromium runs the br
 
 ## Postcard safety rehearsal
 
-Only the disposable local server enables this pilot. Never use it with real accounts. The test account menu can impersonate any participant, Steward or Backup. Use the Discover page to open a room, expand Safety and help, choose a room alias, hide and block it, then report a category. The applicant queue and complaint queue have separate authorization. Keep the local requests synthetic.
+In staging, sign in and choose **Discover → Open postcard club**. Use separate demo accounts. For an isolated rehearsal the loopback server includes a test account menu, which can impersonate any participant, Steward or Backup. Use the Discover page to open a room, expand Safety and help, choose a room alias, hide and block it, then report a category. The applicant queue and complaint queue have separate authorization. Keep the local requests synthetic.
 
 - For a rehearsal, switch to Steward. Review the reported room alias and category. Choose a decision and reason. Quarantine or suspension pauses activity for everyone in this room. A report alone never decides guilt. The affected participant can appeal. Only a different reviewer may decide an appeal. Restoration does not undo personal blocks.
 - Two distinct reviewers outside the participant cohort must be configured. If either goes off duty, stop admission. For a live service, add a verified duty signal, independent escalation path and audit access before enabling it. Handle imminent danger through the established emergency response process. Never post evidence to a public issue.
-- The pilot holds private cases in the room row, scheduled for expiry seven days after the request deadline. Block pairs are scoped to the disposable pilot table. End the test by retiring the disposable data. No permanent storage or retention period for live cases is authorized.
-- To stop the pilot, omit the pilot configuration on server start. The AWS entry point leaves it off. Test that the directory is unavailable and all public writes are denied before removing steward coverage.
+- The club holds private cases in the room row, scheduled for expiry seven days after the request deadline. Block pairs are scoped to the club table. Use synthetic demo accounts and retire demo data after the demonstration. No permanent storage or retention period for live cases is authorized.
+- Set the staging parameters PostcardHosts, PostcardMembers and PostcardReviewers to comma-separated Cognito subjects. Hosts are included in the four-player minimum. At least two distinct reviewers must be outside the player group. Only use designated demo identities. Leave all three parameters empty to disable the club. Test that the directory is unavailable and all public writes are denied before removing steward coverage.
 
 ## Hosted private entry
 
@@ -159,9 +159,9 @@ Supply same-origin `/settings.json` over HTTPS from the trusted deployment pipel
 
 Serve the entry document at /, /callback and /rooms/{id} with no redirect. Register the exact site URL ending in /callback for sign-in and / for logout. Do not rewrite assets, settings or API calls to HTML. Serve these stable filenames with revalidation. Both HTML documents restrict scripts and styles to the site and block native form submissions. Before sign-in the app restricts connections to the site, the API, Cognito managed login and its regional issuer. Set an HTTP `Content-Security-Policy` header with these exact destinations from first load and `frame-ancestors 'none'` at the host. HTML policy tags cannot prevent framing. Avoid logging callback queries. Test cache behavior, callback URLs, CORS, provider recovery, revocation and expiry before release.
 
-The browser treats names, room titles and gift ideas as text. The passenger pass stays in memory in this tab. Room writes use shared validation in the client and the API. A visitor can always edit their local page. The API decides membership, roles, consent and allowed actions from verified identity and current room state.
+The browser treats names, room titles and gift ideas as text. The server saves the private pass on the account profile. Concurrent edits use a revision check and account deletion replaces the profile with a tombstone. Room writes use shared validation in the client and the API. A visitor can always edit their local page. The API decides membership, roles, consent and allowed actions from verified identity and current room state.
 
-After a full sign-in, paste the original private invitation in the dashboard. The page removes the fragment before loading configuration. It never saves invitation links or bearer tokens to persistent browser storage. Reloading requires sign-in. The hosted entry uses server-only settlement. The separate public pilot remains local.
+After a full sign-in, paste the original private invitation in the dashboard. The page removes the fragment before loading configuration. It never saves invitation links or bearer tokens to persistent browser storage. Reloading requires sign-in. The hosted entry uses server-only settlement. The postcard club uses the same authenticated API and separate room aliases.
 
 With Chromium and DynamoDB Local, run `npm run test:site` after the release build. The test intercepts browser traffic, simulates the provider with ephemeral keys and exercises the real controllers and local room API. No AWS account is used. See staging issues #117–#119 for live checks.
 
@@ -169,6 +169,6 @@ With Chromium and DynamoDB Local, run `npm run test:site` after the release buil
 
 - Start at Home, choose Create or select a private room. The local Host creates private rooms. Other test identities join using invitations. Declining dismisses the offer. Only the host can revoke a link.
 - Letters lists draws without disclosing recipients. Reopen a room to check the current version before revealing. Use Report an issue on the room, open letter or incoming delivery. A server-only draw has no chain receipt.
-- In local Discover, Postcard inbox lists arrived cards for the current test identity. Open a room and choose Read postcard. No public pilot routes ship in the hosted build.
+- In the club, Postcard inbox lists arrived cards for the signed-in passenger. Open a room and choose Read postcard.
 - Profile uses the signed session. Confirming deletion disables the account and requests cleanup. This does not promise immediate erasure or remove a Cognito user. Use disposable local identities only.
 - The workspace workflow runs the browser journeys above with a local database and simulated provider. No live account, publisher or cloud credentials are needed.

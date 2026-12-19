@@ -78,6 +78,24 @@ async function request(path: string, method = 'GET', token?: string, data?: unkn
     ...(data === undefined ? {} : { 'content-type': 'application/json' }), ...headers },
     ...(data === undefined ? {} : { body: JSON.stringify(data) }) });
 }
+test('a private pass has two atomic renames and unlimited outfit edits', async () => {
+  const token = bearer(await actor()), route = '/v1/me/pass';
+  const outfit = { portrait: 'Winter elf', scarf: 'Plum', sky: 'Dawn', hat: 'Crown', glasses: 'Round', knit: 'Solid' };
+  const save = (name: string, revision: number, extra = {}) =>
+    request(route, 'PUT', token, { ...outfit, name, ...extra }, { 'if-match': '"' + revision + '"' });
+  assert.equal((await request(route)).status, 401);
+  assert.equal((await save('<Mira>', 0)).status, 400);
+  assert.equal((await save('Frost', 0, { changes: 0 })).status, 400);
+  assert.equal((await (await save('Frost', 0)).json()).pass.changes, 0);
+  assert.equal((await (await save(' Frost ', 1, { hat: 'Classic' })).json()).pass.changes, 0);
+  const race = await Promise.all([save('A', 2), save('B', 2)]);
+  assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+  assert.equal((await (await save('C', 3)).json()).pass.changes, 2);
+  assert.equal((await save('D', 4)).status, 409);
+  assert.equal((await save('C', 4, { scarf: 'Rose' })).status, 200);
+  assert.equal((await (await request(route, 'GET', bearer(await actor()))).json()).pass, null);
+});
+
 const day = (n: number) => new Date(Date.now() + 86_400_000 * n).toISOString();
 const terms = { title: 'PRIVATE-TRANSPORT-CANARY', budgetINR: 700, plays: true, giftMode: 'bought', settlement: 'server-only',
   joinBy: day(1), sendBy: day(2), openAt: day(3) };

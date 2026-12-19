@@ -102,6 +102,24 @@ export function isNameText(value: string) {
   return /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(name) &&
     /^[\p{L}\p{M}\p{N}\p{Zs}\p{Pd}\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200c\u200d_.'’·・]+$/u.test(name)
 }
+const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+export const passengerStyle = z.strictObject({
+  name: z.string().max(1024).trim().normalize('NFC').refine(isNameText)
+    .refine(value => [...graphemes.segment(value)].length <= 32),
+  portrait: z.enum(['Pine conductor', 'Holly reader', 'Snowy owl', 'Fox in a scarf', 'Winter elf']),
+  scarf: z.enum(['Cranberry', 'Spruce', 'Marigold', 'Blueberry', 'Plum', 'Rose']),
+  sky: z.enum(['Dawn', 'Twilight', 'Frost']),
+  hat: z.enum(['Classic', 'Bobble', 'Crown']),
+  glasses: z.enum(['Natural', 'Round', 'Goggles']),
+  knit: z.enum(['Ribbed', 'Stripes', 'Solid']),
+})
+export const passengerRecord = passengerStyle.extend({
+  changes: z.int().min(0).max(2), revision: version,
+})
+export const passengerAccount = z.strictObject({
+  pass: passengerRecord.nullable(),
+  club: z.enum(['host', 'member', 'reviewer']).nullable(),
+})
 export const roomTitle = plainText(60)
 export const createRoomTerms = z.strictObject({
   title: roomTitle, budgetINR: roomFields.shape.budgetINR,

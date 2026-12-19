@@ -1,20 +1,16 @@
 import { useEffect, useState, useRef } from 'react'
 import { flushSync } from 'react-dom'
-import { StationShell } from '../site/Station.tsx'
-import { MountainPost, Poster } from '../site/Discover.tsx'
-import { Confirm, PostOffice, RailDialog } from '../site/Booking.tsx'
-import { RobinStamp } from '../site/Story.tsx'
+import { MountainPost, Poster } from './Discover.tsx'
+import { Confirm, PostOffice, RailDialog } from './Booking.tsx'
+import { RobinStamp } from './Story.tsx'
 import { designs, greetings, Postcard } from './Postcard.tsx'
 import { Safety, StewardLantern, type StewardCase } from './PostcardSafety.tsx'
-import { Dropdown } from '../site/Dropdown.tsx'
+import { Dropdown } from './Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { PromptBoard } from '../../../packages/ui/src/components/PromptBoard.tsx'
 import type {
   LocalPromptIntent, PromptBoardEntry, PromptBoardState, PromptReportCategory,
 } from '../../../packages/ui/src/contracts/localPrompt.ts'
-import { pilotNames as names } from './shared.ts'
-import { names as players } from './shared.ts'
-
 const titles = {
   Books: 'The Midnight Readers',
   Indie: 'A Very Indie Christmas',
@@ -307,7 +303,10 @@ function restricted(r: Card) {
   return r.cases ? { ...rest, cases: null } : rest
 }
 
-export function Directory({ token, profile }: { token: string; profile: string }) {
+export function Directory({ role, send }: {
+  role: 'host' | 'reviewer' | 'member'
+  send: (command?: object) => Promise<Response>
+}) {
   const generation = useRef(0)
   const reveal = useRef(false)
   const reviewRoom = useRef('')
@@ -392,17 +391,6 @@ export function Directory({ token, profile }: { token: string; profile: string }
     setBusy(true)
     setError('')
     try {
-      const send = (command?: object) => fetch('/v1/postcards', {
-        method: command ? 'POST' : 'GET',
-        cache: 'no-store',
-        referrerPolicy: 'no-referrer',
-        headers: {
-          authorization: 'Bearer ' + token,
-          'x-sledge-local': '1',
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify(command),
-      })
       let res = await send(body)
       let result = await res.json()
       if (!current()) return
@@ -459,30 +447,16 @@ export function Directory({ token, profile }: { token: string; profile: string }
     }
   }
   const inbox = detail === 'inbox'
-  const reviewing = !players[+profile] || cards.some(r => r.cases !== undefined)
-  const home = '/play/' + profile
+  const reviewing = role === 'reviewer' || cards.some(r => r.cases !== undefined)
   const visible = cards.filter((r) =>
     inbox ? r.arrived || r.received : detail ? r.id === detail : filter === 'All' || filter === r.theme,
   )
   return (
-    <StationShell
-      current="discover"
-      busy={busy}
-      routes={players[+profile] ? { home, discover: home + '?discover', create: profile === '0' ? home + '#create' : undefined,
-        letters: home + '#letters', profile: home + '#profile' } : { discover: home + '?discover' }}
-      account={
-          <Dropdown label="Playing as" value={profile} options={Object.entries(names)} disabled={busy}
-            onChange={player => {
-              conceal()
-              location.assign('/play/' + player + '?discover' + location.hash)
-            }}/>
-      }
-    >
-      <div className={`exchange-layout directory${reviewing ? ' steward-desk' : ''}`}>
+    <div className={`exchange-layout directory${reviewing ? ' steward-desk' : ''}`}>
       <div className="paper">
         <fieldset disabled={busy}>
           <div className="mail-tools">
-            {detail && <a href={'/play/' + profile + '?discover'}>All rooms</a>}
+            {detail && <a href="#">All rooms</a>}
             {!inbox && !reviewing && <a href="#inbox">Postcard inbox</a>}
             <button onClick={() => update(undefined, reviewRoom.current === detail)}>Refresh</button>
           </div>
@@ -547,7 +521,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
                       }}
                     >
                       <p>Your room alias is assigned when you request a seat.</p>
-                      <p>Two independent stewards cover the pilot. The host reviews your request.</p>
+                      <p>Two independent stewards cover the club. The host reviews your request.</p>
                       <label>
                         <input type="checkbox" required /> I agree to a ₹0 postcard exchange using an alias,
                         with no contact sharing.
@@ -597,13 +571,12 @@ export function Directory({ token, profile }: { token: string; profile: string }
           <h2>Independent review</h2>
           <p>Keep the case private. Hosts decide who can join. Only stewards can review reports.</p>
           <p>A different steward must hear an appeal. Restoring a room keeps every personal block in place.</p>
-          <p>Local pilot · Test accounts only.</p>
         </aside> : <aside className="side">
           <PostOffice/>
           <h2>Postcard club</h2>
           <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
-          <p>Local pilot · Test accounts only. The host reviews requests. Rooms need 4–12 players.</p>
-          {!detail && profile === '0' && (
+          <p>The host reviews requests. Rooms need 4–12 players.</p>
+          {!detail && role === 'host' && (
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -621,6 +594,5 @@ export function Directory({ token, profile }: { token: string; profile: string }
           )}
         </aside>}
       </div>
-    </StationShell>
   )
 }

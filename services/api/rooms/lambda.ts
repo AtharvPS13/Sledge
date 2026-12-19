@@ -10,6 +10,8 @@ const environment = z.object({
   ALLOWED_ORIGIN: z.string().url(), USER_POOL_ID: z.string(), CLIENT_ID: z.string(),
   HOSTED_ORIGIN: z.string().url(), INVITE_MAC_PARAMETER: z.string().regex(/^\/sledge\/[a-z0-9-]+\/invite-mac$/),
   STEWARDS: z.string().optional(),
+  POSTCARD_HOSTS: z.string().optional(), POSTCARD_MEMBERS: z.string().optional(),
+  POSTCARD_REVIEWERS: z.string().optional(),
 });
 export function productionSettings(env: NodeJS.ProcessEnv) {
   if (env.AWS_ENDPOINT_URL !== undefined || env.AWS_ENDPOINT_URL_DYNAMODB !== undefined || env.AWS_ENDPOINT_URL_SSM !== undefined ||
@@ -22,7 +24,16 @@ export function productionSettings(env: NodeJS.ProcessEnv) {
   if (origin.protocol !== 'https:' || origin.origin !== c.ALLOWED_ORIGIN) throw Error('Invalid HTTPS origin');
   const stewards = c.STEWARDS ? c.STEWARDS.split(',') : [];
   if (stewards.some(s => !/^[A-Za-z0-9_-]{1,128}$/.test(s))) throw Error('Invalid steward configuration');
-  return { ...c, cognito, stewards };
+  const hosts = c.POSTCARD_HOSTS?.split(',').filter(Boolean) ?? [];
+  const members = c.POSTCARD_MEMBERS?.split(',').filter(Boolean) ?? [];
+  const reviewers = c.POSTCARD_REVIEWERS?.split(',').filter(Boolean) ?? [];
+  const eligible = [...new Set([...hosts, ...members])];
+  const enabled = hosts.length + members.length + reviewers.length > 0;
+  if (enabled && (!hosts.length || eligible.length < 4 || new Set(reviewers).size < 2 ||
+      reviewers.some(subject => eligible.includes(subject)) ||
+      [...eligible, ...reviewers].some(subject => !/^[A-Za-z0-9_-]{1,128}$/.test(subject))))
+    throw Error('Invalid postcard membership');
+  return { ...c, cognito, stewards, pilot: enabled ? { hosts, eligible, reviewers } : undefined };
 }
 
 let adapter: ReturnType<typeof createLambdaAdapter> | undefined;
@@ -40,7 +51,7 @@ function configured() {
     const mac = Buffer.from(value, 'base64url');
     if (mac.length !== 32 || mac.toString('base64url') !== value) throw Error('Invalid invite secret');
     cached = createTransport(client, c.TABLE_NAME, { cognito: c.cognito, allowedOrigin: c.ALLOWED_ORIGIN,
-      emailMacKey: mac, stewards: c.stewards, provisionProfiles: true,
+      emailMacKey: mac, stewards: c.stewards, pilot: c.pilot, provisionProfiles: true,
       log: entry => console.info(JSON.stringify(entry)) });
     return cached;
   }

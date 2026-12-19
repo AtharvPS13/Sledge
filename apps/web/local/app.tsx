@@ -1,8 +1,8 @@
-import { Directory } from './Directory.tsx'
+import { Directory } from '../site/Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { privateScreens, roomHandlesError } from '../site/private.tsx'
-import { PassengerPass, Portrait, ProfilePass, type Pass } from '../site/Passenger.tsx'
+import { PassengerPass, passengerService, Portrait, ProfilePass, type Pass } from '../site/Passenger.tsx'
 import { SleighSpinner } from '../site/Scenery.tsx'
 import { Profile, ReportReceipt } from '../site/Account.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
@@ -14,7 +14,7 @@ import './style.css'
 import '../site/station.css'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, privateLetter, type View } from '../controller.ts'
-import { email, names, origin } from './shared.ts'
+import { email, names, origin, pilotNames } from './shared.ts'
 
 const root = createRoot(document.getElementById('root')!)
 const [, profile = '0', id] = /^\/play\/(\d+)(?:\/rooms\/([\w-]+))?$/.exec(location.pathname) ?? []
@@ -58,6 +58,8 @@ async function send(req: Request) {
 
 let token = ''
 const accessToken = () => token
+const account = passengerService(origin, accessToken, send)
+let saved: Pass | undefined
 let entry: EntryView = {},
   view: View = {}
 const desk = createEntryController({
@@ -103,6 +105,7 @@ async function start() {
   const session = await fetch('/session/' + profile, { method: 'POST', headers: local })
   if (!session.ok) throw Error()
   token = await session.text()
+  saved = (await account()).pass ?? undefined
   if (discover) return render()
   if (invite) {
     const captured = desk.captureInvite(new URL(origin + '/rooms/' + id + invite), () => {})
@@ -219,7 +222,7 @@ const { Room, Letters, Withdrawal } = privateScreens({
 })
 
 function App() {
-  const [pass, setPass] = useState<Pass>()
+  const [pass, setPass] = useState(saved)
   const [editing, edit] = useState(false)
   if (view.cleanupPending)
     return (
@@ -228,7 +231,7 @@ function App() {
         <p>Restart the local app to reset test identities.</p>
       </main>
     )
-  if (discover) return <Directory token={token} profile={profile} />
+
   const home = '/play/' + profile
   const station = id ? home : ''
   const routes = {
@@ -236,24 +239,29 @@ function App() {
     letters: station + '#letters', profile: station + '#profile',
   }
   const tab = screen === 'letters' || screen === 'profile' || (screen === 'create' && host)
-  const current = id ? undefined : tab ? screen : 'home'
+  const current = discover ? 'discover' : id ? undefined : tab ? screen : 'home'
   const busy = !!(entry.busy || view.busy)
   return (
-    <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
+    <StationShell routes={discover && !me ? { discover: routes.discover } : discover ? {
+        ...routes, home, create: host ? home + '#create' : undefined, profile: home + '#profile', letters: home + '#letters'
+      } : routes} current={current} busy={busy || !!entry.retryPending}
       account={<>
         {pass && <button className="pass-badge" disabled={busy || entry.retryPending} onClick={() => edit(true)}
           aria-label={`Passenger pass: ${pass.name}`}>
           <Portrait pass={pass}/><bdi>{pass.name}</bdi>
         </button>}
-        <Dropdown label="Playing as" value={profile} options={Object.entries(names)}
-          onChange={player => { conceal(); location.assign(path(player)) }} disabled={busy || entry.retryPending}/>
+        <Dropdown label="Playing as" value={profile} options={Object.entries(discover ? pilotNames : names)}
+          onChange={player => { conceal(); location.assign(path(player) + (discover ? '?discover' + location.hash : '')) }} disabled={busy || entry.retryPending}/>
       </>}
     >
-      {editing && <PassengerPass saved={pass} welcome={false} close={next => {
+      {editing && <PassengerPass account={account} saved={pass} welcome={false} close={next => {
         if (next) setPass(next)
         edit(false)
       }}/>}
-      {current === 'home' ? (
+      {discover ? <Directory role={!me ? 'reviewer' : host ? 'host' : 'member'} send={command => send(new Request(origin + '/v1/postcards', {
+        method: command ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify(command),
+      }))}/> : current === 'home' ? (
         <>
           <Departures entry={entry} resume={desk.resume} create={routes.create}
             select={rid => location.assign(path(profile, rid))} />
