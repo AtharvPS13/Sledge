@@ -27,28 +27,37 @@ function load() {
 export function Play() {
   const source = useRef<HTMLButtonElement>(null)
   const close = useRef<(() => void) | undefined>(undefined)
+  const position = useRef(0)
   const [state, setState] = useState('idle')
   useLayoutEffect(() => () => close.current?.(), [])
+  function restore() {
+    close.current = undefined
+    source.current?.focus({ preventScroll: true })
+    window.scrollTo(0, position.current)
+  }
   async function play() {
+    // Loading and failure feedback can move the centred Profile card at high zoom.
+    if (state === 'idle') position.current = window.scrollY
     setState('loading')
     try {
       const game = await load()
       if (!source.current) return
       setState('idle')
-      close.current = game.mount(source.current, () => { close.current = undefined })
+      close.current = game.mount(source.current, restore)
     } catch {
       setState('failed')
     }
   }
   return <>
-    <button type="button" ref={source} onClick={play} disabled={state !== 'idle'}>Play Alpine Express</button>
-    {state === 'loading' && <p role="status">Opening the platform…</p>}
+    <button type="button" ref={source} onClick={play} disabled={state !== 'idle'} aria-live="polite">
+      {state === 'loading' ? 'Opening…' : 'Play Alpine Express'}
+    </button>
     {state === 'failed' && <div>
       <p role="alert">The race couldn’t load. Check your connection.</p>
       <button type="button" onClick={play}>Retry</button>
       <button type="button" onClick={() => {
         setState('idle')
-        requestAnimationFrame(() => source.current?.focus())
+        requestAnimationFrame(restore)
       }}>Back</button>
     </div>}
   </>

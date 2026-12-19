@@ -314,6 +314,19 @@ export async function testRaceProfile(session) {
   await button(page, 'Exit').press('Enter')
   assert.ok(await launcher.evaluate(node => node.matches(':focus')))
   assert.equal(page.url(), url)
+  // The loading notice used to change the page height before mount saved scrollY.
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  const offset = await launcher.evaluate(el => {
+    el.scrollIntoView({ block: 'center' })
+    return scrollY
+  })
+  await launcher.press('Enter')
+  await button(page, 'Exit').press('Enter')
+  assert.equal(await page.evaluate(() => scrollY), offset)
+  assert.ok(await launcher.evaluate(node => node.matches(':focus')))
+  await page.evaluate(() => { document.documentElement.style.zoom = '' })
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.evaluate(() => {
     const active = new Set()
