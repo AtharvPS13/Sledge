@@ -204,13 +204,13 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
     errors.push('Unexpected network')
     return route.abort()
   })
-  if (beforeLogin) await beforeLogin(p)
-  else {
+  const loginButton = await beforeLogin?.(p)
+  if (!beforeLogin) {
     await p.goto(site + '/callback?state=invalid&code=fake')
     await see(p, 'Sign in again')
     assert.ok(!p.url().includes('?'))
   }
-  await click(p, 'Sign in')
+  await click(p, loginButton ?? 'Sign in')
   if (pass === 'skip') await click(p, 'Skip for now')
   if (typeof pass === 'function') await pass(p)
   await p.getByRole('heading', { name: 'Departures' }).waitFor()
@@ -311,6 +311,9 @@ async function story(p) {
   })
   await p.goto(site + '/rooms/room#token=private')
   await see(p, 'Invitation protected. Sign in to continue.')
+  await see(p, 'Sign up')
+  await see(p, 'Join by invitation')
+  await p.getByText(/paste the original link from your host/).waitFor()
   assert.equal(await p.evaluate(() => window.firstSheet), 'clean')
   assert.equal(p.url(), site + '/')
   assert.ok(!resources.some(item => /station\.svg|carriage\.svg|token=private/.test(item)))
@@ -367,6 +370,9 @@ async function story(p) {
   assert.equal(await p.evaluate(() => document.getAnimations().length), 0)
   await click(p, 'Skip story')
   await see(p, 'What’s your wish this Christmas?')
+  await see(p, 'Sign up')
+  await p.getByText('Can’t get into your account?').press('Enter')
+  await p.getByText(/check that inbox for a reset code/).waitFor()
   await evidence(p, 'wish')
   await p.getByLabel('My Christmas wish').fill('a-private-starry-night')
   await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
@@ -1269,7 +1275,7 @@ try {
     await see(p, 'What’s your wish this Christmas?')
     await p.getByLabel('My Christmas wish').tap()
     await p.getByLabel('My Christmas wish').fill('a wish')
-    await click(p, 'Replay story')
+    return 'Sign up or sign in'
   }, async p => {
     await p.getByRole('radio', { name: 'Fox in a scarf' }).tap()
     await p.getByLabel('Passenger name').fill(passenger)

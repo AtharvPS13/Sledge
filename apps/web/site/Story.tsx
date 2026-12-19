@@ -38,6 +38,15 @@ export function RobinStamp() {
   )
 }
 
+function AccountHelp() {
+  return (
+    <details className="account-recovery">
+      <summary>Can’t get into your account?</summary>
+      <p>Choose Sign in, then “Forgot your password?” Use the email you joined with and check that inbox for a reset code.</p>
+    </details>
+  )
+}
+
 export function TicketOffice({ message, signIn, children }: { message: string, signIn?: () => void, children?: React.ReactNode }) {
   return (
     <div className="rail ticket-office">
@@ -47,13 +56,12 @@ export function TicketOffice({ message, signIn, children }: { message: string, s
         {signIn ? <>
           <h1>Come aboard</h1>
           <p role="status">{message}</p>
-          <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
+          <p>New to Sledge? Choose <strong>Sign up</strong> on the next screen and verify your email.
+            If you have an invitation, use the address your host invited.</p>
           <button onClick={signIn}>Sign in</button>
-          <details>
-            <summary>Can’t get into your account?</summary>
-            <p>Choose Sign in, then “Forgot your password?” on the sign-in page. Use the inbox you joined with.
-              Your passenger name can’t recover an account.</p>
-          </details>
+          <p className="invite-note">We clear private links from the address bar. After signing in, open
+            <strong> Join by invitation</strong> on Departures and paste the original link from your host.</p>
+          <AccountHelp/>
         </> : <><h1 aria-live="polite">{message}</h1>{message.endsWith('…') && <SleighSpinner/>}</>}
         {children}
       </main>
@@ -216,12 +224,13 @@ export function Story({ signIn }: { signIn: () => void }) {
             <Wish/>
             <div className="join-story">
               <h2>Be someone’s Secret Santa</h2>
-              <p>Invite your friends. Each of you gets a private letter with one name inside.</p>
+              <p>Everyone gets a private letter with one name inside. New here? Choose <strong>Sign up</strong> on the next screen and verify your email.</p>
               <div className="row">
                 <button onClick={signIn}>Sign up or sign in</button>
                 <button className="story-link" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>
                 <button className="story-link" onClick={() => choose(0)}>Replay story</button>
               </div>
+              <AccountHelp/>
             </div>
           </>
         ) : (
