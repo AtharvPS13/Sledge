@@ -16,7 +16,6 @@ import {
   InviteAcceptScreen,
   isAaTextAccessible,
   LetterShell,
-  LocalPromptRoomScreen,
   Notice,
   PALETTE,
   PurchaseProgressScreen,
@@ -34,8 +33,6 @@ import {
   WishAndVetoScreen,
   type EntryIntent,
   type FestivalThemesIntent,
-  type LocalPromptIntent,
-  type LocalPromptRoomView,
   type PurchaseExitIntent,
   type RevealIntent,
   type RevealLetterView,
@@ -44,6 +41,11 @@ import {
   type SafetySurfacesView,
   type WishWaitIntent,
 } from '../index';
+import {
+  LocalPromptRoomScreen,
+  type LocalPromptIntent,
+  type LocalPromptRoomView,
+} from '../localPrompt';
 import { U2_ENTRY_FIXTURES, type U2FixtureId } from '../fixtures/u2Entry';
 import { U3_ROOM_FIXTURES, type U3FixtureId } from '../fixtures/u3Rooms';
 import { U4_WISH_WAIT_FIXTURES, type U4FixtureId } from '../fixtures/u4WishWait';
