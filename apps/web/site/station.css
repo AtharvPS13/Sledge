@@ -272,6 +272,14 @@
   .rail-actions details { display: contents }
   .rail-actions details::details-content { flex-basis: 100%; min-width: 0 }
   .rail-actions details:not([open])::details-content { display: none }
+  /* Reserve both targets before measuring their labels; font metrics vary by OS. */
+  @container (min-width: 15rem) and (max-width: 22rem) {
+    .rail-actions > :is(button, a), .rail-actions summary {
+      flex: 1 1 0;
+      min-width: 0;
+      padding-inline: 0;
+    }
+  }
 }
 .rail-actions label { margin: .5rem 0 1rem }
 .rail-actions input {
@@ -285,7 +293,7 @@
 }
 @container (max-width: 21rem) {
   .rail-actions { font-size: clamp(.875rem, 4.8cqi, 1rem); gap: .25rem 4cqi; padding-block: .75rem }
-  .rail-actions :is(button, a) { padding-inline: 3cqi }
+  .rail-actions form button { padding-inline: 3cqi }
   .rail-actions summary { gap: .4rem }
 }
 .rail-local {

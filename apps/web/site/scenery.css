@@ -77,7 +77,7 @@
 }
 @media (max-width: 55rem) {
   .station-scene {
-    --height: clamp(max(16rem, 62.5vw), min(86vw, 40svh), 33rem);
+    --height: clamp(max(15rem, 62.5vw), min(86vw, 38svh), 33rem);
     position: relative;
     height: var(--height);
     margin-bottom: calc(var(--height) * -.095);
