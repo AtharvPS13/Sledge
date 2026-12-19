@@ -1,5 +1,20 @@
 # Web controllers
 
+## Race the Alpine Express
+
+Follow the [local setup](../../README.md#clean-local-start) and run `npm run dev`. Open
+[Platform 404](http://127.0.0.1:5173/old-timetable.html) and choose **Race the Alpine Express**.
+In a signed-in session choose **Profile → Play Alpine Express** below Station colours.
+
+Steer with ← → or A/D, jump with ↑ or Space, spend a boost with B and pause with Escape.
+Touch controls work together. At the split, stay left for the arches or boost right onto the
+lip and jump from the chevrons. Jump left before the tunnel. Retry keeps the course and
+the best run until you choose New run or exit. **Play by turns** offers six untimed decisions.
+
+After `npm run build`, run `node scripts/release-build-race.mjs` to check the independently
+compressed 404 responses and Profile launch cost. Run `node --test apps/web/site/race.test.mjs`
+for the fixed-step simulation and `npm run test:site` with Chromium and DynamoDB Local for both launchers.
+
 ## Create, join and resume (C5)
 
 The C8 shell calls the entry controller with the existing C4 auth object and trusted configured origins. No UI styling is included.

@@ -1,3 +1,4 @@
+import { Play } from './Play.tsx'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { createController, View } from '../controller.ts'
 import { RailDialog } from './Booking.tsx'
@@ -148,6 +149,7 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
         <h1>Profile</h1>
         {children}
         <Liveries/>
+        <Play/>
         <h2>Account</h2>
         <p>{identity}</p>
         {switchAccount && <button onClick={switchAccount}>Switch account</button>}

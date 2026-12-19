@@ -9,6 +9,7 @@ Before editing, create a separate branch from up-to-date `main` for each feature
 ## CI ownership
 
 - Root workspace — follow [Clean local start](README.md#clean-local-start). Run `npm ci --ignore-scripts` at the root, `npm run check` and the integration/E2E commands after starting local dependencies. The gallery is local-only. Review any additions to the release input allowlist. For independent package installs, use `npm ci --workspaces=false --ignore-scripts`. Keep both lockfiles current.
+- Alpine Express — root `npm run check` runs `npm run test:race` after the release build for the cold 404 and Profile budgets and seeded races. Both launchers run in `npm run test:site`.
 
 Each contributor must add or extend relevant CI when their changes lack coverage. Run it on pull requests and pushes to `main`. Include the workflow itself in path filters. Use read-only permissions and no deployment credentials. Link the passing run for the current commit in the PR or report the blocker before requesting a merge. Document new commands here.
 

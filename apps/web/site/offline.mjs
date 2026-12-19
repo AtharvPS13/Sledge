@@ -3,7 +3,7 @@ import { build } from 'esbuild'
 import AxeBuilder from '@axe-core/playwright'
 import { testLiveries } from './livery.test.mjs'
 import { choose, evidence } from './evidence.mjs'
-import { testRecoveryPages } from './lost.test.mjs'
+import { testRaceProfile, testRecoveryPages } from './lost.test.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -88,6 +88,14 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
     if (req.method() === 'GET' && transient.delete(path)) return reply({}, 503)
     if (url.origin === site) {
+      if (provider.failGameLoad && path === '/lost.js') {
+        provider.failGameLoad = false
+        return reply({}, 503)
+      }
+      if (provider.failNextSheet && path === '/lost.css') {
+        provider.failNextSheet = false
+        return reply({}, 503)
+      }
       if (path === '/settings.json') return reply(settings)
       if (path.endsWith('.woff2') || path.endsWith('.svg'))
         return route.fulfill({ body: files.get(path), contentType: path.endsWith('.svg') ? 'image/svg+xml' : 'font/woff2' })
@@ -507,7 +515,7 @@ async function stationJourney() {
   await click(p, 'Home')
   await p.getByRole('alert').waitFor()
   assert.equal(await board.count(), 0)
-  assert.equal(await p.locator('#parcel-run').count(), 0)
+  assert.equal(await p.locator('[data-alpine-launch], dialog.alpine').count(), 0)
   await evidence(p, 'retry-list')
   failure = 'delay'
   await click(p, 'Retry')
@@ -518,7 +526,7 @@ async function stationJourney() {
   await board.getByRole('button').first().click()
   await see(p, 'This exchange is unavailable. Refresh your list to check access.')
   assert.equal(await board.count(), 0)
-  assert.equal(await p.locator('#parcel-run').count(), 0)
+  assert.equal(await p.locator('[data-alpine-launch], dialog.alpine').count(), 0)
   await evidence(p, 'access-unavailable')
   await click(p, 'Profile')
   await click(p, 'Make a passenger pass')
@@ -532,7 +540,7 @@ async function stationJourney() {
   assert.equal(await p.getByText(/Alpine club/).count(), 0)
   assert.equal(await p.getByText('Station inspector').count(), 0)
   await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
-  assert.equal(await p.locator('#parcel-run').count(), 0)
+  assert.equal(await p.locator('[data-alpine-launch], dialog.alpine').count(), 0)
   await evidence(p, 'session-expired')
   await p.context().close()
 
@@ -1163,6 +1171,7 @@ async function stationLayout(p) {
 }
 try {
   await testRecoveryPages(browser, local, files, settings)
+  await testRaceProfile(session)
   await legacyClosure()
   await recoveryJourney()
   await receiptJourney()

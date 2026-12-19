@@ -1,124 +1,256 @@
-@font-face { font-family: Caslon; src: url('/libre-caslon.woff2') format('woff2'); font-display: swap }
-@font-face { font-family: DM; src: url('/dm-sans.woff2') format('woff2'); font-weight: 500; font-display: swap }
-@font-face { font-family: Barlow; src: url('/barlow.woff2') format('woff2'); font-weight: 700; font-display: swap }
-* { box-sizing: border-box }
-[hidden] { display: none !important }
-body {
-  margin: 0 auto;
-  width: min(90%, 82rem);
-  background: #061e2a;
-  color: #fff2d4;
-  font: 500 1rem/1.5 DM, sans-serif;
+.lost, .alpine {
+  --ink: #10283b;
+  --brass: #ffcf78;
+  --card: #fff3d5;
+  --wax: #b5222d;
+  margin: 0;
+  background: var(--ink);
+  color: var(--card);
+  font: 500 1rem/1.45 system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
-header, header span, .sign, .actions {
+:is(.lost,.alpine) *, .alpine { box-sizing: border-box }
+:is(.lost,.alpine) [hidden] { display: none !important }
+.lost > header, .lost main {
+  width: min(89%, 78rem);
+  margin: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: .5rem;
+  gap: 1rem;
 }
-header { margin: clamp(.6rem, 3vh, 2rem) 0 }
-header span { font: clamp(2rem, 3.7vw, 3.5rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em }
-header svg { width: 1.3em; color: #f5cf91 }
-header a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 48px;
-  padding: .6rem 1rem;
-  color: #061e2a;
-  background: #f5cf91;
-  text-decoration: none;
-  border-radius: 3px;
+.lost > header { padding-block: clamp(1rem, 4vh, 3rem); flex-wrap: wrap }
+.lost header span { font: clamp(1.75rem,3vw,3rem) Georgia, serif; letter-spacing: -.055em }
+.lost header svg { width: 1.3em; margin-right: .18em; color: var(--brass) }
+.lost a {
+  color: var(--card);
+  padding: .75rem 0;
+  min-height: 46px;
+  text-underline-offset: .35em;
 }
-header a:hover { background: #fff2d4 }
-header a:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
-main {
-  margin: clamp(2rem, 9vh, 8rem) auto 3rem;
-  display: grid;
-  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
-  grid-template-rows: 1fr 1fr;
-  align-items: center;
-  background: #fff2d4;
-  box-shadow: 0 6px #c49558, 0 24px 42px #001622;
-  color: #061e2a;
-  --inset: clamp(1.75rem, 3.4vw, 3.25rem);
+.lost main { min-height: 70svh; padding-block: 1rem 3rem; gap: 5% }
+.lost #directions { max-width: 29rem; padding-bottom: 1rem }
+.lost .sign { margin: 0; color: var(--brass); font-weight: 700; letter-spacing: .06em }
+.lost h1 {
+  margin: .25em 0;
+  font: normal clamp(3rem,6.6vw,6.7rem)/.97 Georgia, serif;
+  letter-spacing: -.055em;
+  text-wrap: balance;
 }
-#directions, #parcel-run { margin-inline: var(--inset) }
-#directions { align-self: end; padding: var(--inset) 0 1.35rem }
-main:has(#parcel-run[hidden]) #directions { align-self: center; grid-row: 1/-1 }
-.sign, .markers { font: 700 1.1rem/1.2 Barlow, sans-serif }
-.markers { font-size: 30px; font-variant-numeric: tabular-nums }
-.sign {
-  border-bottom: 1px solid #b58a55;
-  color: #8e2d21;
-  padding-bottom: .7rem;
-  margin: 0;
-  letter-spacing: .12em;
-  text-transform: uppercase;
-}
-h1, h2 { font: normal clamp(3rem, 5.1vw, 5rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em; text-wrap: balance }
-h1 { margin: .4em 0 .2em }
-h2 { font-size: clamp(2rem, 3vw, 3rem); margin: 0; color: #842f23 }
-p { text-wrap: pretty; margin: .7rem 0 }
-.pass { grid-row: 1/-1; grid-column: 2; width: 100%; display: block; align-self: center; background: #103942 }
-#parcel-run { border-top: 1px dashed #9e6833; padding: 1.6rem 0 var(--inset); align-self: start }
-button {
-  background: transparent;
-  color: #103e43;
-  border: 1px solid #16464b;
-  font: inherit;
-  border-radius: 3px;
-  min-height: 48px;
+.lost #directions p:not(.sign) { max-width: 23em; font-size: clamp(1rem,1.5vw,1.2rem) }
+.lost .pass { width: 54%; flex: none; border-radius: 47% 47% 1rem 1rem; border: .25rem solid #284556; outline: 2px solid var(--brass) }
+:is(.lost,.alpine) button {
+  font: 700 1rem/1.2 system-ui,sans-serif;
+  padding: .74rem 1rem;
+  min-width: 46px;
+  min-height: 46px;
+  color: var(--card);
+  background: var(--ink);
+  border: 1px solid #fff3d575;
+  border-radius: .5rem;
+  box-shadow: 0 3px 0 #09172b;
   cursor: pointer;
-  padding: .65rem 1rem;
   touch-action: manipulation;
 }
-.wax { background: #922d21; color: #fff; border-color: #922d21; margin-top: .5rem }
-button:enabled:hover, button:active { background: #16464b; color: white }
-button:focus-visible { outline: 3px solid #156274; outline-offset: 3px }
-button:disabled { border-style: dashed; background: #efe1c4; cursor: default }
-main.playing { margin-top: clamp(1.25rem, 5vh, 4rem); grid-template-rows: auto 1fr }
-.playing #directions { padding-bottom: .7rem }
-.playing #directions > p:last-child, .playing .sign { display: none }
-.playing h1 { font: 700 1.125rem/1.25 Barlow, sans-serif; letter-spacing: .095em; text-transform: uppercase; margin: 0 }
-.playing #parcel-run { padding-top: 1rem }
-[role=status] {
+.lost button[data-alpine-launch] {
+  margin-top: .6rem;
+  padding: 1.05rem 1.3rem;
+  background: var(--brass);
+  color: var(--ink);
+  border: none;
+  box-shadow: 0 4px #ab622e;
+}
+:is(.lost,.alpine) button:hover { filter: brightness(1.13) }
+:is(.lost,.alpine) button:active { transform: translateY(2px); box-shadow: none }
+:is(.lost,.alpine) :is(button,a):focus-visible {
+  outline: 3px solid white;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 7px #156c8b;
+}
+@media(max-width: 45rem){
+  .lost main { flex-direction: column; align-items: start; justify-content: start; gap: 1.4rem }
+  .lost .pass { width: min(100%,26rem); align-self: center }
+  .lost header a { font-size: .91rem }
+}
+html:has(dialog.alpine[open]) { overflow: hidden }
+dialog.alpine {
+  position: fixed;
+  inset: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: none;
+  overflow: auto;
+  overscroll-behavior: contain;
   font-variant-numeric: tabular-nums;
-  border-block: 1px solid #b58a55;
-  padding-block: .8rem;
-  margin-block: 1rem;
-  display: grid;
-  gap: .2rem;
+  color-scheme: light;
 }
-[role=status] strong { color: #842f23; font-size: 1.2rem }
-#controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem }
-#controls button { padding-inline: .25rem }
-.actions { justify-content: flex-start; margin-top: .65rem; gap: 0 1.25rem }
-.actions button { border: none; text-decoration: underline; text-underline-offset: .25em; padding-inline: .1rem }
-.actions button:hover { color: #842f23; background: transparent; text-decoration-thickness: 2px }
-@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  .playing:not(.paused) #sledge, .playing:not(.paused) #car { transition: transform .24s ease-out }
-  .playing:not(.paused) #drop.falling { transition: transform .2s ease-in }
-  .playing:not(.paused) #drop:not(.falling) { animation: arrive .28s ease-out }
-  @keyframes arrive { from { opacity: 0 } }
-  button:enabled:active { transform: translateY(2px) }
+.alpine canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.alpine .scene {
+  position: relative;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  isolation: isolate;
+  user-select: none;
 }
-@media (forced-colors: active) {
-  header a, .actions button { border: 1px solid currentColor }
-  .pass { forced-color-adjust: none }
+.alpine .top, .alpine .top > div, .alpine .drive, .alpine .drive > div, .alpine .choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: clamp(.32rem,1vw,.85rem);
 }
-@media (max-width: 58rem) {
-  body { width: min(92%, 38rem) }
-  main, main.playing { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; margin: 1.25rem 0 2rem; --inset: clamp(1rem,5vw,1.75rem) }
-  #directions { padding-bottom: .55rem }
-  #directions h1 { margin-top: .25em }
-  .pass { grid-area: auto; max-height: 45svh }
-  #parcel-run { border: 0; padding-top: 1.2rem }
-  .playing #directions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
-  .playing #parcel-run { padding-block: .8rem }
-  .playing h2 { font-size: 1.9rem }
-  .playing p { margin-block: .5rem }
-  [role=status] { margin: .5rem 0 .7rem; padding-block: .4rem; gap: 0 }
-  .actions { margin-top: .3rem }
+.alpine .top, .alpine .drive { width: 100%; flex-wrap: wrap }
+.alpine .top button { font-size: .875rem; padding: .5rem .75rem }
+.alpine .title { align-self: center; position: absolute; top: 5%; text-align: center; color: var(--ink) }
+.alpine .title p { margin: 0; font-weight: 800 }
+.alpine h2 { margin: .1em 0; font: bold clamp(1.9rem,4vw,3.9rem)/1 Georgia,serif; letter-spacing: -.04em }
+.alpine .boarding {
+  padding: 1rem .5rem .25rem;
+  text-align: center;
+  color: var(--ink);
+  width: min(100%,29rem);
+}
+.alpine .boarding:before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 31%;
+  background: linear-gradient(transparent,#e5f5ff 48%);
+}
+.alpine canvas[hidden] + .scene :is(.boarding,.title) { color: var(--card) }
+.alpine canvas[hidden] + .scene .boarding:before { content:none }
+.alpine .choice { justify-content:center; gap: 1rem }
+.alpine .choice strong { min-width: 7em; font: bold clamp(1.3rem,3vw,1.8rem) Georgia,serif }
+.alpine .choice button { font-size: 2rem; padding: 0; border-radius: 50% }
+.alpine .boarding p { margin: .5rem 0 .85rem }
+.alpine .go { background: var(--wax); color: white; border-color: #ffecba; box-shadow: 0 3px #741423 }
+.alpine .boarding .go { min-width: min(100%,14rem); font-size: 1.22rem }
+.alpine small { display: block; margin-top: .82rem; font: 600 .83rem/1.45 system-ui,sans-serif }
+.alpine .stub {
+  background: var(--card);
+  color: var(--ink);
+  line-height: 1.1;
+  font-size: clamp(.86rem,2vw,1.1rem);
+  font-weight: 800;
+  border: 2px solid #ab682d;
+  border-radius: 5px;
+  padding: .6rem .85rem;
+  transform: rotate(-1deg);
+}
+.alpine .punch { color: var(--wax); font-size: 1.3em }
+.alpine .metres { border-left: 1px dashed #8a511f; padding-left: .6em; min-width: 4.2em }
+.alpine .cue {
+  position: absolute;
+  top: 13%;
+  max-width: 95%;
+  text-align: center;
+  font-weight: 750;
+  color: white;
+  background: #122842ed;
+  padding: .5rem .95rem;
+  border-radius: 5px;
+}
+.alpine .cue:empty { display: none }
+.alpine .drive button { min-width: clamp(54px,8vw,84px); min-height: 57px; padding: .5rem; touch-action: none }
+.alpine .drive > div:first-child button { font-size: 1.7rem }
+.alpine .signal { color: var(--brass); display:block }
+.alpine .lit { background: #175343; outline: 3px solid var(--brass); outline-offset: -5px }
+.alpine .paper {
+  margin: auto;
+  padding: clamp(1rem,4vw,2.25rem);
+  background: var(--card);
+  border-radius: .75rem;
+  color: var(--ink);
+  width: min(100%,30rem);
+  text-align: center;
+  box-shadow: 0 1rem 8rem #07112280;
+}
+.alpine .paper h2 { font-size: clamp(1.9rem,5vw,2.5rem) }
+.alpine .paper button { margin: .35rem .1rem; padding-inline: .65rem }
+.alpine .ticket svg { display: block; width: 100% }
+.alpine .perforated { text-align: left; font-weight: bold; border-bottom: 2px dashed #976736; margin-bottom: 1.3rem; padding-bottom: .8rem }
+.alpine .ticket b { float: right; color: var(--wax); border: 3px double; padding: .2rem .65rem; transform: rotate(-9deg); border-radius: 50% }
+.alpine[data-mode="result"] .ticket { animation: ticket-flip .44s ease-out }
+@keyframes ticket-flip { from { transform: perspective(600px) rotateY(86deg) } }
+.alpine .window { position: absolute; inset: 0; border: 1rem ridge #86332c; border-radius: 13%; box-shadow: inset 0 0 0 4px #d89555,0 0 0 15vmax #441824; text-align: center; padding: 1rem; color: var(--ink); font-weight: bold }
+@media(max-width: 47rem) {
+  .alpine .title { top: 10% }
+  .alpine .top button { padding-inline: .47rem }
+  .alpine .stub { padding: .5rem; gap: .35rem }
+  .alpine .drive button { min-height: 62px; min-width: clamp(56px,16vw,72px) }
+  .alpine .scene { padding-bottom: max(22px,env(safe-area-inset-bottom)) }
+}
+@media(max-height: 680px) {
+  .alpine .title { top: 11%; font-size: .78rem }
+  .alpine .title h2 { font-size: 1.7rem }
+  .alpine .boarding { padding: 0 }
+  .alpine .boarding p { margin: .32rem 0; font-size: .9rem }
+  .alpine small { display:none }
+  .alpine .cue { top: 20% }
+}
+@media(max-height: 480px) and (min-width: 520px) {
+  .alpine .boarding { align-self: flex-start; width: 34%; background: #e5f5ffed; padding: .5rem }
+  .alpine .choice { gap: .1rem }
+  .alpine .choice strong { font-size: 1rem; min-width: 0 }
+  .alpine .title { top: 4% }
+}
+@media(prefers-reduced-motion:reduce),(forced-colors:active) {
+  .alpine[data-mode="result"] .ticket { animation:none }
+}
+
+/* Use the available dialog size, including text zoom inside Profile. */
+dialog.alpine { container-type: size }
+.alpine button { margin: 0 }
+.alpine .title { text-shadow: 0 1px 2px #e7faff }
+.alpine .paper { user-select: text }
+.alpine .choice strong { text-wrap: balance }
+.alpine .boarding .choice strong { min-width: min(7em, 51%) }
+.alpine .stub { white-space: nowrap }
+.alpine[data-mode="run"] .scene { touch-action: none }
+@container (max-height: 555px) {
+  .alpine .title { top: 4% }
+  .alpine .title h2 { font-size: 1.65rem }
+  .alpine .boarding { padding-block: 0 }
+  .alpine small { display: none }
+  .alpine .boarding p { margin: .35rem auto .55rem }
+  .alpine .cue { top: 17% }
+}
+@container (max-width: 364px) {
+  .alpine .top button { font-size: .8rem; padding: .3rem .4rem }
+  .alpine .stub { padding: .5rem .34rem; font-size: .8rem }
+  .alpine .choice { gap: .45rem }
+  .alpine .boarding .choice strong { min-width: 0; flex: 1; font-size: 1.16rem }
+  .alpine .boarding { padding-inline: 0 }
+  .alpine .boarding p { font-size: .92rem }
+  .alpine .drive button { min-width: 48px }
+}
+@container (max-width: 289px) {
+  .alpine .scene { padding: .36rem .2rem .6rem }
+  .alpine .title { display: none }
+  .alpine .top { justify-content: space-between; gap: 4px }
+  .alpine .stub { width: 100% }
+  .alpine .top > div:last-child { width: 100%; justify-content: space-between }
+  .alpine .cue { top: 6.4rem; font-size: .85rem; padding: .18rem .3rem }
+  .alpine .drive, .alpine .drive > div { gap: 2px }
+  .alpine .drive button { min-width: 44px; min-height: 48px; padding: 0; font-size: .78rem }
+  .alpine .boarding { background: #e5f5ffed; padding: .16rem }
+  .alpine canvas[hidden]+.scene .boarding { background: var(--ink) }
+  .alpine .boarding .go { font-size: 1rem; padding: .3rem }
+  .alpine .choice { gap: 2px }
+  .alpine .choice button { min-width: 44px }
+  .alpine .boarding .choice strong { font-size: 1rem }
+  .alpine small { display: none }
+  .alpine .paper { padding: .6rem .35rem }
+  .alpine .paper h2 { font-size: 1.45rem }
+}
+@container (max-width: 189px) {
+  .alpine .drive > div { flex-direction: column }
+  .alpine .drive { flex-wrap: nowrap }
 }

@@ -26,6 +26,7 @@ const productionSources = new Set([
   'apps/web/site/Booking.tsx',
   'apps/web/site/Dropdown.tsx',
   'apps/web/site/Account.tsx',
+  'apps/web/site/Play.tsx',
   'apps/web/site/Carriage.tsx',
   'apps/web/site/Letters.tsx',
   'apps/web/site/Parcel.tsx',
@@ -84,10 +85,14 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
     const result = await build({
       absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
+      minify: name === 'site/lost.js',
       platform, format: platform === 'node' ? 'cjs' : 'esm',
       target: platform === 'node' ? 'node24' : 'es2022', jsx: 'automatic',
       outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
     });
+    if (name === "site/site.js" && result.metafile.inputs["apps/web/site/lost.mjs"]) {
+      throw new Error("Race code in the initial app");
+    }
     checkReleaseGraph(result.metafile);
     results.push(...result.outputFiles);
   }
