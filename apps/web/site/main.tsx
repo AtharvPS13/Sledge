@@ -11,7 +11,8 @@ import { Departures, StationShell, type Destination } from './Station.tsx'
 import { SleighSpinner } from './Scenery.tsx'
 import { Discover } from './Discover.tsx'
 import { RobinStamp, Story, TicketOffice } from './Story.tsx'
-import { PassengerPass, Portrait, ProfilePass, type Pass } from './Passenger.tsx'
+import { Directory } from './Directory.tsx'
+import { PassengerPass, passengerService, Portrait, ProfilePass, type Pass } from './Passenger.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from './Booking.tsx'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
@@ -163,7 +164,18 @@ async function boot() {
   function clearInvite() {
     link = ''
   }
-  let passenger: Pass | undefined
+  const loadAccount = passengerService(apiOrigin, auth.accessToken, resilientFetch)
+  const profile = await loadAccount().catch(() => undefined)
+  let passenger: Pass | undefined = profile?.pass ?? undefined
+  const club = profile?.club
+  let postcards = false
+  function sendPostcard(command?: object) {
+    return resilientFetch(apiOrigin + '/v1/postcards', {
+      method: command ? 'POST' : 'GET', cache: 'no-store', redirect: 'error', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { authorization: 'Bearer ' + auth.accessToken(), 'content-type': 'application/json' },
+      body: JSON.stringify(command),
+    })
+  }
   let editor: 'welcome' | 'edit' | undefined
   function clearPass() {
     passenger = undefined
@@ -249,6 +261,8 @@ async function boot() {
       leaving = next
       return paint()
     }
+    if (postcards) replace('/')
+    postcards = false
     screen = next
     template = theme
     clearInvite()
@@ -362,7 +376,7 @@ async function boot() {
           </button>}
           <button onClick={() => endSession('logout')}>Sign out</button>
         </>}>
-        {editor && <PassengerPass saved={passenger} welcome={editor === 'welcome'} close={pass => {
+        {editor && <PassengerPass account={loadAccount} saved={passenger} welcome={editor === 'welcome'} close={pass => {
           editor = undefined
           if (pass) passenger = pass
           paint()
@@ -414,12 +428,18 @@ async function boot() {
             ) : null
           ) : screen === 'profile' ? (
             <Profile identity={account} room={room} recentLogin={auth.recentLogin} switchAccount={() => endSession('switch')}>
-              <ProfilePass pass={passenger} edit={editPass}/>
+              {profile ? <ProfilePass pass={passenger} edit={editPass}/> :
+                <p role="alert">Your pass couldn’t load. Sign in again to retry.</p>}
             </Profile>
           ) : screen === 'letters' ? (
             <Letters entry={entry} select={select} />
           ) : screen === 'discover' ? (
-            <Discover draft={theme => home('create', theme)} />
+            club && postcards ? <>
+              <button className="club-switch" onClick={() => home('discover')}>Private exchange themes</button>
+              <Directory role={club} send={sendPostcard}/>
+            </> : <Discover draft={theme => home('create', theme)}
+              joinClub={club ? () => { replace('/'); postcards = true; paint() } : undefined}/>
+
           ) : screen === 'create' ? (
             <Create key={template?.id} desk={desk} follow={follow} template={template} dirty={() => { dirty = true }}/>
           ) : screen === 'invitation' ? (
@@ -454,7 +474,7 @@ async function boot() {
     )
   }
   await home()
-  if (!stopped && entry.rooms?.length === 0 && !entry.nextCursor && !entry.error) {
+  if (!stopped && profile && !passenger && entry.rooms?.length === 0 && !entry.nextCursor && !entry.error) {
     editor = 'welcome'
     paint()
   }

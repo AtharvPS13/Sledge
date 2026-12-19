@@ -24,6 +24,11 @@ const productionSources = new Set([
   'apps/web/site/Discover.tsx',
   'apps/web/site/Story.tsx',
   'apps/web/site/Passenger.tsx',
+  'apps/web/site/Directory.tsx',
+  'apps/web/site/Postcard.tsx',
+  'apps/web/site/PostcardSafety.tsx',
+  'packages/ui/src/components/PromptBoard.tsx',
+  'packages/ui/src/contracts/localPrompt.ts',
   'apps/web/site/Booking.tsx',
   'apps/web/site/Dropdown.tsx',
   'apps/web/site/Account.tsx',
@@ -117,7 +122,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   }
   // Check reviewed source as well as the emitted code: bundling removes unused assignments.
   for (const path of sources) checkReleaseText(await readFile(resolve(root, path), 'utf8'));
-  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
+  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','postcard.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'letters.css','scenery.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})

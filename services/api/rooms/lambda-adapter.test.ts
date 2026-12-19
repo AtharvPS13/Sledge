@@ -45,6 +45,11 @@ test('production environment accepts only explicit staging settings, never test 
     CLIENT_ID: 'fixture', HOSTED_ORIGIN: 'https://fixture.auth.ap-south-1.amazoncognito.com',
     INVITE_MAC_PARAMETER: '/sledge/staging/invite-mac', STEWARDS: 'steward_1,steward-2' };
   assert.deepEqual(productionSettings(env).stewards, ['steward_1', 'steward-2']);
+  assert.equal(productionSettings(env).pilot, undefined);
+  const club = { ...env, POSTCARD_HOSTS: 'host', POSTCARD_MEMBERS: 'a,b,c', POSTCARD_REVIEWERS: 'r1,r2' };
+  assert.deepEqual(productionSettings(club).pilot?.eligible, ['host', 'a', 'b', 'c']);
+  for (const invalid of ['r1', 'r1,r1', 'a,r1', 'host,r1', 'r1,*'])
+    assert.throws(() => productionSettings({ ...club, POSTCARD_REVIEWERS: invalid }));
   for (const patch of [{ STAGE: 'local' }, { AWS_ENDPOINT_URL: '' }, { AWS_ENDPOINT_URL_DYNAMODB: 'http://localhost:8000' },
     { DDB_ENDPOINT: 'http://127.0.0.1:8000' }, { FIXTURE_NAMESPACE: 'demo' }, { LOCAL_AUTH_MODE: '' }, { LOCAL_CLOCK: '0' },
     { TEST_IDENTITY: 'fixture' }, { SEED_ENDPOINT: '/seed' }, { ALLOWED_ORIGIN: 'http://example.test' },

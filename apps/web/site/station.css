@@ -1,4 +1,5 @@
 @import './booking.css';
+@import './postcard.css';
 @import './coach.css';
 @import './letters.css';
 @import './scenery.css';
@@ -540,7 +541,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 .profile-pass bdi { font-size: 1.25rem; margin-right: auto }
 .pass-dialog {
   margin: auto;
-  width: min(94%, 51rem);
+  width: min(96%, 58rem);
   max-width: none;
   max-height: 94svh;
   color: var(--night);
@@ -577,9 +578,8 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 .pass-print bdi { font: 2.35rem/1.15 var(--display); text-wrap: balance }
 .pass-print p { color: var(--brass); margin: .75rem 0; align-self: start }
 .pass-route { color: var(--brass); width: 100%; margin-top: 1rem }
-.pass-fields { align-self: center; padding: clamp(1.45rem, 3vw, 2.6rem) }
-.pass-fields h1 { font: clamp(2.2rem, 4vw, 3.35rem)/1 var(--display); letter-spacing: -.035em; margin: 0 }
-.pass-fields p { margin: .75rem 0 }
+.pass-fields { align-self: center }
+.pass-fields h1 { font: clamp(2rem, 4vw, 2.8rem)/1 var(--display); letter-spacing: -.035em; margin: 0 }
 .pass-fields fieldset { padding: .25rem 0; margin: 0; border: none }
 .pass-fields legend, .pass-label label { font-weight: 700; padding: 0; margin: 0 }
 .pass-fields button { min-height: 48px; margin: 0; border-radius: 4px; touch-action: manipulation }
@@ -664,7 +664,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
   .pass-print p { margin: 0; font-size: .9rem }
   .pass-fields { padding: 1rem }
   .pass-fields p { font-size: .93rem; margin: .6rem 0 }
-  .pass-fields h1 { font-size: 2rem }
+  .pass-fields h1 { font-size: 1.8rem }
   .pass-options { gap: .2rem .38rem; justify-content: space-between }
   .pass-options label:has(.portrait) { width: clamp(48px, 14vw, 66px) }
   .pass-options .pass-link { font-size: .9rem }
@@ -681,4 +681,84 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 @media (forced-colors: active) {
   .pass-options input:checked + * { outline-color: Highlight }
   .pass-options span { forced-color-adjust: none; border: 1px solid CanvasText }
+}
+
+.pass-dialog .pass-fields { border: 0; margin: 0; min-width: 0; padding: clamp(1rem, 2.3vw, 2rem); display: block }
+.pass-fields p { margin: .6rem 0 }
+.pass-fields .pass-options { gap: .3rem; justify-content: space-between }
+.pass-fields .pass-options label { margin-block: .15rem }
+.pass-fields .pass-options label:has(span) { width: min(14.6%,48px) }
+.pass-fields .pass-options span { width: min(88%, 34px); height: auto; aspect-ratio: 1 }
+.pass-fields .pass-options label:has(svg) { width: min(18%, 64px) }
+.pass-fields .pass-link { min-height: 42px }
+.pass-fields .pass-label { gap: .1rem; font-size: .95rem }
+.pass-fields .row { display: flex; align-items: center; gap: 1.2rem }
+.pass-fields #pass-name { width: 100%; padding: .5rem .75rem }
+.pass-fields #pass-name:read-only { border: 1px dashed var(--rule) }
+.stitch { border-block: 1px dashed var(--rule); padding-block: .4rem }
+.pass-fields .stitch fieldset { display: flow-root; padding: .12rem 0; min-width: 0 }
+.stitch legend { float: left; width: 24%; line-height: 44px }
+.stitch div { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px }
+.pass-fields .stitch label { position: relative; width: 100%; margin: 0; display: block }
+.pass-fields .stitch input { position: absolute; inset: 0; margin: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer }
+.stitch span { display: grid; place-items: center; min-height: 44px; font-size: .94rem; background: #e7eef9; border-radius: 4px; pointer-events: none }
+.stitch input:checked + span { color: white; background: var(--night); font-weight: 700 }
+.stitch input:focus-visible + span { outline: 3px solid var(--seal); outline-offset: 1px }
+.stitch input:enabled:hover:not(:checked) + span { background: #ffdfab }
+.rail .club-switch { display: block; margin: 1rem auto; background: none; border: none; color: var(--night); text-decoration: underline }
+@media (max-width: 44rem) {
+  .pass-dialog .pass-fields { padding: .65rem .9rem }
+  .pass-dialog .pass-fields p { font-size: .85rem; margin: .35rem 0 }
+  .pass-dialog .pass-fields fieldset { padding: 0 }
+  .pass-dialog .pass-label .pass-link { min-height: 38px; padding-block: 0 }
+  .pass-dialog .pass-options label:has(svg) { max-width: 54px }
+  .pass-dialog .pass-print { position: sticky; top: 0; z-index: 1; padding: .4rem 1rem; grid-template-columns: 4.7rem minmax(0, 1fr) }
+  .pass-print bdi { font-size: 1.45rem; max-height: 2.4em; overflow: auto }
+  .pass-print p { font-size: .85rem }
+  .pass-fields .stitch legend, .pass-fields .stitch span { font-size: clamp(.72rem,3.45vw,.9rem) }
+  .pass-dialog { scroll-padding-top: 7rem }
+}
+@media (max-height: 480px) {
+  .pass-dialog .pass-print { position: static }
+}
+@media (forced-colors: active) {
+  .stitch input:checked + span { border: 3px solid Highlight }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .stitch span, .pass-options span { transition: scale .3s cubic-bezier(.2,.8,.25,1.7) }
+  .stitch input:active + span, .pass-options input:active + span { scale: .88 }
+  .pass-print .portrait { animation: stamp-print .42s cubic-bezier(.28,.8,.3,1.3) }
+  @keyframes stamp-print { from { scale: .9; rotate: -6deg } }
+  .rail-header nav :is(button,a) { position: relative }
+  .rail-header nav :is(button,a)::after {
+    content: ""; position: absolute; left: 50%; bottom: 1px; width: 9px; height: 10px;
+    background: var(--brass); clip-path: polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+    pointer-events: none; opacity: 0; translate: -1.5rem 0; rotate: -90deg;
+    transition: translate .38s cubic-bezier(.16,.8,.27,1.3), rotate .45s, opacity .18s;
+  }
+  .rail-header nav :is(button,a):is(:hover,:focus-visible)::after { opacity: 1; translate: -50% 0; rotate: 0deg }
+  .rail :is(button:enabled, .rail-actions a):not(.motion,.dropdown-trigger,[role=option],[aria-label^="Scene "]) {
+    transition: translate .32s cubic-bezier(.18,.95,.3,1.7), scale .32s cubic-bezier(.18,.95,.3,1.7), box-shadow .22s ease-out;
+  }
+  .rail :is(button:enabled, .rail-actions a):not(.motion,.dropdown-trigger,[role=option],[aria-label^="Scene "]):active {
+    translate: 0 2px; scale: .96; transition-duration: .07s;
+  }
+  .rail :is(.pass-fields button[type=submit], .profile-pass button, .wax, .rail-actions a, .rail-actions button,
+    .wish-slip button, .join-story button:not(.story-link), .rail-confirm button:last-child, .directory button[type=submit]) {
+    position: relative;
+    overflow: hidden;
+    &::after {
+      content: ""; position: absolute; pointer-events: none; width: 26px; height: 26px; right: -6px; top: -6px;
+      border: 1px solid; border-radius: 50%; opacity: 0; scale: 1.7; rotate: -25deg;
+      background: radial-gradient(closest-side, transparent 66%, currentColor 70% 76%, transparent 80%);
+      transition: opacity .18s, scale .27s, rotate .32s;
+    }
+    &:is(:hover,:focus-visible):not(:disabled,:active) {
+      translate: 0 -2px; box-shadow: 0 3px 0 #14274933;
+    }
+    &:is(:hover,:focus-visible,:active):not(:disabled)::after {
+      opacity: .55; scale: 1; rotate: 0deg; transition-timing-function: cubic-bezier(.16,.9,.26,1.45);
+    }
+    &:active:enabled::after { scale: .78; opacity: .95; transition-duration: .08s }
+  }
 }

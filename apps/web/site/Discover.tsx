@@ -148,7 +148,7 @@ export function MountainPost() {
   </svg>
 }
 
-export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void }) {
+export function Discover({ draft, joinClub }: { joinClub?: () => void; draft?: (theme: ThemePreviewCard) => void }) {
   const [category, filter] = useState<FestivalThemeFilter>('all')
   const [query, search] = useState('')
   const results = filterThemePreviews(examples, category, query)
@@ -158,6 +158,7 @@ export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void 
         <div>
           <p className="rail-sign">Winter collection</p>
           <h1>Discover</h1>
+          {joinClub && <button className="wax" onClick={joinClub}>Open postcard club</button>}
           <p>Browse sample exchanges. Pick a theme and set your own dates.</p>
         </div>
         <MountainPost/>

@@ -20,9 +20,9 @@ for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', '
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
-  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat|Send postcard|Postcard inbox|Preferred illustration|testMemo|Maple Leaf/,
+  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|testMemo|Maple Leaf/,
 )
-assert.doesNotMatch(files.get('/site.js'), /Record decision|Appeal decision|Hide and block|Review cases|Steward desk/)
+assert.match(files.get('/site.js'), /Postcard inbox/)
 const server = await start(0),
   local = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
@@ -171,7 +171,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       for (const k of ['authorization', 'content-type', 'if-match', 'idempotency-key'])
         if (req.headers()[k]) h[k] = req.headers()[k]
       assert.ok(h.authorization === 'Bearer ' + access)
-      if (await intercept?.(url, reply, req)) return
+      if (path !== '/v1/me/pass' && await intercept?.(url, reply, req)) return
       assert.ok(path !== '/v1/me' || req.method() !== 'DELETE', 'account deletion requires a synthetic reply')
       const res = await fetch(local + path + url.search, {
         headers: h,
@@ -285,7 +285,15 @@ async function customizePass(p) {
   await click(p, `Passenger pass: ${'星'.repeat(32)}`)
   await name.fill(passenger)
   await click(p, 'Save pass')
-  assert.ok(!calls.some(url => url.startsWith(api)))
+  await click(p, 'Edit passenger pass')
+  await see(p, 'Name changes used. You can still change your look.')
+  assert.ok(await name.evaluate(el => el.readOnly))
+  await editor.getByRole('radio', { name: 'Crown' }).check()
+  await editor.getByRole('radio', { name: 'Round', exact: true }).check()
+  await editor.getByRole('radio', { name: 'Stripes' }).check()
+  await click(p, 'Save pass')
+  await editor.waitFor({ state: 'hidden' })
+  assert.ok(calls.filter(url => url.startsWith(api)).every(url => url === api + '/v1/me/pass'))
   p.off('request', record)
   await click(p, 'Home')
 }
@@ -1266,6 +1274,7 @@ try {
     await p.getByRole('radio', { name: 'Fox in a scarf' }).tap()
     await p.getByLabel('Passenger name').fill(passenger)
     await p.getByRole('button', { name: 'Save pass' }).tap()
+    await p.getByRole('dialog').waitFor({ state: 'hidden' })
   })
   await touchClock(spare)
   await click(spare, 'Create')
@@ -1534,11 +1543,21 @@ try {
   await click(players[1], 'Make a passenger pass')
   await players[1].getByLabel('Passenger name').fill('Fresh snow')
   await click(players[1], 'Save pass')
+  await players[1].getByRole('button', { name: 'Passenger pass: Fresh snow' }).waitFor()
   await players[1].reload()
   await click(players[1], 'Sign in')
   await see(players[1], 'Winter gift club')
   assert.equal(await players[1].getByRole('listitem').count(), 1)
-  assert.equal(await players[1].getByText('Fresh snow').count(), 0)
+  await players[1].getByRole('button', { name: 'Passenger pass: Fresh snow' }).waitFor()
+  await click(host, 'Sign in')
+  await host.getByRole('button', { name: 'Passenger pass: ' + passenger }).waitFor()
+  await click(host, 'Discover')
+  await click(host, 'Open postcard club')
+  await click(host, 'List a postcard room')
+  await see(host, 'The Midnight Readers')
+  await evidence(host, 'hosted-postcards')
+  await click(host, 'Private exchange themes')
+  await see(host, 'Winter collection')
   assert.deepEqual(errors, [])
   console.log('Offline managed login and four signed room sessions passed')
 } finally {

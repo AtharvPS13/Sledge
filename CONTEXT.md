@@ -4,6 +4,8 @@ Friends exchange gifts under shared terms. Each active person gives once and rec
 
 ## Language
 
+**Passenger pass** — A private name and portrait for one account. After choosing the first name, a passenger can save two name changes. Changing the portrait or clothing is unlimited. Each room keeps its own separate alias.
+
 **Room** — One exchange with one budget, calendar and group. _Avoid_ permanent group.
 
 **Seat** — A participant’s identity in one room. A host who does not play has no seat. _Avoid_ account.

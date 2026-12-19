@@ -1,5 +1,4 @@
 import { RobinStamp } from '../site/Story.tsx'
-import './postcard.css'
 
 export const designs = {
   Stars: 'The night train under a shooting star',
