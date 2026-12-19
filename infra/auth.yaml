@@ -10,6 +10,13 @@ Parameters:
   DomainPrefix:
     Type: String
     AllowedPattern: '^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$'
+  EnableEmailSignup:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: Allow public registration with email verification. Keep true on approved self-service stacks.
+Conditions:
+  EmailSignupEnabled: !Equals [!Ref EnableEmailSignup, 'true']
 Resources:
   Pool:
     Type: AWS::Cognito::UserPool
@@ -20,7 +27,7 @@ Resources:
         CaseSensitive: false
       AutoVerifiedAttributes: [email]
       AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: true
+        AllowAdminCreateUserOnly: !If [EmailSignupEnabled, false, true]
       AccountRecoverySetting:
         RecoveryMechanisms:
           - Name: verified_email
