@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Wordmark } from './Station.tsx'
 import { Discover } from './Discover.tsx'
+import { Snow, SleighSpinner } from './Scenery.tsx'
 
 const scenes = [
   ['A little more sky', 'Mira’s little brother had never ridden a train. So every Friday, she drew the view on the back of her ticket and posted it home.'],
@@ -53,7 +54,7 @@ export function TicketOffice({ message, signIn, children }: { message: string, s
             <p>Choose Sign in, then “Forgot your password?” on the sign-in page. Use the inbox you joined with.
               Your passenger name can’t recover an account.</p>
           </details>
-        </> : <h1 aria-live="polite">{message}</h1>}
+        </> : <><h1 aria-live="polite">{message}</h1>{message.endsWith('…') && <SleighSpinner/>}</>}
         {children}
       </main>
     </div>
@@ -118,8 +119,16 @@ export function Story({ signIn }: { signIn: () => void }) {
   const main = useRef<HTMLElement>(null)
   const moveFocus = useRef(false)
   const remaining = useRef(8500)
+  const touch = useRef<{ x: number; y: number; time: number; id: number } | null>(null)
+  const [holding, hold] = useState(false)
+  const running = playing && !holding
+  function release() {
+    touch.current = null
+    hold(false)
+  }
   const done = scene === scenes.length
   function choose(index: number) {
+    release()
     moveFocus.current = done || index === scenes.length
     play(false)
     set(Math.min(scenes.length, Math.max(0, index)))
@@ -133,7 +142,10 @@ export function Story({ signIn }: { signIn: () => void }) {
   }, [scene, themes])
   useEffect(() => {
     function pause() {
-      if (document.hidden || motion.matches) play(false)
+      if (document.hidden || motion.matches) {
+        release()
+        play(false)
+      }
     }
     document.addEventListener('visibilitychange', pause)
     motion.addEventListener('change', pause)
@@ -144,14 +156,14 @@ export function Story({ signIn }: { signIn: () => void }) {
   }, [])
   useEffect(() => { remaining.current = 8500 }, [scene])
   useEffect(() => {
-    if (!playing || done) return
+    if (!running || done) return
     const start = performance.now()
     const timer = setTimeout(() => set(scene + 1), remaining.current)
     return () => {
       clearTimeout(timer)
       remaining.current -= performance.now() - start
     }
-  }, [scene, playing, done])
+  }, [scene, running, done])
   if (themes) return (
     <div className="rail">
       <header className="rail-header">
@@ -163,7 +175,7 @@ export function Story({ signIn }: { signIn: () => void }) {
     </div>
   )
   return (
-    <div className={`rail story scene-${scene}${playing ? '' : ' still'}`}>
+    <div className={`rail story scene-${scene}${running ? '' : ' still'}`}>
       <svg className="story-alps" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
         <use href="/station.svg#valley"/>
         <g transform="translate(0 744) rotate(-2)">
@@ -176,7 +188,29 @@ export function Story({ signIn }: { signIn: () => void }) {
         {!done && <button onClick={() => choose(scenes.length)}>Skip story</button>}
         <button onClick={signIn}>Sign in</button>
       </header>
-      <main ref={main} tabIndex={-1}>
+      <main ref={main} tabIndex={-1}
+        onPointerDown={e => {
+          if (done || e.pointerType !== 'touch') return
+          if (!e.isPrimary) return release()
+          e.currentTarget.setPointerCapture(e.pointerId)
+          touch.current = { x: e.clientX, y: e.clientY, time: e.timeStamp, id: e.pointerId }
+          hold(true)
+        }}
+        onPointerCancel={release}
+        onLostPointerCapture={release}
+        onPointerUp={e => {
+          const start = touch.current
+          if (!start || start.id !== e.pointerId) return
+          release()
+          const dx = e.clientX - start.x
+          if (Math.abs(e.clientY - start.y) > Math.max(18, Math.abs(dx))) return
+          const swipe = Math.abs(dx) >= 42
+          if (!swipe && (Math.abs(dx) > 12 || e.timeStamp - start.time > 350)) return
+          const back = swipe ? dx > 0 : start.x < innerWidth * .35
+          const next = Math.max(0, scene + (back ? -1 : 1))
+          if (next === scenes.length) choose(next)
+          else set(next)
+        }}>
         {done ? (
           <>
             <Wish/>
@@ -193,10 +227,11 @@ export function Story({ signIn }: { signIn: () => void }) {
         ) : (
           <>
             <div className="narration" aria-live={playing ? 'off' : 'polite'}>
-              <p className="rail-sign">Christmas aboard the Alpine Express</p>
-              <h1>{scenes[scene][0]}</h1>
+              <p className="rail-sign">The Alpine Express</p>
+              <h1 key={scene}>{scenes[scene][0]}</h1>
               <p>{scenes[scene][1]}</p>
             </div>
+            {scene === 0 && playing && <div className="story-window" aria-hidden="true"><Snow/></div>}
             {scene > 0 && (
               <svg className="carriage" viewBox="0 0 560 560" aria-hidden="true">
                 <use href="/carriage.svg#window-frame"/>
@@ -221,13 +256,15 @@ export function Story({ signIn }: { signIn: () => void }) {
             choose(scene + (e.key === 'ArrowRight' ? 1 : -1))
           }
         }}>
-          <button onClick={() => play(!playing)}>{playing ? 'Pause story' : 'Play story'}</button>
           <div className="stops">
+            <span aria-hidden="true">Scene 0{scene + 1} of 0{scenes.length}</span>
             {scenes.map(([title], i) =>
               <button key={title} aria-label={`Scene ${i + 1}: ${title}`} aria-current={i === scene ? 'step' : undefined}
-                onClick={() => choose(i)}>{i + 1}</button>)}
+                onClick={() => choose(i)}><span className={i < scene ? 'passed' : undefined}/></button>)}
           </div>
-          <button onClick={() => choose(scene + 1)}>Next scene</button>
+          <button className="motion" onClick={() => play(!playing)}>{playing ? 'Pause story' : 'Play story'}</button>
+          <button className="scene-step previous" disabled={!scene} onClick={() => choose(scene - 1)} aria-label="Previous scene">←  Previous</button>
+          <button className="scene-step" onClick={() => choose(scene + 1)} aria-label="Next scene">Next  →</button>
         </div>
       )}
     </div>

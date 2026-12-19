@@ -20,6 +20,7 @@ const productionSources = new Set([
   ...entries.map(entry => entry[1]),
   'apps/web/site/private.tsx',
   'apps/web/site/Station.tsx',
+  'apps/web/site/Scenery.tsx',
   'apps/web/site/Discover.tsx',
   'apps/web/site/Story.tsx',
   'apps/web/site/Passenger.tsx',
@@ -92,7 +93,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
     results.push(...result.outputFiles);
   }
   if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
-    'letters.css','sorting.svg','morning.svg','signal.svg',
+    'letters.css','scenery.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
   }

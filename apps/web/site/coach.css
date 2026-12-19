@@ -151,3 +151,23 @@
 @media (max-width: 23rem) {
   .ledger h2 { float: none; padding-top: 0 }
 }
+
+.ledger progress {
+  display: block;
+  width: 100%;
+  height: .55rem;
+  margin: .4rem 0 1.2rem;
+  border: none;
+  border-radius: 1rem;
+  overflow: hidden;
+  appearance: none;
+  background: #cbad78;
+  color: #155349;
+}
+.ledger progress::-webkit-progress-bar { background: #cbad78 }
+.ledger progress::-webkit-progress-value { background: repeating-linear-gradient(115deg,#155349 0 8px,#297164 8px 12px) }
+.ledger progress::-moz-progress-bar { background: repeating-linear-gradient(115deg,#155349 0 8px,#297164 8px 12px) }
+@media (prefers-reduced-motion: no-preference) {
+  .ledger progress::-webkit-progress-value { transition: width .4s ease-out }
+}
+@media (forced-colors: active) { .ledger progress { appearance: auto } }

@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { EntryView } from '../entry.ts'
+import { SleighSpinner, StationScene } from './Scenery.tsx'
 
 const destinations = { home: 'Home', discover: 'Discover', create: 'Create', letters: 'Letters', profile: 'Profile' }
 export type Destination = keyof typeof destinations
@@ -8,8 +9,10 @@ type Action = string | (() => void)
 export function Wordmark() {
   return (
     <span className="wordmark" translate="no">
-      <svg viewBox="0 0 104 52" aria-hidden="true">
-        <path fill="currentColor" d="M52 1Q54 22 69 25Q54 28 52 49Q50 28 35 25Q50 22 52 1M2 10H42L38 15H8ZM12 20H33L29 25H18ZM22 30H36L42 35H28ZM102 10H62L66 15H96ZM92 20H71L75 25H86ZM82 30H68L62 35H76Z"/>
+      <svg viewBox="0 0 88 62" aria-hidden="true" fill="currentColor">
+        <path className="north-star" d="M44 0Q46 16 59 18Q46 20 44 34Q42 20 29 18Q42 16 44 0"/>
+        <path d="M5 20Q23 26 38 35Q53 43 72 20Q68 39 56 44H28L16 28H9ZM2 30h10l4 5H7zm7 9h10l4 5h-9z"/>
+        <path fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" d="M15 53h45c30 0 28-26 17-20q-4 3-1 6M32 44v8m21-8v8"/>
       </svg>
       Sledge
     </span>
@@ -36,6 +39,7 @@ export function StationShell({ routes, current, account, busy, children }: {
   children: ReactNode
 }) {
   const previous = useRef(current)
+  const [snow, setSnow] = useState(true)
   useLayoutEffect(() => {
     if (previous.current !== current) {
       previous.current = current
@@ -60,6 +64,7 @@ export function StationShell({ routes, current, account, busy, children }: {
         </nav>
         <div className="rail-account">{account}</div>
       </header>
+      {current === 'home' && <StationScene effects={snow} toggle={() => setSnow(on => !on)}/>}
       <main id="content" tabIndex={-1}>{children}</main>
     </div>
   )
@@ -114,7 +119,7 @@ export function Departures({ entry, select, resume, create, children }: {
             <button type="button" onClick={() => resume()}>Retry</button>
           </>
         ) : busy ? (
-          <p role="status">{busy === 'resume' ? 'Loading exchanges…' :
+          <p role="status" className="rail-loading"><SleighSpinner/>{busy === 'resume' ? 'Loading exchanges…' :
             busy === 'preview' ? 'Checking invitation…' : 'Checking access…'}</p>
         ) : rooms?.length ? (
           <ul aria-label="My exchanges">

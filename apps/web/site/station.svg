@@ -1313,7 +1313,15 @@
 <path d="M29 -122V-80" stroke="#73351c" stroke-width="3"/>
 <rect x="56" y="-126" width="41" height="50" rx="7" fill="#142736" stroke="#fcc16a" stroke-width="2"/>
 <rect x="60" y="-122" width="33" height="42" rx="4" fill="#ffe295"/>
-<path d="M76 -122V-80" stroke="#73351c" stroke-width="3"/>
+<g id="engine-driver" transform="translate(76 -103)">
+  <path fill="#165449" d="M-16 23Q-15 10-4 9q18-1 20 14Z"/>
+  <path fill="#42272a" d="M-10 3q-2-15 9-14 10-1 11 11L5 10H-7Z"/>
+  <path fill="#d17e4e" d="M-4 0h14Q14 13 2 12l-6-4q-8 1-9-7l9 3Z"/>
+  <circle cx="6" cy="4" r="1.5" fill="#202633"/>
+  <path fill="#114641" d="M-12 0q1-10-4-14Q1-20 11-3Z"/>
+  <path d="M-11 0q11-4 23-2M-5 11l9 3" stroke="#b73725" stroke-width="4" stroke-linecap="round"/>
+  <circle cx="-14" cy="-13" r="3" fill="#fff0d1"/>
+</g>
  <path d="M-10 -138Q-4 -157 24 -157H87Q112 -157 121 -138Z" fill="#132534"/>
 <path d="M-7 -148Q5 -161 24 -161H88Q110 -160 118 -148Z" fill="#ffefcf"/>
  <path fill="#102a34" d="M103 -108H317Q343 -107 343 -72L337 -37H103Z M143 -100V-119Q143 -143 164 -143Q184 -143 184 -119V-99ZM207 -98V-116Q207 -134 222 -134Q237 -134 237 -116V-98ZM267 -95L252 -161H313L297 -95Z"/>
@@ -1579,23 +1587,7 @@
  <path d="M49 177L210 1 391 178" fill="none" stroke="#521f29" stroke-width="53"/>
  <path d="M14 178L214 -32 416 178" fill="none" stroke="#fff1cd" stroke-width="25" stroke-linejoin="round"/>
  <path d="M32 185L214 -8 398 185" fill="none" stroke="#d39f62" stroke-width="5"/>
- <circle cx="216" cy="110" r="62" fill="#102c36" stroke="#f0bb6e" stroke-width="6"/>
-<circle cx="216" cy="110" r="49" fill="#ffe3a3"/>
- <g transform="translate(216 110)">
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(0)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(30)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(60)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(90)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(120)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(150)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(180)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(210)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(240)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(270)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(300)"/>
-<path d="M0 -44V-36" stroke="#8c4326" stroke-width="3" transform="rotate(330)"/>
-<path d="M0 -32V0L22 -13" fill="none" stroke="#502527" stroke-width="6" stroke-linecap="round"/>
-</g>
+ <circle id="clock-mount" cx="216" cy="110" r="66" fill="#6e2625"/>
  <path d="M44 193H389V258H44Z" fill="#123640" stroke="#f3c17e" stroke-width="5"/>
  <text x="219" y="235" font-size="24" font-weight="bold" font-family="sans-serif" letter-spacing="3" text-anchor="middle" fill="#ffe6ac">SLEDGE STATION</text>
  <path d="M119 494V328Q215 229 314 328V494Z" fill="#ffd687" stroke="#13303d" stroke-width="18"/>

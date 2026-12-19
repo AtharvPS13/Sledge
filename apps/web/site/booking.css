@@ -183,7 +183,6 @@
   width: min(92%, 30rem);
   margin: auto;
   border: 1px solid var(--rule);
-  border-top: 6px solid #912f23;
   padding: clamp(1.25rem,4vw,2.3rem);
   overscroll-behavior: contain;
 }

@@ -1,0 +1,165 @@
+import assert from 'node:assert/strict'
+import { writeFile } from 'node:fs/promises'
+import { evidence } from './evidence.mjs'
+
+const clock = p => p.getByRole('button', { name: /Station clock/ })
+const effects = p => p.getByRole('button', { name: 'Snow effects' })
+const nav = (p, name) => p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name })
+const movingSnow = p => p.locator('.snow:not([hidden])')
+
+// The gable centre is (1176,474) in the original 1600 × 1000 station print.
+async function aligned(p, width, height) {
+  await p.setViewportSize({ width, height })
+  await p.evaluate(() => document.fonts.ready)
+  const print = await p.locator('.station-print').boundingBox()
+  const b = await clock(p).boundingBox()
+  assert.ok(b && b.width >= 48 && b.height >= 48, `clock hit area at ${width}`)
+  assert.ok(Math.abs(b.x + b.width / 2 - print.x - print.width * 1176 / 1600) < 1)
+  assert.ok(Math.abs(b.y + b.height / 2 - print.y - print.height * 474 / 1000) < 1)
+  assert.ok(await clock(p).evaluate(el => {
+    const b = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))
+  }), `unobstructed clock at ${width}×${height}`)
+  assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+}
+
+async function performance(p, touch) {
+  const cdp = await p.context().newCDPSession(p)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  if (touch) await clock(p).tap()
+  else await clock(p).press('Enter')
+  await p.locator('.santa-express').waitFor()
+  const sample = await p.evaluate(async () => {
+    const times = [], positions = new Set()
+    const clock = document.querySelector('.station-clock')
+    const board = document.querySelector('.departures')
+    for (let i = 0; i < 30; i++) {
+      times.push(await new Promise(requestAnimationFrame))
+      const { x, y } = clock.getBoundingClientRect()
+      positions.add([x, y, board.getBoundingClientRect().top].join(','))
+    }
+    const gaps = times.slice(1).map((t, i) => t - times[i]).sort((a, b) => a - b)
+    return { width: innerWidth, frames: times.length, positions: positions.size, medianMs: Math.round(gaps[14]) }
+  })
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
+  await cdp.detach()
+  assert.equal(sample.positions, 1)
+  console.log('Station clock at 4× CPU slowdown', sample)
+}
+
+export async function touchClock(p) {
+  await aligned(p, 390, 844)
+  await performance(p, true)
+  assert.equal(await clock(p).getAttribute('aria-pressed'), 'true')
+  assert.equal(await effects(p).count(), 0)
+  await p.mouse.move(100, 245)
+  assert.equal(await movingSnow(p).count(), 0)
+  await clock(p).tap()
+  assert.equal(await p.locator('.santa-express').count(), 0)
+}
+
+async function localTime(p) {
+  // Only change time after the signed journey has finished. Nepal is UTC+05:45.
+  await p.clock.install({ time: new Date('2025-12-24T18:14:00Z') })
+  await p.clock.pauseAt(new Date('2025-12-24T18:14:59Z'))
+  await p.evaluate(() => window.dispatchEvent(new Event('focus')))
+  async function check(value, hour, minute) {
+    await p.locator(`.station-clock time[datetime="${value}"]`).waitFor({ state: 'attached' })
+    assert.equal(await p.locator('.hour-hand').getAttribute('transform'), `rotate(${hour})`)
+    assert.equal(await p.locator('.minute-hand').getAttribute('transform'), `rotate(${minute})`)
+    assert.ok((await clock(p).getAttribute('aria-label')).includes(await clock(p).locator('time').textContent()))
+  }
+  await check('23:59', 359.5, 354)
+  await p.clock.fastForward(1010)
+  await check('00:00', 0, 0)
+  await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await p.clock.fastForward((11 * 60 + 37) * 60000)
+  await check('00:00', 0, 0)
+  await p.evaluate(() => {
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await check('11:37', 348.5, 222)
+}
+
+export async function stationDetails(session) {
+  const p = await session(6, undefined, undefined, 'skip', { timezoneId: 'Asia/Kathmandu' })
+  assert.ok(await clock(p).isVisible(), 'The station clock should be reachable with the keyboard')
+  const calls = []
+  p.on('request', req => { if (req.url().includes('/v1/')) calls.push(req.method()) })
+  for (const [w, h] of [[320, 620], [390, 844], [768, 1024], [900, 1366], [1920, 720], [1440, 860]])
+    await aligned(p, w, h)
+  await p.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  await aligned(p, 1440, 860)
+  await p.evaluate(() => { document.documentElement.style.zoom = '' })
+
+  await performance(p, false)
+  assert.ok(await clock(p).evaluate(el => el.matches(':focus-visible')))
+  await p.getByText(/Santa and the elves/).waitFor({ state: 'attached' })
+  await evidence(p, 'station-surprise')
+  for (const name of ['platform', 'santa-express']) {
+    const svg = await p.locator('svg.' + name).evaluate(el => new XMLSerializer().serializeToString(el))
+    await writeFile(`test-results/alpine/${name}.svg`, svg)
+  }
+  for (const key of ['Space', 'Enter', 'Enter']) await clock(p).press(key)
+  assert.equal(await p.locator('.santa-express').count(), 0)
+  const colour = (el) => [getComputedStyle(el).color, getComputedStyle(el).textDecorationLine]
+  const link = nav(p, 'Create')
+  await link.hover()
+  await link.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
+  const hover = await link.evaluate(colour)
+  await p.mouse.move(1320, 210)
+  await movingSnow(p).waitFor()
+  assert.ok(await p.locator('.station-scene').evaluate(el => parseFloat(el.style.getPropertyValue('--look-x')) > 0))
+  assert.ok(await p.evaluate(() => {
+    const scene = document.elementFromPoint(1320, 210)
+    return scene.matches('.station-scene') && getComputedStyle(scene).cursor === 'auto'
+  }))
+  await link.focus()
+  await p.keyboard.press('Shift+Tab')
+  await p.keyboard.press('Tab')
+  await link.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)))
+  assert.deepEqual(await link.evaluate(colour), hover)
+  assert.equal(hover[1], 'underline')
+  await p.locator('.departures h1').hover()
+  assert.equal(await movingSnow(p).count(), 0)
+  await p.locator('summary').filter({ hasText: 'Join by invitation' }).click()
+  await p.getByLabel('Private invitation').hover()
+  assert.equal(await movingSnow(p).count(), 0)
+  await p.locator('summary').filter({ hasText: 'Join by invitation' }).click()
+  await effects(p).press('Space')
+  assert.equal(await effects(p).getAttribute('aria-pressed'), 'false')
+  await p.mouse.move(1350, 350)
+  assert.equal(await movingSnow(p).count(), 0)
+  assert.deepEqual(calls, [])
+  assert.ok(await p.evaluate(() => !localStorage.length && !sessionStorage.length))
+  await nav(p, 'Profile').click()
+  assert.equal(await p.locator('.station-scene, .snow').count(), 0)
+  await nav(p, 'Home').click()
+  assert.equal(await effects(p).getAttribute('aria-pressed'), 'false')
+  await effects(p).click()
+  await p.mouse.move(1280, 260)
+  await movingSnow(p).waitFor()
+  await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await movingSnow(p).count(), 0)
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await clock(p).press('Enter')
+  assert.equal(await effects(p).count(), 0)
+  assert.equal(await p.locator('.station-scene').evaluate(el => el.getAnimations({ subtree: true }).length), 0)
+  await p.mouse.move(1310, 320)
+  assert.equal(await movingSnow(p).count(), 0)
+  const bars = () => p.evaluate(() => getComputedStyle(document.documentElement).scrollbarColor)
+  assert.notEqual(await bars(), 'auto')
+  await p.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' })
+  assert.equal(await bars(), 'auto')
+  assert.ok(await clock(p).isVisible())
+  await clock(p).press('Space')
+  await p.mouse.move(1210, 290)
+  assert.equal(await movingSnow(p).count(), 0)
+  await p.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
+  await localTime(p)
+  await p.context().close()
+}

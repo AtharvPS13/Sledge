@@ -10,13 +10,12 @@ body {
   overflow-wrap: anywhere;
 }
 #app > main,
-.rail:not(.at-station, .story, .ticket-office) main:not(:has(.booking)) {
+.rail:not(.at-station, .story, .ticket-office) main:not(:has(.booking, .discover)) {
   margin: clamp(12px, 4vw, 44px) auto;
   width: min(92%, 52rem);
   padding: clamp(16px, 4vw, 38px);
   background: #fffefa;
   border: 1px solid #d8d6c7;
-  border-top: 6px solid #a72338;
   border-radius: 15px;
 }
 h1,
@@ -119,8 +118,9 @@ fieldset fieldset,
 .story main:focus-visible { outline-offset: -4px }
 .story .rail-header {
   gap: 2rem;
-  padding: 1.2rem 5%;
-  background: linear-gradient(var(--night), transparent);
+  padding: 1.35rem 9%;
+  background: #092638ed;
+  border-bottom: 1px solid #52616a;
 }
 .story .wordmark { margin-right: auto }
 .rail.story main {
@@ -128,25 +128,26 @@ fieldset fieldset,
   grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
   gap: 5%;
   align-items: center;
-  padding: 2rem 7%;
+  padding: 2rem 9%;
 }
 .narration {
   max-width: 39rem;
   text-shadow: 0 2px 5px #061e2aa6;
 }
-.scene-0 .narration { align-self: start; margin-top: 5vh }
+.scene-0 .narration { align-self: start; margin-top: 3vh }
 .narration h1, .join-story h2, .wish-slip h1 {
   margin: .22em 0;
-  font: clamp(3.3rem, 6.6vw, 7.8rem)/.98 var(--display);
+  font: clamp(3.3rem, 5.8vw, 6.4rem)/.98 var(--display);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
 .narration p:last-child, .join-story p {
   font-size: clamp(1.1rem, 1.6vw, 1.5rem);
-  max-width: 41ch;
+  max-width: 35ch;
   text-wrap: pretty;
 }
-.narration .rail-sign { display: inline-flex }
+.narration .rail-sign { display: inline-flex; align-items: center; gap: .75rem; border: none; padding: 0; margin: 0 0 .5rem }
+.narration .rail-sign::before { content: ''; width: 1.65rem; height: 2px; background: currentColor }
 .carriage {
   width: min(100%, 65vh);
   justify-self: center;
@@ -160,9 +161,10 @@ fieldset fieldset,
   gap: .4rem;
 }
 .playback {
-  padding: 1rem 5% max(1.75rem, env(safe-area-inset-bottom));
-  gap: 1.6rem;
-  background: linear-gradient(transparent, var(--night));
+  padding: 1.15rem 9% max(1.15rem, env(safe-area-inset-bottom));
+  gap: .85rem;
+  background: #092638;
+  border-top: 1px solid #52616a;
 }
 .story main button, .playback button {
   min-height: 48px;
@@ -174,13 +176,35 @@ fieldset fieldset,
   background: var(--brass);
   color: var(--night);
 }
-.playback button:first-child, .stops button, .join-story .story-link {
-  background: var(--night);
+.playback .motion, .playback .previous, .join-story .story-link {
+  background: transparent;
+  border-color: #819398;
   color: var(--ivory);
 }
-.stops button { border-radius: 50%; padding: 0 }
-.stops button[aria-current] { background: #8a2a21; box-shadow: inset 0 0 0 3px var(--ivory) }
-.story main button:hover, .playback button:hover { background: var(--ivory); color: var(--night) }
+.playback .motion { margin-right: 1.5rem }
+.story main button:hover, .playback > button:enabled:hover { background: var(--ivory); color: var(--night) }
+.stops { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; margin-right: auto }
+.stops > span { grid-column: 1/-1; padding-left: .25rem; font-variant-numeric: tabular-nums }
+.stops button { position: relative; padding: 0 .25rem; background: none; border: none; min-height: 32px }
+.stops button::before, .stops button span {
+  content: '';
+  display: block;
+  background: #72838b;
+  height: 4px;
+  border-radius: 3px;
+}
+.stops button span { position: relative; margin-top: -4px; background: var(--brass); transform: scaleX(0); transform-origin: left }
+.stops .passed, .stops [aria-current] span { transform: scaleX(1) }
+.stops button:is(:hover,:focus-visible)::before { background: var(--ivory) }
+.stops [aria-current]::before { background: #b98b50 }
+@media (prefers-reduced-motion: no-preference) {
+  .stops [aria-current] span { animation: count-down 8.5s linear both }
+  .still .stops [aria-current] span { animation-play-state: paused }
+  @keyframes count-down { from { transform: scaleX(0) } }
+  .narration h1 { animation: settle-in .45s ease-out }
+  @keyframes settle-in { from { transform: translateY(.5rem); opacity: .4 } }
+  .scene-step { transition: background-color .2s, color .2s }
+}
 .story :focus-visible { outline-color: #ffcf82 }
 .ticket-office {
   min-height: 100svh;
@@ -263,8 +287,15 @@ fieldset fieldset,
   .story::before { background: linear-gradient(var(--night) 45%, #071e32b5 82%, var(--night)) }
   .scene-0::before { background: linear-gradient(var(--night) 30%, transparent 59%, transparent 73%, var(--night) 88%) }
   .carriage { width: min(100%, 37svh) }
-  .playback { gap: .5rem 1.2rem; padding: .75rem 4% 1.1rem }
-  .stops { order: -1; width: 100% }
+  .story:not(.scene-4) main { touch-action: pan-y pinch-zoom }
+  .playback { padding: .5rem 4% max(.75rem, env(safe-area-inset-bottom)); gap: .6rem }
+  .scene-step { display: none }
+  .story:not(.scene-4) main { -webkit-touch-callout: none }
+  .stops { flex: 1 }
+  .stops button { min-width: 0; min-height: 44px; padding-inline: .16rem }
+  .stops > span { display: none }
+  .playback .motion { font-size: .9rem; margin: 0; padding: .5rem .75rem }
+  .scene-0 .story-alps { height: 81% }
   .join-story { padding: .85rem 0; background: #061e2ade }
   .join-story p { font-size: 1rem }
   .scene-0 main { min-height: min(32rem, 66svh) }

@@ -3,6 +3,7 @@ import { inviteAlias, type CreateRoomTerms, type InviteOffer } from '../../../pa
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 import type { createEntryController, EntryView } from '../entry.ts'
 import { Dropdown } from './Dropdown.tsx'
+import { Porter } from './Scenery.tsx'
 
 type Desk = ReturnType<typeof createEntryController>
 export const modes = { bought: 'Purchased', handmade: 'Handmade', digital: 'Digital', either: 'Flexible' }
@@ -116,7 +117,7 @@ export function RailDialog({ title, children, cancel, sensitive = false }: {
     <dialog ref={ref} className="rail-confirm" aria-labelledby="confirm-title" onCancel={() => cancel()}>
       <div className="dialog-heading">
         <h2 id="confirm-title">{title}</h2>
-        <svg viewBox="0 0 120 78" aria-hidden="true">
+        {!sensitive ? <Porter/> : <svg viewBox="0 0 120 78" aria-hidden="true">
           <g transform="rotate(-24 57 43)">
             <path d="M9 39h66v10H36v15h-8v-8h-6v8H12V49H9z" fill="#9a571e"/>
             <path d="M9 38h66v7H9z" fill="#e0a344"/>
@@ -129,7 +130,7 @@ export function RailDialog({ title, children, cancel, sensitive = false }: {
           <path d="M59 32Q51 18 32 14m26 22-1 21" stroke="#97b094" strokeWidth="2" fill="none"/>
           <circle cx="54" cy="30" r="6" fill="#c84525"/><circle cx="63" cy="29" r="5" fill="#9f3022"/>
           <circle cx="60" cy="37" r="5" fill="#ba3121"/>
-        </svg>
+        </svg>}
       </div>
       {children}
     </dialog>

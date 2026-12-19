@@ -15,8 +15,6 @@ body {
 .paper {
   background: #fffefa;
   border: 1px solid #d8d6c7;
-  box-shadow: 0 6px 0 #14352f0c;
-  border-top: 6px solid #a72338;
 }
 .side {
   background: #dcece9;

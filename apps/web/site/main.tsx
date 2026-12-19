@@ -7,6 +7,7 @@ import { createController, privateLetter, type View } from '../controller.ts'
 import { privateScreens, roomHandlesError } from './private.tsx'
 import { Profile, ReportReceipt } from './Account.tsx'
 import { Departures, StationShell, type Destination } from './Station.tsx'
+import { SleighSpinner } from './Scenery.tsx'
 import { Discover } from './Discover.tsx'
 import { RobinStamp, Story, TicketOffice } from './Story.tsx'
 import { PassengerPass, Portrait, type Pass } from './Passenger.tsx'
@@ -79,6 +80,7 @@ async function boot() {
     style.onerror = () => style.remove()
     document.head.append(style)
   }
+  root.render(<div className="opening" role="status"><SleighSpinner/>Opening Sledge…</div>)
   const station = await settings().catch(() => undefined)
   if (!station) {
     const offline = station === null
@@ -381,7 +383,7 @@ async function boot() {
           } else await follow()
         }}/>}
         <fieldset disabled={(busy && !privateLetter(view)) || entry.retryPending}>
-          {busy && current !== 'home' && !privateLetter(view) && <p role="status">Updating…</p>}
+          {busy && current !== 'home' && !privateLetter(view) && <p className="rail-loading" role="status"><SleighSpinner/>Updating…</p>}
           {active ? (
             view.room ? (
               <Room />

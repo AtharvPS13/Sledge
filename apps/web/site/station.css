@@ -1,6 +1,7 @@
 @import './booking.css';
 @import './coach.css';
 @import './letters.css';
+@import './scenery.css';
 @font-face {
   font-family: 'Libre Caslon Display';
   src: url('./libre-caslon.woff2') format('woff2');
@@ -53,11 +54,11 @@
   display: flex;
   gap: .23em;
   align-items: center;
-  font: clamp(2rem, 3.7vw, 3.5rem)/1 var(--display);
+  font: clamp(2rem, 3vw, 2.75rem)/1 var(--display);
   letter-spacing: -.03em;
 }
 .wordmark svg {
-  width: 1.3em;
+  width: 1.22em;
   color: var(--brass);
 }
 .rail-header nav {
@@ -84,7 +85,7 @@
   touch-action: manipulation;
 }
 .rail-header nav [aria-current],
-.rail-header :is(button, a):hover,
+.rail-header :is(button, a):is(:hover,:focus-visible),
 .departures summary {
   color: var(--brass);
   text-decoration: underline;
@@ -109,18 +110,6 @@
   min-height: 100svh;
   background: var(--night);
   color: var(--ivory);
-  scrollbar-color: var(--rule) var(--night);
-}
-.at-station::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: max(100svh, 42rem);
-  z-index: -1;
-  background:
-    linear-gradient(0deg, var(--night), transparent 15%),
-    linear-gradient(90deg, #041c2c66, transparent 60%),
-    url('./station.svg') 65% center / cover no-repeat;
 }
 .at-station .rail-header {
   background: linear-gradient(#061e31, #061e31cc 60%, transparent);
@@ -135,7 +124,7 @@
 .departures {
   background: var(--pine);
   padding: clamp(1.5rem, 3.3vw, 3.5rem);
-  box-shadow: 0 14px 30px #061d2980, inset 0 0 0 4px #734e31, inset 0 0 0 7px #e0b875;
+  box-shadow: 0 12px 30px #061d2955;
   outline: 1px solid var(--rule);
   outline-offset: -11px;
 }
@@ -150,6 +139,7 @@
   letter-spacing: .15em;
   color: var(--brass);
 }
+.departures .rail-sign { border: none; padding: 0 }
 .departures h1 {
   font: clamp(2.65rem, 5vw, 5rem)/1.12 var(--display);
   letter-spacing: -.035em;
@@ -198,7 +188,7 @@
 }
 .rail-list small span { display: inline-block }
 .rail-list li button > span:last-child { font-size: 1.6rem }
-.rail-list button:hover, .departures summary:hover { color: #ffe0aa }
+.rail-list button:is(:hover,:focus-visible), .departures summary:is(:hover,:focus-visible) { color: #ffe0aa }
 .rail-list > button {
   margin-top: 1rem;
   text-decoration: underline;
@@ -217,7 +207,7 @@
   padding: .75rem 1.2rem;
   border-radius: 4px;
 }
-.rail-actions :is(button, a):hover { background: var(--ivory) }
+.rail-actions :is(button, a):is(:hover,:focus-visible) { background: var(--ivory) }
 .rail-actions details { margin: 0; min-width: 0 }
 .rail-actions details[open] { width: 100% }
 .rail-actions input { background: var(--ivory); color: var(--night) }
@@ -227,23 +217,38 @@
   font-size: .9rem;
   padding: .75rem 1rem;
 }
-.rail .discover .rail-sign { color: #893626 }
+main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto }
+.collection { display: grid; grid-template-columns: 35% 65%; align-items: center }
+.collection p { margin: .9rem 0 0; max-width: 35ch; text-wrap: pretty }
+.rail .discover .rail-sign { color: #893626; padding: 0; border: none; margin: 0; gap: .65rem; justify-content: flex-start; align-items: center }
+.discover .rail-sign::before { content: ''; background: currentColor; width: 1.7rem; height: 2px }
+.mountain-post { display: block; width: 100% }
+.prints { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(1rem,2.8vw,2.5rem) }
 .rail .discover h1 {
-  margin: .35em 0 0;
-  font: clamp(3.3rem, 6vw, 5rem)/1 var(--display);
+  margin: .16em 0 0;
+  letter-spacing: -.04em;
+  font: clamp(3.6rem, 7vw, 6.5rem)/1 var(--display);
 }
 .theme-filters {
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
   align-items: end;
-  padding: 1rem 0;
+  padding: 1.5rem 0 2.5rem;
 }
 .theme-filters > :is(label,.dropdown) {
   margin: 0;
   flex: 1 1 10rem;
 }
-.theme-filters > button { margin: 0; min-height: 48px; border-radius: 3px }
+.theme-filters > button {
+  margin: 0;
+  min-height: 48px;
+  color: #772c21;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
 .theme-filters input[type=search] {
   margin-top: .3rem;
   min-height: 48px;
@@ -254,20 +259,20 @@
   border-radius: 2px;
 }
 .theme-filters :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
-.discover article {
-  border-top: 1px solid var(--rule);
-  padding: 1.3rem 0;
-}
+.discover article { min-width: 0 }
+.discover .poster { grid-column: 1 / -1; max-width: none }
+.discover details[open] { padding-bottom: 1rem }
+.discover summary::-webkit-details-marker { display: none }
 .discover details { align-self: center; margin: 0 }
 .rail .discover summary {
   display: grid;
-  grid-template-columns: minmax(0, 34%) 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1.5rem;
-  font: clamp(1.85rem, 2.6vw, 2.4rem)/1.1 var(--display);
+  gap: 1rem;
+  font: clamp(1.8rem, 2.45vw, 2.35rem)/1.1 var(--display);
   text-wrap: balance;
   text-decoration: none;
-  color: #822d24;
+  color: #123c3f;
   min-height: 48px;
 }
 .discover summary::after {
@@ -282,13 +287,26 @@
 .discover details[open] summary::after { transform: rotate(225deg) }
 .discover summary:hover { text-decoration: underline; text-underline-offset: .15em }
 .poster { width: 100%; max-width: 22rem; height: auto; display: block }
-@media (max-width: 37rem) {
-  .rail .discover summary { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem }
-  .discover .poster { grid-column: 1 / -1 }
+@media (max-width: 52rem) {
+  .collection { grid-template-columns: 1fr }
+  .mountain-post { width: min(100%, 31rem); margin: .8rem auto 0 }
+  .prints { grid-template-columns: 1fr; gap: 2rem }
+  .theme-filters { gap: .6rem; padding: .75rem 0 1.6rem }
+  .theme-filters > label:first-child { flex-basis: 100% }
+  .theme-filters > .dropdown { flex-basis: 8rem }
+  .theme-filters > button { padding-inline: .1rem }
+  .discover .poster { max-width: 30rem; justify-self: center }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .discover .poster { transition: transform .25s ease-out }
-  .discover article:is(:hover, :focus-within) .poster { transform: rotate(-2deg) }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .discover .poster { transition: transform .35s cubic-bezier(.2,.8,.25,1) }
+  .discover summary:is(:hover, :focus-visible) .poster { transform: translateY(-5px) rotate(-1deg) }
+  .discover summary:is(:hover, :focus-visible) .post-stars { animation: twinkle 1.2s ease-in-out 2 }
+  .discover summary:is(:hover, :focus-visible) .window-light { animation: twinkle 1.8s ease-out }
+  @keyframes twinkle { 50% { opacity: .15 } }
+  .gondola { transform-origin: 217px 129px; animation: lift 4s cubic-bezier(.2,.7,.3,1) }
+  .mountain-post:hover .gondola { animation: sway 1.6s ease-in-out }
+  @keyframes lift { from { transform: translate(118px,-36px) rotate(-4deg) } 76% { transform: rotate(4deg) } }
+  @keyframes sway { 20% { transform: rotate(-8deg) } 50% { transform: rotate(6deg) } 78% { transform: rotate(-2deg) } }
 }
 @media (max-width: 55rem) {
   .rail-header, .at-station .rail-header {
@@ -304,17 +322,10 @@
     gap: .35rem;
   }
   .rail-account .dropdown { font-size: .8rem; gap: .3rem }
-  .at-station::before {
-    top: 6.75rem;
-    height: clamp(22rem, 78vw, 34rem);
-    background:
-      linear-gradient(var(--night), transparent 21%, transparent 74%, var(--night)),
-      url('./station.svg') right center / cover no-repeat;
-  }
   .at-station main {
     width: min(92%, 35rem);
     margin: auto;
-    padding-top: clamp(15rem, 54vw, 23rem);
+    padding-top: 0;
   }
 }
 
@@ -414,11 +425,8 @@
   .rail-list li button > span:last-child { transition: transform 160ms ease-out }
   .rail-header :is(a, button):active, .rail-actions :is(a, button):active { transform: translateY(2px) }
   .rail-list button:is(:hover, :focus-visible) > span:last-child { transform: translateX(.3rem) }
-  .rail-list [role="status"] { animation: signal 800ms alternate 4 }
-  @keyframes signal { to { opacity: .72 } }
 }
 @media (forced-colors: active) {
-  .at-station::before { display: none }
   .at-station main { padding-top: 1rem }
   .rail-actions :is(button, a) { border: 1px solid ButtonText }
 }

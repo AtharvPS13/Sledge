@@ -1,0 +1,211 @@
+/* Crop the print and its interactive layers together, including on short, wide screens. */
+.station-scene {
+  position: absolute;
+  inset: 0 0 auto;
+  height: clamp(max(42rem,55vw), 100svh, 88vw);
+  z-index: -1;
+  overflow: clip;
+  container-type: size;
+}
+.station-print {
+  position: absolute;
+  left: 65%;
+  top: 50%;
+  transform: translate(-65%, -50%);
+  width: max(100cqw, 160cqh);
+  aspect-ratio: 8 / 5;
+  background: url('./station.svg') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.station-scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(0deg, var(--night), transparent 13%),
+    linear-gradient(90deg, #041c2c66, transparent 60%);
+}
+.station-print > svg { position: absolute; height: auto; display: block }
+.platform { left: 60%; top: 68.3%; width: 27.5% }
+.station-print > .santa-express { left: 58.5%; top: 15%; width: 30%; filter: drop-shadow(0 3px 1px #16273445) }
+.rail .station-clock {
+  position: absolute;
+  left: 73.5%;
+  top: 47.4%;
+  transform: translate(-50%, -50%);
+  width: max(48px, 8.125%);
+  height: auto;
+  aspect-ratio: 1;
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  border-radius: 50%;
+  background: #102c36;
+  touch-action: manipulation;
+}
+.station-clock svg { display: block; width: 100%; height: auto }
+.station-clock time {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 111%;
+  transform: translateX(-50%);
+  width: max(8rem, 270%);
+  min-height: 51%;
+  place-items: center;
+  background: #123640;
+  color: #fff3c8;
+  border: .11em solid #f3c17e;
+  font: 700 clamp(1rem,1.8vw,2.5rem)/1.24 'Barlow Condensed', sans-serif;
+  letter-spacing: .04em;
+  font-variant-numeric: tabular-nums;
+}
+.station-clock:is(:focus-visible,:hover,[aria-pressed=true]) time { display: grid }
+.station-clock:is(:focus-visible,:hover) { box-shadow: 0 0 0 4px #711e20, 0 0 0 7px #ffe19a }
+.station-clock:active { box-shadow: 0 0 0 4px #fff4ca }
+.clock-message { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+.rail .snow-switch {
+  display: none;
+  position: absolute;
+  right: 4%;
+  bottom: 1.2rem;
+  z-index: 1;
+  margin: 0;
+  gap: .55rem;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 8rem;
+  padding: .5rem .8rem;
+  font: inherit;
+  cursor: pointer;
+  color: var(--ivory);
+  background: #092938;
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+}
+.snow-switch svg { width: 1.25rem; color: var(--brass) }
+.rail .snow-switch:is(:hover,:focus-visible) { background: #16464b; text-decoration: underline; text-underline-offset: .24em }
+.story-window { position: relative; overflow: clip; align-self: stretch }
+.snow {
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  width: 264px;
+  max-width: none;
+  height: 264px;
+}
+@media (pointer: fine) and (hover: hover) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .rail .snow-switch { display: flex }
+}
+@media (max-width: 55rem) {
+  .station-scene {
+    --height: clamp(22rem, 76vw, 33rem);
+    position: relative;
+    height: var(--height);
+    margin-bottom: calc(var(--height) * -.095);
+  }
+  .station-print { left: 100%; transform: translate(-100%, -50%) }
+  .station-scene::after { background: linear-gradient(var(--night), transparent 14%, transparent 85%, var(--night)) }
+  .rail .snow-switch { right: auto; left: 4%; top: .65rem; bottom: auto; font-size: .9rem; min-width: 0 }
+  .station-print > .santa-express { width: 36%; left: 55%; top: 11.5% }
+  .platform { width: 30%; left: 58.5%; top: 65.8% }
+}
+@media (max-width: 48rem) {
+  .story-window { display: none }
+}
+@media (forced-colors: active) {
+  .station-scene { position: relative; height: 6rem; margin: 0; z-index: auto }
+  .station-print { position: static; width: 100%; height: 100%; transform: none; background: none }
+  .station-scene::after, .station-print > svg, .snow { display: none }
+  .rail .station-clock {
+    top: 50%;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    width: auto;
+    aspect-ratio: auto;
+    padding: .4rem 1rem;
+    border: 2px solid ButtonText;
+    border-radius: 3px;
+  }
+  .station-clock time { position: static; display: block; transform: none; border: 0; width: auto }
+  .station-clock svg { width: 3rem; margin-right: 1rem; forced-color-adjust: none }
+}
+
+/* Shared feedback. Keep the control itself still and preserve its hit area. */
+@media (forced-colors: none) {
+  html:has(.rail) { scrollbar-color: #cfa665 #0a2a38 }
+  .rail :is(textarea, .rail-confirm, .pass-dialog, [role=listbox]) { scrollbar-color: #81512b #fff2d4 }
+}
+.rail .rail-loading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .7rem;
+  align-items: center;
+  padding: .7rem 0;
+  font-weight: 500;
+  color: #143e46;
+}
+.rail .rail-list .rail-loading { color: var(--ivory) }
+.opening {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  background: #092638;
+  color: #ffe5af;
+}
+.sleigh-spinner { display: inline-block; position: relative; width: 4.75rem; aspect-ratio: 1; flex: none }
+.opening .sleigh-spinner { width: 8rem }
+.sleigh-spinner > svg:first-child { display: block; width: 100% }
+.sleigh-spinner .santa-express {
+  position: absolute;
+  top: -5%;
+  left: 10%;
+  width: 72%;
+  transform-origin: 55.56% 175%;
+}
+.rail .dialog-heading .porter { width: clamp(3.6rem, 22%, 5.4rem); margin: -.5rem 0 -.65rem }
+.rail :is(button, a, summary):active:not(:disabled) { text-underline-offset: .16em }
+.rail :is(button, a)[aria-disabled=true], .rail :is(button, input):disabled { cursor: not-allowed }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .station-print > .santa-express { animation: christmas-special 1.25s cubic-bezier(.18,.72,.28,1) both }
+  @keyframes christmas-special {
+    from { transform: translate(-42%, 25%) rotate(-9deg); opacity: 0 }
+    65% { transform: translate(-6%, -5%) rotate(3deg); opacity: 1 }
+  }
+  .platform .lantern { transform-box: fill-box; transform-origin: 50% 10% }
+  .station-print:has(.station-clock:is(:focus-visible,:hover,[aria-pressed=true])) .lantern {
+    animation: lantern-swing .8s ease-in-out 2;
+  }
+  @keyframes lantern-swing {
+    25% { transform: rotate(-13deg) }
+    72% { transform: rotate(9deg) }
+  }
+  .dialog-heading .porter { animation: greet .4s ease-out; transform-origin: center bottom }
+  @keyframes greet { from { transform: rotate(-9deg) translateY(6px) } }
+  .rail button:where(:not(.station-clock,.dropdown-trigger,.gift-ticket button)):enabled:active {
+    transform: translateY(1px);
+  }
+  .sleigh-spinner .santa-express { animation: orbit 1.65s linear 3 }
+  @keyframes orbit { to { transform: rotate(360deg) } }
+  .wordmark .north-star { transform-box: fill-box; transform-origin: center; transition: transform .65s }
+  .wordmark:hover .north-star { transform: rotate(180deg) }
+  .rail-header :is(button,a) { transition: color .2s, text-underline-offset .2s }
+  .rail-list li button > span:last-child { transition: transform .28s }
+  .rail-list li button:is(:hover,:focus-visible) > span:last-child { transform: translateX(.4rem) }
+  .pass-options label > :is(svg,span) { transition: transform .25s cubic-bezier(.2,.9,.4,1.45) }
+  .pass-options label:is(:hover,:focus-within) > :is(svg,span) { transform: translateY(-3px) scale(1.06) }
+  .pass-print .portrait { animation: greet .42s ease-out }
+  .rail .dropdown-trigger svg, .discover summary::after { transition: transform .28s ease-out }
+  .rail-actions :is(button,a), .rail .wax { transition: background-color .2s, box-shadow .2s }
+  .rail-actions :is(button,a):is(:hover,:focus-visible) { box-shadow: 0 3px #bc843f }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .gaze { transform: translate(var(--look-x, 0), var(--look-y, 0)); transition: transform .16s ease-out }
+}
