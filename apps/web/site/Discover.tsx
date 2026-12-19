@@ -32,6 +32,10 @@ export function Poster({ theme }: { theme: string }) {
           <path fill="#fff2d4" d="M149 146Q119 101 61 108l4-38q63 1 84 42 39-42 87-44l4 41q-56-1-91 37"/>
           <path stroke="#a2613d" fill="none" strokeWidth="2" d="M149 112v34M78 86q27 2 49 17M77 94q27 2 49 17M226 85q-29 4-54 18M227 93q-29 4-54 18"/>
           <path d="M101 77q-10-20-22-23 23 2 22 23m5-9q-2-13 10-24-1 16-10 24" fill="#e8aa62"/>
+          <g className="turning-leaf" opacity="0">
+            <path fill="#fff4d9" stroke="#d49a56" d="M149 112q39-42 87-44l4 41q-56-1-91 37Z"/>
+            <path stroke="#a2613d" fill="none" strokeWidth="2" d="M226 85q-29 4-54 18M227 93q-29 4-54 18"/>
+          </g>
           <path fill="#a53228" d="m200 101 10-4 6 47-8-5-5 9z"/>
         </g>
       ) : studio ? (
@@ -41,7 +45,8 @@ export function Poster({ theme }: { theme: string }) {
           <path fill="none" stroke="#fff0d0" strokeWidth="8" d="m55 89 97-66 96 66"/>
           <path fill="#1d3e78" d="M88 97h32v31H88zM182 97h32v31h-32zM134 147V97q18-23 35 0v50"/>
           <g className="window-light" fill="#ffcc68">
-            <path d="M90 99h28v27H90zm94 0h28v27h-28z"/>
+            <path d="M90 99h28v27H90z"/>
+            <path d="M184 99h28v27h-28z"/>
           </g>
           <path stroke="#f4b162" strokeWidth="3" d="M104 95v37m94-37v37M85 110h38m56 0h38"/>
           <path stroke="#1d3e78" strokeWidth="7" fill="none" d="M76 78q76 30 150 0"/>
@@ -56,10 +61,12 @@ export function Poster({ theme }: { theme: string }) {
           <path fill="none" stroke="#ffd089" strokeWidth="2.5" strokeDasharray="3 5" d="M86 76q33-28 75-4"/>
           <circle cx="134" cy="95" r="12" fill="#dd8450"/>
           <circle cx="178" cy="29" r="9" fill="#fff2d4"/>
-          <path d="M199 115q-22-28-30-14-8 12 30 14 28-26 32-14 5 11-32 14" stroke="#f2bc5e" strokeWidth="6" fill="none"/>
-          <path fill="#b93026" d="M164 113h72v43h-72z"/>
-          <path stroke="#ffcf7e" strokeWidth="8" d="M201 113v43m-37-32h72"/>
-          <ellipse cx="163" cy="120" rx="13" ry="10" fill="#3767ad"/>
+          <g className="wrapped-gift">
+            <path d="M199 115q-22-28-30-14-8 12 30 14 28-26 32-14 5 11-32 14" stroke="#f2bc5e" strokeWidth="6" fill="none"/>
+            <path fill="#b93026" d="M164 113h72v43h-72z"/>
+            <path stroke="#ffcf7e" strokeWidth="8" d="M201 113v43m-37-32h72"/>
+            <ellipse cx="163" cy="120" rx="13" ry="10" fill="#3767ad"/>
+          </g>
         </g>
       )}
       {[[27, 24], [110, 36], [266, 21], [184, 53], [235, 119], [64, 128]].map(([x,y]) =>

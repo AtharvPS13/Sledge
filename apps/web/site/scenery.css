@@ -155,7 +155,25 @@
   @keyframes orbit { to { transform: rotate(360deg) } }
   .wordmark .north-star { transform-box: fill-box; transform-origin: center; transition: transform .65s }
   .wordmark:hover .north-star { transform: rotate(180deg) }
-  .rail-header :is(button,a) { transition: color .2s, text-underline-offset .2s }
+  .rail-header :is(button,a) { transition: color .2s }
+  .rail-header nav :is(button,a) {
+    text-decoration: underline 2px transparent;
+    text-underline-offset: .75em;
+    transition: color .2s, text-underline-offset .24s ease-out, text-decoration-color .24s;
+  }
+  .rail-header nav :is(button,a):is(:hover,:focus-visible,[aria-current]) {
+    text-decoration-color: currentColor;
+    text-underline-offset: .45em;
+  }
+  :is(.account-help,.coach,.discover,.rail-actions) details[open] > p {
+    animation: unfold-note .26s ease-out;
+  }
+  @keyframes unfold-note { from { transform: translateY(-4px) } }
+  .pass-route g:first-child path {
+    stroke-dasharray: 720;
+    animation: trace-route 1.3s ease-out;
+  }
+  @keyframes trace-route { from { stroke-dashoffset: 720 } }
   .rail-list li button > span:last-child { transition: transform .28s }
   .rail-list li button:is(:hover,:focus-visible) > span:last-child { transform: translateX(.4rem) }
   .pass-options label > :is(svg,span) { transition: transform .25s cubic-bezier(.2,.9,.4,1.45) }

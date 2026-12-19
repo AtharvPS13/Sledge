@@ -301,3 +301,18 @@
   .gift-ticket, .ticket-stub { border: 1px solid CanvasText }
   .ticket-stub i { background: CanvasText }
 }
+.letter-list .sorting-office { position: relative }
+.airmail { position: absolute; left: 60%; top: 31%; width: 12%; transform: rotate(5deg) }
+.airmail svg { display: block; width: 100% }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .airmail { animation: sort-letter 1.35s ease-in-out }
+  @keyframes sort-letter {
+    from { transform: translate(-410%,-165%) rotate(-28deg) scale(1.4); opacity: 0 }
+    22% { opacity: 1 }
+    38% { transform: translate(-245%,-255%) rotate(14deg) scale(1.6) }
+    73% { transform: translate(-42%,-110%) rotate(24deg) scale(1.15) }
+    91% { transform: translateY(5%) rotate(-4deg) }
+  }
+  .letter-list li svg { transition: transform .36s cubic-bezier(.2,.9,.35,1.5) }
+  .letter-list li button:is(:hover,:focus-visible) svg { transform: translateY(-4px) rotate(-9deg) }
+}

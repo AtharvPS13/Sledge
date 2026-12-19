@@ -392,11 +392,49 @@
   .booking-plate .post-office { margin: 0 }
   .booking-page { padding: clamp(1rem, 4vw, 2rem) }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .booking-plate .post-letter {
-    transform-origin: center;
-    transform-box: fill-box;
-    animation: post-letter 1.25s ease-in-out;
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :is(.booking-page,.invitation-desk,.theme-filters) input:not([type=checkbox],[type=radio],[aria-invalid=true]) {
+    transition: box-shadow .22s, background-color .22s;
+    &:focus { background-color: white; box-shadow: inset 0 -3px #3767ad }
   }
-  @keyframes post-letter { 0%, 40% { transform: translate(-6px,7px) rotate(-15deg) } }
+  .booking-page input[type=checkbox]:checked { animation: check-mark .31s ease-out }
+  @keyframes check-mark { 38% { transform: scale(1.24) rotate(-8deg) } }
+  .post-office .post-letter { transform-origin: 177px 159px; animation: raise-letter .85s ease-out }
+  @keyframes raise-letter {
+    from { transform: translate(-6px,7px) rotate(-24deg) }
+    70% { transform: translate(2px,-2px) rotate(6deg) }
+  }
+  :is(.booking,.directory):has(form:focus-within, .dropdown:focus-within) .post-box path:last-child,
+  .post-office:hover .post-box path:last-child { animation: lantern 1.4s ease-in-out }
+  @keyframes lantern { 45% { filter: drop-shadow(0 0 8px #ffcd5a); fill: white } }
+
+  .post-office:hover .post-letter { animation-name: offer-gift }
+  .booking:has(.booking-review) {
+    .post-gnome { transform-origin: 130px 237px; animation: reach .9s ease-in-out }
+    .post-office .post-letter { animation: none }
+    /* Only the envelope goes into the slot. The last path is the mitten. */
+    .post-letter > :not(:last-child) { transform-origin: 181px 148px; animation: post-letter .72s ease-in-out forwards }
+  }
+  @keyframes reach { 46%, 62% { transform: rotate(6deg) } }
+  @keyframes post-letter {
+    40% { transform: translate(6px,-5px) rotate(9deg) }
+    78% { transform: translate(17px,-2px) rotate(8deg) scaleY(.25); opacity: 1 }
+    to { transform: translate(22px,0) rotate(12deg) scale(.85,0); opacity: 0 }
+  }
+  .booking-review .timetable div { animation: print-date .32s ease-out backwards }
+  .booking-review .timetable div:nth-child(2) { animation-delay: .07s }
+  .booking-review .timetable div:nth-child(3) { animation-delay: .14s }
+  @keyframes print-date { from { transform: translateY(6px) } }
+
+  .bag-tag { transform-origin: 242px 87px; animation: swing-tag 1.45s ease-out }
+  .luggage:hover .bag-tag { animation-name: sway }
+  @keyframes swing-tag {
+    from { transform: rotate(-34deg) }
+    24% { transform: rotate(19deg) }
+    47% { transform: rotate(-11deg) }
+    68% { transform: rotate(6deg) }
+    86% { transform: rotate(-2deg) }
+  }
+  .sample-train { transition: transform .65s cubic-bezier(.25,.85,.25,1) }
+  .livery-options label:is(:hover,:focus-within) .sample-train { transform: translateX(19px) }
 }

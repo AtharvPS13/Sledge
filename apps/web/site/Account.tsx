@@ -41,9 +41,11 @@ function Luggage() {
       </g>
       <g transform="rotate(22 227 70)">
         <path stroke="#fbd891" strokeWidth="3" fill="none" d="M207 59q28-21 36 24"/>
-        <path d="m227 90 15-13 15 13v41h-30z" fill="#fff1cb"/>
-        <circle cx="242" cy="87" r="3" fill="#653430"/>
-        <path fill="#132d59" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
+        <g className="bag-tag">
+          <path d="m227 90 15-13 15 13v41h-30z" fill="#fff1cb"/>
+          <circle cx="242" cy="87" r="3" fill="#653430"/>
+          <path fill="#132d59" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
+        </g>
       </g>
       <g transform="translate(257 163) rotate(-10)">
         <ellipse cx="18" cy="17" rx="38" ry="22" fill="#ffdfa1"/>
@@ -100,9 +102,11 @@ function Liveries() {
               <path fill="var(--snow)" d="M18 22 33 9l12 11-10-4-4 6-3-4Zm27-2L62 3l22 18-18-8-5 7-5-6Z"/>
               <path fill="var(--wood)" d="M0 47h160v13H0zM8 51l7-13h-4l8-16 8 16h-4l7 13Zm119 3 9-17h-4l10-20 10 20h-4l9 17Z"/>
               <path fill="var(--snow)" d="M0 49q44-6 81 1t79-2v12H0Z"/>
-              <path fill="var(--train)" d="M35 49V32h68q12 0 19 17Z"/>
-              <path fill="var(--sun)" d="M40 36h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm15 0h7q5 0 9 6H97Z"/>
-              <path stroke="var(--wood)" strokeWidth="3" strokeLinecap="round" d="M34 50h87m-75 3h5m51 0h5"/>
+              <g className="sample-train">
+                <path fill="var(--train)" d="M35 49V32h68q12 0 19 17Z"/>
+                <path fill="var(--sun)" d="M40 36h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm15 0h7q5 0 9 6H97Z"/>
+                <path stroke="var(--wood)" strokeWidth="3" strokeLinecap="round" d="M34 50h87m-75 3h5m51 0h5"/>
+              </g>
             </svg>
             <input type="radio" name="livery" value={id} checked={selected === id}
               onChange={() => apply(id)}/>

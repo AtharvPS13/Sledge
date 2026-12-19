@@ -311,8 +311,28 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .discover .poster { transition: transform .35s cubic-bezier(.2,.8,.25,1) }
   .discover summary:is(:hover, :focus-visible) .poster { transform: translateY(-5px) rotate(-1deg) }
-  .discover summary:is(:hover, :focus-visible) .post-stars { animation: twinkle 1.2s ease-in-out 2 }
-  .discover summary:is(:hover, :focus-visible) .window-light { animation: twinkle 1.8s ease-out }
+  :is(.discover summary:is(:hover,:focus-visible), .discover details[open], .directory .ticket:is(:hover,:focus-within)) .poster {
+    .post-stars { animation: twinkle 1.2s ease-in-out }
+    .turning-leaf { transform-origin: 149px 112px; animation: turn-page .82s ease-in-out }
+    .window-light path { animation: light-window 1.15s ease-out }
+    .window-light path + path { animation-delay: .18s }
+    .wrapped-gift { transform-origin: 163px 120px; animation: offer-gift .95s ease-in-out }
+  }
+  @keyframes turn-page {
+    0% { opacity: 1 }
+    47% { transform: scaleX(.08) skewY(-26deg); opacity: 1 }
+    85% { transform: scaleX(-1); opacity: 1 }
+    100% { transform: scaleX(-1); opacity: 0 }
+  }
+  @keyframes light-window {
+    14% { fill: #824044 }
+    38%, 70% { fill: #fffce2; filter: drop-shadow(0 0 7px #fff0ad) }
+  }
+  @keyframes offer-gift {
+    17% { transform: translateY(3px) rotate(3deg) }
+    45%, 62% { transform: translate(5px,-9px) rotate(-7deg) }
+    85% { transform: translateY(1px) }
+  }
   @keyframes twinkle { 50% { opacity: .15 } }
   .gondola { transform-origin: 217px 129px; animation: lift 4s cubic-bezier(.2,.7,.3,1) }
   .mountain-post:hover .gondola { animation: sway 1.6s ease-in-out }

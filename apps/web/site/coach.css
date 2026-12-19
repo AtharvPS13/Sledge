@@ -171,3 +171,25 @@
   .ledger progress::-webkit-progress-value { transition: width .4s ease-out }
 }
 @media (forced-colors: active) { .ledger progress { appearance: auto } }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ledger li .stamped { animation: ready-stamp .38s ease-out }
+  @keyframes ready-stamp {
+    from { transform: scale(1.35) rotate(-9deg) }
+    58% { transform: scale(.94) rotate(2deg) }
+  }
+  .coach-view { position: relative }
+  .coach-view::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 23% 12%, #fff 1px, transparent 2px) 0 0/31% 43%,
+                radial-gradient(circle at 52% 82%, #fff 1px, transparent 2px) 0 0/24% 27%,
+                radial-gradient(circle, #fff 1px, transparent 1.5px) 0 0/23% 47%;
+    opacity: 0;
+    animation: flurry 4s linear;
+  }
+  @keyframes flurry {
+    20%, 68% { opacity: .8 }
+    to { background-position: 10% 145%, 14% 100%, 20% 70% }
+  }
+}

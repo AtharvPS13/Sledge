@@ -8,6 +8,18 @@ import { closedLabel } from './Station.tsx'
 
 type Room = ReturnType<typeof createController>
 
+function Envelope() {
+  return (
+    <svg viewBox="0 0 56 40" aria-hidden="true">
+      <path fill="#f8e0a8" stroke="#946339" d="M1 2h54v36H1z"/>
+      <path fill="#fff9e9" stroke="#946339" d="m1 2 27 23L55 2Z"/>
+      <path stroke="#946339" d="m1 38 21-18m33 18L34 20"/>
+      <circle cx="28" cy="23" r="7" fill="#a13024"/>
+      <path fill="#ffdb86" d="m28 17 1.4 4.6L33 23l-3.6 1.4L28 29l-1.4-4.6L23 23l3.6-1.4Z"/>
+    </svg>
+  )
+}
+
 export function LetterList({ entry, select, resume }: {
   entry: EntryView; select: (id: string) => void; resume: (more?: boolean) => void
 }) {
@@ -25,7 +37,9 @@ export function LetterList({ entry, select, resume }: {
     <div className="booking letter-list">
       <div className="booking-plate">
         <div className="rail-sign">Alpine Express <span>№ 024</span></div>
-        <div className="sorting-office" aria-hidden="true"/>
+        <div className="sorting-office" aria-hidden="true">
+          <div className="airmail"><Envelope/></div>
+        </div>
         <p>{letters?.length ? 'The night post is in. Find a quiet spot to read your letter.' :
           'Our elves are sorting the night post.'}</p>
       </div>
@@ -43,13 +57,7 @@ export function LetterList({ entry, select, resume }: {
               <button onClick={() => select(id)}>
                 <span><strong>{title}</strong><small>{phase === 'active' ? `Draw ${activeVersion}` :
                   phase === 'closed' ? closedLabel(closeReason) : phase === 'expired' ? 'Expired' : 'Shopping paused'}</small></span>
-                <svg viewBox="0 0 56 40" aria-hidden="true">
-                  <path fill="#f8e0a8" stroke="#946339" d="M1 2h54v36H1z"/>
-                  <path fill="#fff9e9" stroke="#946339" d="m1 2 27 23L55 2Z"/>
-                  <path stroke="#946339" d="m1 38 21-18m33 18L34 20"/>
-                  <circle cx="28" cy="23" r="7" fill="#a13024"/>
-                  <path fill="#ffdb86" d="m28 17 1.4 4.6L33 23l-3.6 1.4L28 29l-1.4-4.6L23 23l3.6-1.4Z"/>
-                </svg>
+                <Envelope/>
               </button>
             </li>)}
         </ul>}
