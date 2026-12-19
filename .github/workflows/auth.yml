@@ -5,6 +5,7 @@ on:
     paths: &auth_paths
       - 'services/api/auth/**'
       - 'infra/auth.yaml'
+      - 'infra/check_auth_template.py'
       - '.github/workflows/auth.yml'
   push:
     branches: [main, 'feature/**', 'fix/**']
@@ -42,4 +43,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install aws-sam-cli==1.175.0
+      - run: python infra/check_auth_template.py
       - run: sam validate --lint --template-file infra/auth.yaml --region ap-south-1
