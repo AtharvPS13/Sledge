@@ -1,0 +1,210 @@
+.rail:has(.directory) {
+  background: var(--night);
+  min-height: 100svh;
+  padding-bottom: 3.5rem;
+}
+.rail .directory {
+  --ink: #16464b;
+  --wax: #912f23;
+  display: grid;
+  width: min(94%, 68rem);
+  grid-template-columns: minmax(0, 1fr) 30%;
+  gap: 0;
+  align-items: stretch;
+  margin: clamp(.75rem, 3vh, 2rem) auto 0;
+  box-shadow: 0 6px var(--rule), 0 16px 40px #031822;
+  color: var(--night);
+}
+.directory .paper, .rail .directory .side {
+  border: none;
+  border-radius: 0;
+  min-width: 0;
+  background: var(--ivory);
+  box-shadow: none;
+  padding: clamp(1.2rem, 3vw, 2.5rem);
+}
+.rail .directory .side {
+  background: #f6e3bb;
+  border-left: 1px dashed #8d6135;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  justify-items: start;
+}
+.directory .side .post-office { margin: 0 }
+.rail .directory h1, .rail .directory h2, .rail .directory h3 {
+  font: 400 clamp(2.25rem, 3.5vw, 3.25rem)/1.05 var(--display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+  color: inherit;
+  margin: 0;
+}
+.rail .directory h1 { font-size: clamp(2.65rem, 5vw, 4rem) }
+.rail .directory h1.mail-title {
+  font: 700 1.25rem/1.3 'Barlow Condensed', sans-serif;
+  color: var(--ink);
+  letter-spacing: .025em;
+}
+.rail .directory .mail-title + .ticket { padding-top: 0; border-top: 0 }
+.rail .directory h3 { font-size: clamp(1.75rem, 2.8vw, 2.5rem) }
+.rail .directory .paper > fieldset {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  margin: 0;
+  border: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  justify-items: start;
+}
+.mail-tools, .mail-heading, .mail-draw {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1.25rem;
+  width: 100%;
+}
+.mail-tools { border-bottom: 1px solid var(--rule); padding-bottom: .35rem }
+.directory .mail-tools a, .rail .directory button:not(.dropdown-trigger) {
+  min-height: 48px;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  font: inherit;
+  padding: .55rem 1rem;
+  cursor: pointer;
+  background: transparent;
+  color: var(--ink);
+  touch-action: manipulation;
+}
+.rail .directory :is(button.wax,button.bg-wax,button.bg-pine):enabled {
+  background: var(--wax);
+  color: white;
+  border-color: var(--wax);
+}
+.rail .directory button:not(.dropdown-trigger):enabled:hover { color: white; background: var(--ink); border-color: var(--ink) }
+.directory .mail-tools a, .rail .directory .mail-tools button {
+  padding: .35rem 0;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  border: none;
+}
+.rail .directory .mail-tools button { margin-inline-start: auto }
+.rail .directory .mail-tools button:enabled:hover, .directory .mail-tools a:hover {
+  background: none;
+  color: var(--wax);
+  text-decoration-thickness: 2px;
+}
+.rail .directory button:not(.dropdown-trigger):disabled {
+  opacity: 1;
+  color: #704734;
+  background: #f6e6c7;
+  border: 1px dashed #845a3c;
+  cursor: not-allowed;
+}
+.rail .directory :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.rail .directory .ticket {
+  width: 100%;
+  display: grid;
+  gap: .8rem;
+  grid-template-columns: minmax(0,1fr);
+  justify-items: start;
+  padding: 1.2rem 0 0;
+  border: none;
+  border-top: 1px dashed var(--rule);
+  border-radius: 0;
+  background: none;
+}
+.directory .ticket .poster { width: min(100%,26rem); height: auto }
+.directory .ticket .kicker {
+  color: var(--wax);
+  font: 700 1.1rem/1.25 'Barlow Condensed', sans-serif;
+  letter-spacing: .04em;
+}
+.directory .ticket p { text-wrap: pretty }
+.directory .ticket summary {
+  color: var(--ink);
+  display: list-item;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  padding: .75rem 0;
+  min-height: 48px;
+  text-decoration: none;
+}
+.directory .ticket summary:hover { text-decoration: underline; text-underline-offset: .25em }
+.directory .ticket form { display: grid; gap: 1rem; justify-items: start; width: 100%; min-width: 0 }
+.mail-desk, .mail-note, .mail-incoming, .directory [data-assignment] {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .95rem;
+  justify-items: start;
+}
+.mail-desk { padding-top: .5rem }
+.directory .mail-desk .rail-sign { width: 100%; color: var(--wax) }
+.mail-heading span { color: var(--ink); font-variant-numeric: tabular-nums }
+.mail-draw, .mail-incoming, .directory .ticket details { border-top: 1px dashed var(--rule) }
+.mail-draw, .mail-incoming { padding-top: 1.1rem }
+.mail-options, .mail-exclusions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(13rem,100%),1fr));
+  gap: .75rem;
+  width: 100%;
+}
+.mail-exclusions { margin: .6rem 0 0; gap: 0 1rem }
+.mail-exclusions label { display: flex; gap: .5rem; min-height: 48px; align-items: center }
+.mail-exclusions input { flex: none }
+.mail-note {
+  background: #f6e3bb;
+  border-left: 4px solid var(--ink);
+  display: block;
+  padding: 1.1rem 1.25rem;
+}
+.mail-note .robin-stamp { float: right; width: min(24%, 7rem) }
+.mail-note h3 + p { padding-top: .5rem }
+.directory .ticket.mail-envelope {
+  padding: 1.4rem;
+  background: #fffbef;
+  box-shadow: 0 2px 0 #c9a370;
+  border-top: 5px solid transparent;
+  border-image: repeating-linear-gradient(115deg,#a53021 0 16px,transparent 16px 26px,#1d525d 26px 42px,transparent 42px 52px) 5;
+}
+.mail-envelope .robin-stamp { width: min(26%, 8rem); justify-self: end; grid-area: 1/1/3/2 }
+.mail-envelope .kicker { grid-area: 1/1/2/2; max-width: 70% }
+.directory [data-postcard] {
+  width: min(100%, 36rem);
+  justify-self: center;
+  background: #fffaf0;
+  border: 1px solid #bc9459;
+  box-shadow: 0 3px #c09963, 0 9px 16px #54341721;
+  padding: clamp(.4rem, 1vw, .8rem);
+  margin: .15rem 0 .6rem;
+}
+.directory [data-postcard] > svg { width: 100%; display: block; height: auto }
+.directory figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  padding: .4rem .5rem 0;
+  font: clamp(1.7rem, 3.2vw, 2.8rem)/1 var(--display);
+  color: var(--wax);
+}
+.directory figcaption svg { width: 24%; flex: none }
+@media (max-width: 54rem) {
+  .rail .directory { grid-template-columns: minmax(0,1fr) }
+  .rail .directory .side { display: block; border: 0; border-top: 1px dashed #8d6135 }
+  .directory .side h2 { font-size: 1.8rem }
+  .directory .side .post-office { float: right; width: min(38%, 10rem); margin: 0 0 .45rem 1rem }
+  .directory .side p, .directory .side form { margin-top: .75rem }
+  .directory .mail-tools { column-gap: .8rem }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .directory figcaption svg, .mail-note .robin-stamp { animation: postmark .28s cubic-bezier(.2,.6,.36,1) }
+  @keyframes postmark { from { transform: translateY(-5px) rotate(-8deg) scale(1.06); opacity: .1 } }
+}

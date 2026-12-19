@@ -13,7 +13,7 @@ for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'libre-caslon.wo
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
-  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat/,
+  /x-sledge-local|Playing as|\/session\/|example\.test|fixture-clock|\/v1\/postcards|Request seat|Send postcard|Postcard inbox|Preferred illustration/,
 )
 const server = await start(0),
   local = 'http://127.0.0.1:' + server.address().port

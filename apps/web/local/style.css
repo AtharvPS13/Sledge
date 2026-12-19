@@ -31,27 +31,6 @@ body {
 .exchange-layout .paper {
   min-width: 0;
 }
-.directory .side {
-  order: 1;
-  background: #f8eacb;
-  border: 1px solid #bb955b;
-}
-.directory .paper {
-  border-top-color: #962e20;
-}
-/* Keep button text legible through the transition from loading to ready. */
-.directory button:disabled {
-  opacity: 1;
-  border-style: dashed;
-  cursor: not-allowed;
-}
-.directory h1, .directory h2 {
-  font: 2.4rem/1.1 var(--display);
-}
-.directory .ticket {
-  border: 1px solid #bd935e;
-  border-radius: 3px;
-}
 @media (min-width: 50rem) {
   .exchange-layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);

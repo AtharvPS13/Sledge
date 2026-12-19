@@ -1,6 +1,9 @@
 import { useEffect, useState, useRef } from 'react'
 import { StationShell } from '../site/Station.tsx'
 import { Poster } from '../site/Discover.tsx'
+import { Confirm, PostOffice } from '../site/Booking.tsx'
+import { RobinStamp } from '../site/Story.tsx'
+import { designs, greetings, Postcard } from './Postcard.tsx'
 import { Dropdown } from '../site/Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { pilotNames as names } from './shared.ts'
@@ -45,71 +48,88 @@ type Card = {
     canReview: boolean
   }[]
 }
-const motifs = ['Stars', 'Pines', 'Moon']
-function Postcard({ art, greeting }: { art: string; greeting: string }) {
+const motifs = Object.keys(designs)
+function Compose({ r, send, hide }: { r: Card; send: (art: string, greeting: string) => void; hide: () => void }) {
+  const [art, setArt] = useState(r.style ?? '')
+  const [greeting, setGreeting] = useState(greetings[0])
+  if (!motifs.includes(art)) return <p role="alert">Refresh to check the current postcard style.</p>
   return (
-    <div className="ticket">
-      <svg viewBox="0 0 240 108" role="img" aria-label={art}>
-        <rect width="240" height="108" rx="9" fill="#14352f" />
-        <circle cx="170" cy="34" r="21" fill="#f7cb66" />
-        {art === 'Moon' && <circle cx="179" cy="29" r="19" fill="#14352f" />}
-        {(art === 'Stars' ? [34, 72, 110, 208, 140] : [43, 113]).map((x, i) => (
-          <path
-            key={x}
-            fill="#fff9e9"
-            transform={'translate(' + x + ' ' + (18 + (i % 3) * 12) + ')'}
-            d="M0 -7 L2 -2 7 0 2 2 0 7 -2 2 -7 0 -2 -2Z"
-          />
-        ))}
-        <path d="M0 90 Q50 60 120 83 T240 78 V108 H0Z" fill="#dcece9" />
-        {(art === 'Pines' ? [22, 45, 68, 95, 115, 199, 221] : [46, 79]).map((x) => (
-          <path
-            key={x}
-            transform={'translate(' + x + ' 84)'}
-            d="M0 -44 L-10 -25 -5 -25 -17 -5 -3 -5 -3 0 3 0 3 -5 17 -5 5 -25 10 -25Z"
-            fill="#fff9e9"
-          />
-        ))}
-      </svg>
-      <h2>{greeting}</h2>
+    <div data-assignment>
+      <div className="mail-heading">
+        <h3>For {r.recipient}</h3>
+        <button onClick={hide}>Hide assignment</button>
+      </div>
+      <p>Preferred illustration · {r.style}</p>
+      <Postcard art={art} greeting={greeting}/>
+      <div className="mail-options">
+        <Dropdown label="Illustration" value={art} onChange={setArt} options={motifs}/>
+        <Dropdown label="Greeting" value={greeting} onChange={setGreeting} options={greetings}/>
+      </div>
+      <p>You can send one postcard. Your room alias won’t be printed on it.</p>
+      <button className="wax" onClick={() => send(art, greeting)}>Send postcard</button>
     </div>
   )
 }
-function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
-  const [art, setArt] = useState(r.style ?? 'Stars')
-  const [greeting, setGreeting] = useState('Warm wishes')
+function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hide: () => void }) {
+  const [preference, prefer] = useState(r.preference ?? motifs[0])
+  const [editing, edit] = useState(false)
+  const [lock, confirm] = useState(false)
+  const panel = useRef<HTMLDivElement>(null)
+  const previous = useRef<string | undefined>(undefined)
   const act = (type: string, extra = {}) => update({ type, id: r.id, revision: r.revision, ...extra })
+  const open = r.recipient ? 'reveal' : r.postcard ? 'inbox' : undefined
+  useEffect(() => {
+    if (open) panel.current?.querySelector<HTMLButtonElement>('[data-hide], [data-assignment] button')?.focus()
+    else if (previous.current && document.hasFocus())
+      panel.current?.querySelector<HTMLButtonElement>(`[data-open=${previous.current}]`)?.focus()
+    previous.current = open
+  }, [open])
   if (r.state !== 'Approved') return null
-  if (r.status === 'Complete') return <p>Exchange complete</p>
-  if (r.status === 'Paused' || r.status === 'Hold') return <p>Exchange on hold. Sending is disabled.</p>
+  if (r.status === 'Complete') return (
+    <div className="mail-note">
+      <RobinStamp/>
+      <h3>Exchange complete</h3>
+      <p>Every postcard has arrived and everyone has acknowledged theirs.</p>
+    </div>
+  )
+  if (r.status === 'Paused' || r.status === 'Hold')
+    return <p className="mail-note" role="status">Exchange on hold. Sending is disabled.</p>
   if (r.status === 'Open' || r.status === 'Full')
-    return r.owner ? (
-      <Button disabled={r.count < 4} onClick={() => act('lock')}>
-        Lock postcard roster
-      </Button>
-    ) : (
-      <p>Waiting for the host to lock the roster.</p>
-    )
+    return r.owner ? <>
+      <p>{r.count < 4 ? 'You need at least 4 approved players.' : 'Close requests to let everyone choose a postcard style.'}</p>
+      <button className="wax" disabled={r.count < 4} onClick={() => confirm(true)}>Lock postcard roster</button>
+      {lock && <Confirm title="Close postcard requests?" cancelLabel="Go back" acceptLabel="Close requests"
+        cancel={() => confirm(false)} accept={() => { confirm(false); act('lock') }}>
+        <p>Keep {r.count} approved players. Any pending requests will be declined.</p>
+      </Confirm>}
+    </> : <p>Waiting for the host to lock the roster.</p>
   return (
-    <>
-      {r.status === 'Confirming' && (
+    <div className="mail-desk" ref={panel}>
+      {r.status === 'Confirming' &&
         <>
-          <h2>Choose a postcard style</h2>
-          <p>
-            {r.readyCount} of {r.count} ready
-          </p>
-          {r.ready && <strong>Ready</strong>}
-          <form
+          <div className="mail-heading">
+            <h3>{r.ready && !editing ? 'Ready' : 'Choose a postcard style'}</h3>
+            <span>{r.readyCount} of {r.count} ready</span>
+          </div>
+          {r.ready && !editing ? <>
+            <p>You chose {r.preference}. Your Secret Santa can see this preference after the draw.</p>
+            <button onClick={() => edit(true)}>Edit preference</button>
+          </> : <form
             onSubmit={(e) => {
               e.preventDefault()
               const f = new FormData(e.currentTarget)
-              act('ready', { preference: f.get('preference'), avoid: f.getAll('avoid') })
+              act('ready', { preference, avoid: f.getAll('avoid') })
+              edit(false)
             }}
           >
-            <Dropdown label="Preferred illustration" name="preference" defaultValue={r.preference} options={motifs}/>
+            <p>Which scene would you like to receive? This gives your Secret Santa a hint.</p>
+            <Postcard art={preference}/>
+            <Dropdown label="Preferred illustration" name="preference" value={preference} onChange={prefer} options={motifs}/>
             <details>
               <summary>Private exclusions</summary>
-              {r.peers?.map((a) => (
+              <p>You won’t send to or receive from anyone you select. Your choices stay private. You can leave this blank.</p>
+              <div className="mail-exclusions">
+              {r.peers?.filter(a => !a.hidden).map((a) => (
                 <label key={a.alias}>
                   <input
                     name="avoid"
@@ -120,52 +140,57 @@ function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
                   {a.alias}
                 </label>
               ))}
+              </div>
             </details>
-            <Button type="submit">Confirm preference</Button>
-          </form>
-          {r.owner && (
-            <Button disabled={r.readyCount !== r.count} onClick={() => act('draw')}>
+            <div className="row">
+              <button className="wax" type="submit">Confirm preference</button>
+              {editing && <button type="button" onClick={() => {
+                prefer(r.preference ?? motifs[0])
+                edit(false)
+              }}>Cancel changes</button>}
+            </div>
+          </form>}
+          {r.owner && <div className="mail-draw">
+            <p>{r.readyCount === r.count ? 'Everyone is ready. Drawing makes these choices final.' :
+              'Everyone needs to confirm before the draw.'}</p>
+            <button disabled={editing || !r.ready || r.readyCount !== r.count} onClick={() => act('draw')}>
               Draw postcard names
-            </Button>
-          )}
-        </>
-      )}
-      {r.status === 'Sending' && (
+            </button>
+          </div>}
+        </>}
+      {r.status === 'Sending' && r.version && (
         <>
-          <p>Draw {r.version}</p>
+          <p className="rail-sign">Draw {r.version}</p>
           {r.sent ? (
-            <strong>Postcard sent</strong>
+            <div className="mail-note" role="status">{!r.postcard && <RobinStamp/>}<h3>Postcard sent</h3><p>Your postcard is in their inbox.</p></div>
           ) : r.recipient ? (
-            <section>
-              <h2>For {r.recipient}</h2>
-              <p>Preferred illustration · {r.style}</p>
-              <Dropdown label="Illustration" value={art} onChange={setArt} options={motifs}/>
-              <Dropdown label="Greeting" value={greeting} onChange={setGreeting}
-                options={['Warm wishes', 'Happy holidays', 'Sending cheer']}/>
-              <Postcard art={art} greeting={greeting} />
-              <Button onClick={() => act('send', { art, greeting, version: r.version })}>
-                Send postcard
-              </Button>
-              <Button variant="secondary" onClick={() => update()}>
-                Hide assignment
-              </Button>
-            </section>
+            <Compose r={r} hide={hide}
+              send={(art, greeting) => act('send', { art, greeting, version: r.version })}/>
           ) : (
-            <Button onClick={() => act('reveal')}>Open assignment</Button>
+            <>
+              {r.version > 1 && <p>The draw changed. Open your current assignment before sending.</p>}
+              <button data-open="reveal" onClick={() => act('reveal')}>Open assignment</button>
+            </>
           )}
+          <div className="mail-incoming">
           {r.received ? (
-            <strong>Postcard received</strong>
+            <strong role="status">Postcard received</strong>
           ) : r.postcard ? (
-            <section>
-              <h2>From your Santa</h2>
+            <>
+              <div className="mail-heading">
+                <h3>From your Santa</h3>
+                <button data-hide onClick={hide}>Hide postcard</button>
+              </div>
               <Postcard {...r.postcard} />
-              <Button onClick={() => act('receive', { version: r.version })}>Acknowledge postcard</Button>
-            </section>
+              <p>Once you acknowledge this postcard, the illustration closes.</p>
+              <button className="wax" onClick={() => act('receive', { version: r.version })}>Acknowledge postcard</button>
+            </>
           ) : r.arrived ? (
-            <Button onClick={() => act('inbox')}>Read postcard</Button>
+            <button className="wax" data-open="inbox" onClick={() => act('inbox')}>Read postcard</button>
           ) : (
             <p>Waiting for your postcard</p>
           )}
+          </div>
         </>
       )}
       <details>
@@ -175,7 +200,7 @@ function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
           Confirm departure
         </Button>
       </details>
-    </>
+    </div>
   )
 }
 function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
@@ -256,27 +281,41 @@ function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
     </>
   )
 }
+const sealed = ({ recipient, style, postcard, ...other }: Card) => other
+
 export function Directory({ token, profile }: { token: string; profile: string }) {
   const generation = useRef(0)
+  const reveal = useRef(false)
+  const heading = useRef<HTMLHeadingElement>(null)
   const [cards, setCards] = useState<Card[]>([])
   const [busy, setBusy] = useState(true)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('All')
   const [detail, select] = useState(location.hash.slice(1))
+  function hide() {
+    reveal.current = false
+    setCards(current => current.map(sealed))
+  }
   useEffect(() => {
     const changed = () => {
       select(location.hash.slice(1))
       void update()
+      heading.current?.focus()
+      window.scrollTo(0, 0)
     }
-    function hide() {
-      generation.current++
-      setCards((current) => current.map(({ recipient, style, postcard, ...other }) => other))
+    function escape(e: KeyboardEvent) {
+      if (e.key === 'Escape' && !e.defaultPrevented && !document.querySelector('dialog[open]')) hide()
     }
+    window.addEventListener('keydown', escape)
+    document.addEventListener('visibilitychange', hide)
     window.addEventListener('blur', hide)
     window.addEventListener('pagehide', hide)
     window.addEventListener('hashchange', changed)
     void update()
     return () => {
+      generation.current++
+      window.removeEventListener('keydown', escape)
+      document.removeEventListener('visibilitychange', hide)
       window.removeEventListener('blur', hide)
       window.removeEventListener('pagehide', hide)
       window.removeEventListener('hashchange', changed)
@@ -284,6 +323,8 @@ export function Directory({ token, profile }: { token: string; profile: string }
   }, [])
   async function update(body?: object) {
     const request = ++generation.current
+    hide()
+    reveal.current = !!body && 'type' in body && (body.type === 'reveal' || body.type === 'inbox')
     setBusy(true)
     setError('')
     try {
@@ -298,6 +339,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
       })
       if (!res.ok) {
         const problem = await res.json()
+        if (request !== generation.current) return
         setError(
           problem.error?.code === 'INFEASIBLE'
             ? 'The draw cannot protect everyone. Review preferences or exclusions before trying again.'
@@ -307,14 +349,14 @@ export function Directory({ token, profile }: { token: string; profile: string }
         return
       }
       const data: Card[] = await res.json()
-      if (request !== generation.current || document.hidden)
-        setCards(data.map(({ recipient, style, postcard, ...r }) => r))
-      else setCards(data)
+      if (request !== generation.current) return
+      setCards(reveal.current && !document.hidden ? data : data.map(sealed))
     } catch {
+      if (request !== generation.current) return
       setCards([])
       setError('Could not reach the exchange. Please retry.')
     } finally {
-      setBusy(false)
+      if (request === generation.current) setBusy(false)
     }
   }
   const inbox = detail === 'inbox'
@@ -330,43 +372,26 @@ export function Directory({ token, profile }: { token: string; profile: string }
         letters: home + '#letters', profile: home + '#profile' } : { discover: home + '?discover' }}
       account={
           <Dropdown label="Playing as" value={profile} options={Object.entries(names)} disabled={busy}
-            onChange={player => location.assign('/play/' + player + '?discover' + location.hash)}/>
+            onChange={player => {
+              hide()
+              location.assign('/play/' + player + '?discover' + location.hash)
+            }}/>
       }
     >
       <div className="exchange-layout directory">
-        <div className="side">
-          <h2>Postcard club</h2>
-          <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
-          <p>Local pilot · Test accounts only. The host reviews requests. Rooms need 4–12 players.</p>
-          {!detail && profile === '0' && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                const theme = new FormData(e.currentTarget).get('theme')
-                setFilter('All')
-                void update({ type: 'list', theme })
-              }}
-            >
-              <Dropdown label="Room theme" name="theme" options={Object.entries(titles)} disabled={busy}/>
-              <p>Requests close in two days. After locking, finish within seven days of that deadline.</p>
-              <Button disabled={busy} type="submit">
-                List a postcard room
-              </Button>
-            </form>
-          )}
-        </div>
       <div className="paper">
         <fieldset disabled={busy}>
-          <a href="#inbox">Postcard inbox</a>
-          <h1>{inbox ? 'Postcard inbox' : detail ? 'Room details' : 'Discover'}</h1>
-          {detail ? (
-            <a href={'/play/' + profile + '?discover'}>All rooms</a>
-          ) : (
+          <div className="mail-tools">
+            {detail && <a href={'/play/' + profile + '?discover'}>All rooms</a>}
+            {!inbox && <a href="#inbox">Postcard inbox</a>}
+            <button onClick={() => update()}>Refresh</button>
+          </div>
+          <h1 tabIndex={-1} ref={heading} className={detail && !inbox ? 'mail-title' : undefined}>
+            {inbox ? 'Postcard inbox' : detail ? 'Room details' : 'Discover'}
+          </h1>
+          {!detail && (
             <Dropdown label="Interest" value={filter} onChange={setFilter} options={['All', ...Object.keys(titles)]}/>
           )}
-          <Button variant="secondary" onClick={() => update()}>
-            Refresh
-          </Button>
           {error && <p role="alert">{error}</p>}
           {busy ? (
             <p role="status">Updating…</p>
@@ -374,8 +399,8 @@ export function Directory({ token, profile }: { token: string; profile: string }
             <p>{inbox ? 'No postcards yet.' : detail ? 'Room unavailable' : 'No rooms found'}</p>
           ) : null}
           {visible.map((r) => (
-            <section className="ticket" key={r.id}>
-              {(!detail || r.status === 'Open' || r.status === 'Full') && <Poster theme={r.theme.toLowerCase()} />}
+            <section className={`ticket${inbox ? ' mail-envelope' : ''}`} key={r.id}>
+              {inbox ? <RobinStamp/> : (!detail || r.status === 'Open' || r.status === 'Full') && <Poster theme={r.theme.toLowerCase()} />}
               <p className="kicker">
                 {r.theme} · {r.status} · {r.count}/12
               </p>
@@ -390,14 +415,15 @@ export function Directory({ token, profile }: { token: string; profile: string }
                   {titles[r.theme]}
                 </Button>
               )}
-              {inbox && <p>{r.received ? 'Received' : 'Ready to read'}</p>}
-              <p>₹0 · In-app postcards only</p>
-              <p>
-                Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST
-              </p>
+              {inbox && <p>{r.received ? 'Received' : r.status === 'Sending' ? 'Ready to read' : 'On hold'}</p>}
+              {!inbox && <p>₹0 · In-app postcards only</p>}
+              {!inbox && ['Open','Full'].includes(r.status) && <p>
+                Request by {new Date(r.deadline).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',
+                  dateStyle: 'medium', timeStyle: 'short' })} IST
+              </p>}
               {detail && !inbox && (
                 <>
-                  <Play r={r} update={update} />
+                  <Play key={r.revision} r={r} update={update} hide={hide} />
                   <Safety r={r} update={update} />
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}
@@ -457,6 +483,28 @@ export function Directory({ token, profile }: { token: string; profile: string }
           ))}
         </fieldset>
       </div>
+        <aside className="side">
+          <PostOffice/>
+          <h2>Postcard club</h2>
+          <p>Send one illustrated greeting inside Sledge. No spending, addresses or contact sharing.</p>
+          <p>Local pilot · Test accounts only. The host reviews requests. Rooms need 4–12 players.</p>
+          {!detail && profile === '0' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                const theme = new FormData(e.currentTarget).get('theme')
+                setFilter('All')
+                void update({ type: 'list', theme })
+              }}
+            >
+              <Dropdown label="Room theme" name="theme" options={Object.entries(titles)} disabled={busy}/>
+              <p>Requests close in two days. After locking, finish within seven days of that deadline.</p>
+              <Button disabled={busy} type="submit">
+                List a postcard room
+              </Button>
+            </form>
+          )}
+        </aside>
       </div>
     </StationShell>
   )

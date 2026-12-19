@@ -38,7 +38,7 @@ function Terms({ terms }: { terms: CreateRoomTerms | InviteOffer }) {
 }
 
 // The gnome, lamp and post box share one printing plate on both sides of an invitation.
-function PostOffice() {
+export function PostOffice() {
   return (
     <svg className="post-office" viewBox="0 0 340 285" aria-hidden="true">
       <circle cx="174" cy="135" r="118" fill="#235355"/>
