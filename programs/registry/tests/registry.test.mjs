@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { AccountRole as role, appendTransactionMessageInstructions, compileTransaction,
+import { checkRegistryReceipt } from '../reader.mjs'
+import { createSolanaRpcFromTransport, AccountRole as role, appendTransactionMessageInstructions, compileTransaction,
   getBase64EncodedWireTransaction, setTransactionMessageLifetimeUsingBlockhash,
   createTransactionMessage, getAddressEncoder, getProgramDerivedAddress, setTransactionMessageFeePayer,
 } from '@solana/kit'
@@ -313,4 +314,51 @@ test('V13 local validator simulates the full sequence and rejects a subsequent w
   const rejected = await simulate([...sequence, late], addresses)
   assert.equal(rejected.err?.InstructionError?.[0], 3, JSON.stringify(rejected.logs))
   assert.ok(rejected.accounts.every(account => account === null))
+})
+
+// V15 uses actual unsigned simulation output as a fixture for the independent
+// reader. The slots are synthetic. No simulation establishes cluster finality.
+function rehearsalRpc(accounts, addresses, slot) {
+  return createSolanaRpcFromTransport(async ({ payload }) => {
+    assert.equal(payload.method, 'getMultipleAccounts')
+    assert.deepEqual(payload.params[0], addresses)
+    return { id: payload.id, jsonrpc: '2.0', result: { context: { slot }, value: accounts } }
+  })
+}
+
+test('V15 independently verifies both simulated checkpoints and fences stale or conflicting receipts', async () => {
+  const pins = { head, handle: handle.toString('hex') }
+  const v1 = { version: 1, root: root1.toString('hex'), record: first }
+  const v2 = { version: 2, root: root2.toString('hex'), record: second }
+  const firstPins = { ...pins, version: 1, root: v1.root, minContextSlot: 1n }
+  const nextPins = { ...pins, version: 2, root: v2.root, minContextSlot: 2n }
+  const initial = await simulate([initIx()], [head, first])
+  assert.equal(initial.err, null)
+  const one = rehearsalRpc(initial.accounts, [head, first], 1)
+  assert.equal((await checkRegistryReceipt(one, firstPins, v1)).current, true)
+
+  // Each unsigned simulation starts from the same empty ledger.
+  const addresses = [head, first, second]
+  const steps = [initIx(), advance()]
+  const next = await simulate(steps, addresses)
+  assert.equal(next.err, null)
+  assert.deepEqual(next.accounts[1], initial.accounts[1])
+  const two = rehearsalRpc(next.accounts, addresses, 2)
+  assert.equal((await checkRegistryReceipt(two, nextPins, v1)).current, false)
+  assert.equal((await checkRegistryReceipt(two, nextPins, v2)).current, true)
+
+  const conflict = await simulate([initIx(), advance({ root: alternative })], addresses)
+  assert.equal(conflict.err, null)
+  await assert.rejects(checkRegistryReceipt(rehearsalRpc(conflict.accounts, addresses, 2), nextPins, v2),
+    /registry checkpoint/)
+  const duplicate = await simulate([...steps, advance()], addresses)
+  assert.equal(duplicate.err?.InstructionError?.[0], 2)
+  assert.ok(duplicate.accounts.every(a => a === null))
+
+  // Retry the read, never replay a write or accept the old snapshot on outage.
+  const offline = { getMultipleAccounts: () => ({ send: async () => { throw Error('offline') } }) }
+  await assert.rejects(checkRegistryReceipt(offline, nextPins, v2), /offline/)
+  await assert.rejects(checkRegistryReceipt(rehearsalRpc(next.accounts, addresses, 1), nextPins, v2),
+    /registry snapshot slot/)
+  assert.equal((await checkRegistryReceipt(two, nextPins, v2)).current, true)
 })

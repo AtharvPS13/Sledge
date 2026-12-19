@@ -65,3 +65,33 @@ provider is honest or the draw was fair. No running app imports the reader.
 
 After the isolated install, run `node --test tests/reader.test.mjs` from this
 directory for the reader alone. The regular registry command includes these tests.
+
+## V15 rehearsal and fallback
+
+[Decision for #169](https://github.com/LightCreator1007/Sledge/issues/169#issuecomment-7865859390)
+on 19 December 2026 — AtharvPS13 / D3 authorized the loopback rehearsal only.
+The live decision is **no-go**. Budget is zero. There is no cluster deployment,
+signing, broadcast, upgrade, wallet or change to release admission.
+
+1. Run `bash programs/registry/test.sh`. The V15 test simulates initialization
+   and then initialization plus advance from an empty ledger. It feeds the
+   returned account bytes to the independent reader with synthetic slots.
+   Verify v1 at its checkpoint, v2 at the next and v1 as history only at v2.
+   This does not establish public chain finality.
+2. A competing root must fail the pinned checkpoint. A duplicate write must
+   fail without partial accounts. An unavailable or stale read must keep the
+   room pending. Retry only the independent read against the same checkpoint.
+   Do not promote an ambiguous result or send a replacement transaction.
+3. Keep registry admission off. The current API rejects registry mode.
+   With [local dependencies](../../infra/local/README.md) and DynamoDB Local
+   running, use `node --test --test-name-pattern=V15 services/api/rooms/anchor.test.ts`
+   from the root. The B8 test uses the supported Memo mode with an unresolved
+   synthetic job to exercise the pending fence. A distinct server-only room
+   can draw and open. Check that the original cannot open or issue receipts
+   and that its entire stored state and publication job remain unchanged.
+
+Keep evidence to test names, pass counts, commit and CI links. Never copy account
+payloads, identities, private assignments or signer material into the handoff.
+A later Devnet exercise requires a fresh decision naming the operator, program,
+cluster, spending cap, stop conditions and separate permissions for deployment,
+signing and broadcast. Never use mainnet or change a pending room's receipt mode.
