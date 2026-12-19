@@ -186,3 +186,7 @@ li {
   align-items: center;
   cursor: pointer;
 }
+/* Switch text and surface together so the busy state never fades through low contrast. */
+.directory .prompt-board button {
+  transition-property: transform;
+}
