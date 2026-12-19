@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.devnet.solana.com; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#132d59">
+  <title>Draw receipts · Sledge Station</title>
+  <link rel="stylesheet" href="/receipts.css">
+  <script type="module" src="/reader.js"></script>
+</head>
+<body class="receipts">
+  <header>
+    <span translate="no"><svg viewBox="0 0 88 62" aria-hidden="true" fill="currentColor">
+        <path class="north-star" d="M44 0Q46 16 59 18Q46 20 44 34Q42 20 29 18Q42 16 44 0"/>
+        <path d="M5 20Q23 26 38 35Q53 43 72 20Q68 39 56 44H28L16 28H9ZM2 30h10l4 5H7zm7 9h10l4 5h-9z"/>
+        <path fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" d="M15 53h45c30 0 28-26 17-20q-4 3-1 6M32 44v8m21-8v8"/>
+      </svg>Sledge</span>
+    <a href="/">Back to Home</a>
+  </header>
+  <main>
+    <small>Alpine Express &nbsp; ✦ &nbsp; Public demo</small>
+    <h1>Draw receipts</h1>
+    <p>When someone leaves a gift exchange, we repair the draw. This public example uses a sample exchange to show how the two receipts fit together.</p>
+    <button id="verify" hidden>Check on Devnet</button>
+    <p id="status" role="status">Read both public transactions on Solana Devnet. You won’t need a wallet.</p>
+    <ol>
+      <li>
+        <h2>Original draw</h2>
+        <a data-tx href="https://explorer.solana.com/tx/3c36bsggfR3eRFWHeU4fJ4UV3FTThPn61VTHi8W6AVrFHo14xMZ9eebGGyAw1AYFx88zFgYBDjdaVEVG4LTKMptR?cluster=devnet" target="_blank" rel="noopener noreferrer" aria-label="View draw in Solana Explorer">Explorer ↗</a>
+        <span>Slot 534878982</span>
+        <code></code>
+      </li>
+      <li>
+        <h2>Repair</h2>
+        <a data-tx href="https://explorer.solana.com/tx/ZZzWLERo8kP5WFqyjoscmUJe3txCxVh2QHAvd6QKnAfMLGT1eomasAkzLKw1uc4eEUGwUcDqBUG5eRkfWE583P9?cluster=devnet" target="_blank" rel="noopener noreferrer" aria-label="View repair in Solana Explorer">Explorer ↗</a>
+        <span>Slot 534879076</span>
+        <code></code>
+        <code></code>
+      </li>
+    </ol>
+  </main>
+</body>
+</html>
