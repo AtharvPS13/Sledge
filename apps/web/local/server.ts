@@ -73,7 +73,7 @@ export async function start(port: number, options?: { reviewers?: string[] }) {
     res.setHeader('Referrer-Policy', 'no-referrer')
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'",
+      "default-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'",
     )
     try {
       if (

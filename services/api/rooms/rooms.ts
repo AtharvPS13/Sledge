@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from 'node:crypto';
 import { DynamoDBClient, TransactionCanceledException, TransactionConflictException, GetItemCommand, TransactGetItemsCommand, TransactWriteItemsCommand, type AttributeValue } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
-import { roomResponse, pins as pinsSchema, type Pins, type RoomVM } from '../../../packages/contracts/index.ts';
+import { roomResponse, roomTitle, pins as pinsSchema, type Pins, type RoomVM } from '../../../packages/contracts/index.ts';
 import type { PublicJob, Witness } from '../../../packages/verification/index.ts';
 import type { Principal } from '../auth/principal.ts';
 
@@ -15,7 +15,7 @@ export const roomKey = (rid: string) => key('R#' + rid, 'STATE');
 const ledgerKey = (p: Principal, k: string) => key('U#' + p.subject, 'CMD#CREATE#' + k);
 const time = z.iso.datetime({ offset: true }).transform(s => new Date(s).toISOString());
 const termsSchema = z.strictObject({
-  title: z.string().trim().min(1).max(60),
+  title: roomTitle,
   budgetINR: z.int().min(0).max(100000),
   joinBy: time, sendBy: time, openAt: time, plays: z.boolean(),
   giftMode: z.enum(['bought', 'handmade', 'digital', 'either']),

@@ -240,7 +240,19 @@ async function customizePass(p) {
   await see(p, 'Use up to 32 characters.')
   assert.equal(await name.inputValue(), '星'.repeat(33))
   assert.ok(await editor.getByRole('radio', { name: 'Winter elf' }).isChecked())
+  for (const draft of ['<Mira>', 'Mira()']) {
+    await name.fill(draft)
+    const printed = editor.locator('.pass-print bdi')
+    assert.equal(await printed.textContent(), draft)
+    assert.equal(await printed.locator('*').count(), 0)
+    await name.press('Enter')
+    await see(p, 'Use letters, numbers or emoji. Hyphens and apostrophes are welcome.')
+    assert.equal(await name.inputValue(), draft)
+    assert.ok(await name.evaluate(el => el === document.activeElement && el.getAttribute('aria-invalid') === 'true'))
+  }
+  await evidence(p, 'passenger-name-error')
   await name.fill(passenger)
+  assert.equal(await name.getAttribute('aria-invalid'), 'false')
   await evidence(p, 'passenger')
   await click(p, 'Save pass')
   await p.getByRole('button', { name: `Passenger pass: ${passenger}` }).waitFor()
@@ -696,7 +708,7 @@ async function inviteFirst(host) {
   await guest.getByLabel('Display name').fill('asha@example.test')
   await guest.getByRole('checkbox').check()
   await click(guest, 'Join room')
-  await see(guest, 'Use a name without links or contact details.')
+  await see(guest, 'Use letters, numbers or emoji. Leave out links and contact details.')
   return guest
 }
 

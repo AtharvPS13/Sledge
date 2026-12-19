@@ -12,6 +12,12 @@ dist/
 !.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.jks
+*.credentials.json
+credentials.json
+apps/web/site/settings.json
 *.keypair.json
 keypair.json
 id.json

@@ -1,7 +1,7 @@
 // Build production entry points from an explicit allowlist. The gallery and local
 // probe have their own commands and must never feed a release artifact.
 import { createRequire, isBuiltin } from 'node:module';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { resolve, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -59,6 +59,20 @@ export function checkReleaseEnvironment(env) {
     /^AWS_ENDPOINT_URL(?:_|$)/.test(name))) {
     throw new Error('Local configuration is forbidden in release builds');
   }
+  if (Object.keys(env).some(name => name.startsWith('VITE_'))) {
+    throw new Error('Browser environment overrides are forbidden in release builds');
+  }
+}
+
+// Reject literal assignments before writing any output. Never include matching content in diagnostics.
+export function checkReleaseText(text) {
+  const credential = /^(?:client_?secret|(?:aws_?)?secret_?access_?key|(?:email_?mac|private|signing|api|rpc)_?key|password|(?:access|refresh|id|api)_?token)$/i;
+  // A quoted field in a conditional expression is not an object property.
+  const literals = text.matchAll(/(?:\b(\w+)\s*=|[{,]\s*["']?(\w+)["']?\s*:)\s*["'`][^"'`\r\n]/g);
+  if (/-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----/.test(text) ||
+      literals.some(([, variable, property]) => credential.test(variable ?? property))) {
+    throw new Error('Embedded credentials are forbidden in release files');
+  }
 }
 
 export function checkReleaseGraph(meta) {
@@ -81,6 +95,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   checkReleaseEnvironment(env);
   const { build } = createRequire(new URL('../services/api/rooms/package.json', import.meta.url))('esbuild');
   const results = [];
+  const sources = new Set();
   for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
     const result = await build({
       absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
@@ -89,12 +104,42 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
       outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
     });
     checkReleaseGraph(result.metafile);
+    for (const path of Object.keys(result.metafile.inputs)) {
+      if (productionSources.has(path)) sources.add(path);
+    }
     results.push(...result.outputFiles);
   }
+  // Check reviewed source as well as the emitted code: bundling removes unused assignments.
+  for (const path of sources) checkReleaseText(await readFile(resolve(root, path), 'utf8'));
   if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'letters.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
+  }
+  if (!lambdaOnly) {
+    const site = resolve(dest, 'site');
+    const allowed = new Set(results.map(file => file.path));
+    // Resolve imports at build time so accessibility tools can use the real sheets under strict CSP.
+    const styles = await build({
+      absWorkingDir: resolve(root, 'apps/web/site'), entryPoints: ['site.css'], bundle: true,
+      write: false, metafile: true, external: ['*.svg', '*.woff2'], outfile: resolve(site, 'site.css'),
+    });
+    const approved = path => allowed.has(resolve(site, path)) && dirname(resolve(site, path)) === site;
+    for (const [name, sheet] of Object.entries(styles.metafile.inputs)) {
+      if (!approved(name) || sheet.imports.some(ref => !approved(ref.path))) {
+        throw new Error('Unreviewed website stylesheet input');
+      }
+    }
+    results.find(file => file.path === resolve(site, 'site.css')).contents = styles.outputFiles[0].contents;
+    await mkdir(site, { recursive: true });
+    const previous = await readdir(site, { withFileTypes: true });
+    if (previous.some(file => !file.isFile() || !allowed.has(resolve(site, file.name)))) {
+      throw new Error('Use a clean website output directory. Keep runtime settings separate.');
+    }
+  }
+  const decoder = new TextDecoder();
+  for (const file of results) {
+    if (!file.path.endsWith('.woff2')) checkReleaseText(decoder.decode(file.contents));
   }
   for (const file of results) {
     await mkdir(dirname(file.path), { recursive: true });

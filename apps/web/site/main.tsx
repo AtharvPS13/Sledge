@@ -2,6 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { useState } from 'react'
 import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
+import { endpoints } from '../../../services/api/auth/config.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, privateLetter, type View } from '../controller.ts'
 import { privateScreens, roomHandlesError } from './private.tsx'
@@ -42,13 +43,22 @@ async function settings() {
   }).catch(() => null)
   if (!response) return null
   if (!response.ok || location.protocol !== 'https:') throw Error()
-  const { apiOrigin, userPoolId, clientId, hostedOrigin } = await response.json()
+  const config = await response.json()
+  const { apiOrigin, userPoolId, clientId, hostedOrigin } = config
   if (
-    typeof apiOrigin !== 'string' ||
+    Object.keys(config).length !== 4 ||
+    [apiOrigin, userPoolId, clientId, hostedOrigin].some(value => typeof value !== 'string') ||
     !apiOrigin.startsWith('https://') ||
-    new URL(apiOrigin).origin !== apiOrigin
+    new URL(apiOrigin).origin !== apiOrigin ||
+    /[*,;]/.test(apiOrigin + hostedOrigin)
   )
     throw Error()
+  const { issuer, origin } = endpoints({ userPoolId, clientId, hostedOrigin })
+  // Narrow the document policy before sign-in or any authenticated request.
+  const policy = document.createElement('meta')
+  policy.httpEquiv = 'Content-Security-Policy'
+  policy.content = `connect-src 'self' ${apiOrigin} ${origin} ${new URL(issuer).origin}`
+  document.head.append(policy)
   const auth = createBrowserAuth(
     {
       userPoolId,

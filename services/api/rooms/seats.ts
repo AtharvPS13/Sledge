@@ -1,19 +1,15 @@
 import { randomBytes, createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { ConditionalCheckFailedException, DynamoDBClient, UpdateItemCommand, type TransactWriteItem } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
+import { inviteAlias, inviteEmail, inviteToken, roomId as safeId, wishIdea } from '../../../packages/contracts/index.ts';
 import type { Principal } from '../auth/principal.ts';
 import { createRoomCommands } from './commands.ts';
 import { id, key, num, RoomError, str, type RoomState } from './rooms.ts';
 
 export type VerifiedPrincipal = Principal & { email: string };
 const DAY = 86_400_000, WINDOW = 600_000;
-const safeId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
-const inviteToken = z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/);
-const email = z.string().trim().toLowerCase().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
-const plain = (max: number) => z.string().trim().min(1).max(max)
-  .refine(s => !/[<>\u0000-\u001f]|(?:https?:\/\/|www\.|\S+@\S+)|(?:\d[\s().+-]*){7,}/i.test(s));
-const joinBody = z.strictObject({ token: inviteToken, alias: plain(32), termsDigest: z.string().length(43), consent: z.literal(true) });
-const cardBody = z.strictObject({ rosterEpoch: z.int().nonnegative(), wish: z.array(plain(100)).max(3),
+const joinBody = z.strictObject({ token: inviteToken, alias: inviteAlias, termsDigest: z.string().length(43), consent: z.literal(true) });
+const cardBody = z.strictObject({ rosterEpoch: z.int().nonnegative(), wish: z.array(wishIdea).max(3),
   avoidSeatIds: z.array(safeId).max(11).refine(v => new Set(v).size === v.length) });
 const readyBody = z.strictObject({ rosterEpoch: z.int().nonnegative(), consent: z.literal(true) });
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
@@ -45,7 +41,7 @@ export function createSeatService(client: DynamoDBClient, TableName: string,
   const clock = options.clock ?? Date.now;
   // Room-bound MAC prevents cross-room equality correlation.
   const mac = (rid: string, address: string) => createHmac('sha256', secret)
-    .update(JSON.stringify([rid, parse(email, address)])).digest('base64url');
+    .update(JSON.stringify([rid, parse(inviteEmail, address)])).digest('base64url');
   const { command, load, get } = createRoomCommands(client, TableName, clock);
   async function rate(p: Principal, now: number) {
     const bucket = Math.floor(now / WINDOW);
@@ -77,7 +73,7 @@ export function createSeatService(client: DynamoDBClient, TableName: string,
 
   return {
     async createInvite(p: Principal, rid: string, commandKey: string, revision: number, input: unknown) {
-      const { email: address } = parse(z.strictObject({ email }), input);
+      const { email: address } = parse(z.strictObject({ email: inviteEmail }), input);
       const emailMac = mac(rid, address);
       const result = await command(p, rid, commandKey, revision, 'invite', { emailMac }, async (state, now) => {
         owner(state, p, now); open(state, now);
