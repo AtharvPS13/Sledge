@@ -54,7 +54,7 @@ Replace the entire rendered view on each callback. An absent letter means immedi
 | Hide or refresh | `hide()` or `refresh()` |
 | Observe a newer revision | `revision(number)` |
 
-Use the revision of the view that prompted the action. Save any edited draft before confirming readiness and use the refreshed revision. A changed revision requires another deliberate action. Room writes use a fresh UUID and quoted revision. An explicit server `RETRY` permits one retry with the same key except for open and private progress commands.
+Use the revision of the view that prompted the action. Save any edited draft before confirming readiness and use the refreshed revision. A changed revision requires another deliberate action. Room writes use a fresh UUID and quoted revision. Never automatically repeat an open, draw, gift update, delivery confirmation or close.
 
 Only focused status reads run on a timer. A new revision triggers a full room read. An open response stays private until a second room read confirms the same seat, revision and active version. Anchored letters start in `checking` with only hide/check actions. C9 owns proof results and C8 connects the screens and authenticated sessions.
 
@@ -66,8 +66,11 @@ Use the current render callback values. Disable actions while busy and replace t
 | --- | --- |
 | Acknowledge, protect, mark bought or sent | Pass `act({ type, revision, version, assignmentId })` with `ack`, `reserve`, `bought` or `sent` from the current letter’s allowed actions. |
 | Confirm arrival | Use `act({ type: 'received', revision, version, incomingRef })` with the receiver’s `room.incoming`. A playing host in player mode first requests `act({ type: 'checkIncoming', revision })`. |
+| End an unfinished exchange | Only an authorized host with `view.canClose` can confirm `act({ type: 'close', revision, confirmIncomplete: true })`. This preserves protected gifts and ends access to letters. |
 | Withdraw | Ask explicitly about off-platform purchases and confirm the consequences. Use `act({ type: 'leave', revision, confirm: true, untrackedPurchase })`. All three `withdrawn` values (`left`, `pending`, `hold`) end room access, even while repairs continue. |
 | Report | Use `act({ type: 'report', revision, target, reason })`. Select `room`, `letter` or `incoming`. The controller takes the reference from the view. Show the returned `caseId` even if the room refresh needs a retry. |
+
+After reservation, only handmade gifts may skip the purchase step, and only if the current letter permits sending. A receiver can confirm an incoming gift before opening their own letter. The last receipt closes a complete room. Only a closed response with `closeReason: "complete"` earns the Christmas morning scene. Older replies without that field stay neutral. No additional gift history is stored.
 
 For account deletion, finish C4 fresh login first. The backend checks authentication age. Call `const remove = room.prepareDeletion()` to clear the room and bind the confirmation to this session. After the user answers the purchase question and confirms deletion, call `await remove({ confirm: true, untrackedPurchase })` once. Reconfirm after a session change or focus loss. On `cleanupPending`, sign out through C4 and explain that access is disabled and cleanup is pending. Never claim that provider or backup deletion finished.
 

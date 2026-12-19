@@ -92,6 +92,7 @@ export function project(state: RoomState, subject: string, now: number) {
     activeVersion: state.activeVersion, budgetINR: t.budgetINR, joinBy: t.joinBy, sendBy: t.sendBy,
     openAt: t.openAt, giftMode: t.giftMode, mode: t.settlement,
     ...(state.phase === 'confirming' && state.confirmBy ? { confirmBy: state.confirmBy } : {}),
+    ...(state.phase === 'closed' && state.closeReason ? { closeReason: state.closeReason } : {}),
     ...(state.pins ? { pins: state.pins } : {}),
     summary: { active: active.length, ready: active.filter(ready).length },
     self: { seat: self?.seat ?? null, ready: !!self && ready(self),
@@ -102,13 +103,16 @@ export function project(state: RoomState, subject: string, now: number) {
   const data = host ? {
     ...common, role: self ? 'playing-host' : 'non-playing-host',
     can: state.phase === 'open' ? ['createInvite','revokeInvite','freeze','close','leave','report']
-      : state.phase === 'confirming' ? ['draw','close','leave','report'] : ['close','report','leave'],
+      : state.phase === 'confirming' ? ['draw','close','leave','report']
+      : state.phase === 'closed' ? ['report']
+      : state.phase === 'active' || state.phase === 'hold' ? ['close','report','leave'] : ['report','leave'],
     ...(preDraw ? { readiness: active.map(s => ({ seat: s.seat, display: s.display, ready: ready(s) })) } : {}),
     ...(state.phase === 'open' ? { unusedInvites: (state.invites ?? []).filter(i => Date.parse(i.expiresAt) > now).map(i => ({ id: i.id, expiresAt: i.expiresAt })) } : {}),
   } : {
     ...common, role: 'participant',
     ...(incoming ? { incoming: { version: incoming.version, incomingRef: incoming.incomingRef } } : {}),
-    can: preDraw ? ['saveCard','ready','leave','report'] : state.phase === 'active' ? ['open','leave','report',...(incoming ? ['received'] : [])] : ['leave','report'],
+    can: preDraw ? ['saveCard','ready','leave','report'] : state.phase === 'closed' ? ['report']
+      : state.phase === 'active' ? ['open','leave','report',...(incoming ? ['received'] : [])] : ['leave','report'],
     ...(preDraw ? {
       roster: active.filter(s => s !== self).map(s => ({ seat: s.seat, display: s.display })),
       ownDraft: { wish: self!.wish, avoidSeatIds: self!.avoidSeatIds },

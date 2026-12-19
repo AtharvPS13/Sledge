@@ -69,6 +69,9 @@ const phases = {
   open: 'Invitations open', confirming: 'Confirming guests', pending: 'Drawing names',
   active: 'Draw ready', repairing: 'Draw under review', hold: 'On hold', closed: 'Closed', expired: 'Expired',
 }
+export function closedLabel(outcome?: 'complete' | 'incomplete') {
+  return outcome === 'complete' ? 'Complete' : outcome === 'incomplete' ? 'Closed early' : phases.closed
+}
 const date = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 export function Departures({ entry, select, resume, create, children }: {
@@ -115,12 +118,12 @@ export function Departures({ entry, select, resume, create, children }: {
             busy === 'preview' ? 'Checking invitation…' : 'Checking access…'}</p>
         ) : rooms?.length ? (
           <ul aria-label="My exchanges">
-            {rooms.map(({ id, title, role, phase, openAt }) => (
+            {rooms.map(({ id, title, role, phase, openAt, closeReason }) => (
               <li key={id}>
                 <button type="button" onClick={() => select(id)}>
                   <span>
                     <strong>{title}</strong>
-                    <small>{role === 'participant' ? 'Guest' : 'Host'} · {phases[phase]}
+                    <small>{role === 'participant' ? 'Guest' : 'Host'} · {phase === 'closed' ? closedLabel(closeReason) : phases[phase]}
                       {phase === 'active' && <> · <span>Gift day <time dateTime={openAt}>{date.format(new Date(openAt))}</time></span></>}
                     </small>
                   </span>

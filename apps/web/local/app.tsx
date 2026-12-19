@@ -1,7 +1,7 @@
 import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
-import { privateScreens } from '../site/private.tsx'
+import { privateScreens, roomHandlesError } from '../site/private.tsx'
 import { Profile, ReportReceipt } from '../site/Account.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
 import { useState } from 'react'
@@ -197,6 +197,7 @@ const { Room, Letters, Withdrawal } = privateScreens({
   read: () => view,
   isHost: () => host,
   Invitations,
+  home: () => location.assign('/play/' + profile),
   clearInvite: () => {
     pendingLink = undefined
   },
@@ -260,7 +261,7 @@ function Exchange({ busy }: { busy: boolean }) {
     <div className="exchange-layout">
       <div className="paper">
         <ReportReceipt view={view} retry={room.refresh}/>
-        {error && !view.caseId && !invited && !entry.retryPending && !(view.error && r && ['open','confirming'].includes(r.phase)) && (
+        {error && !view.caseId && !invited && !entry.retryPending && !roomHandlesError(view) && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
         {error && !view.caseId && !invited && id && !offer && !r && !entry.retryPending && (
@@ -299,7 +300,7 @@ function Exchange({ busy }: { busy: boolean }) {
         </fieldset>
       </div>
       <aside className="side">
-        {terms && !['open','confirming','active'].includes(terms.phase) && (
+        {terms && !['open','confirming','active','closed'].includes(terms.phase) && (
           <>
             <h2>Room terms</h2>
             <strong>₹{terms.budgetINR} including shipping</strong>

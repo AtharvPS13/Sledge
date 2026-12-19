@@ -13,7 +13,7 @@ import { initial } from '../../../packages/verification/vectors.ts'
 const files = new Map()
 for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
-for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'morning.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
@@ -178,7 +178,8 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
         room.serverTime = room.data.confirmBy
         return reply(room)
       }
-      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')) ||
+      if ((res.status === 404 && (path.endsWith('/preview') || path.endsWith('/me/incoming'))) ||
+          (res.status === 409 && path.endsWith('/join')) ||
           (res.status === 422 && path.endsWith('/draw')))
         expectedErrors.set(req.url(), res.status)
       return route.fulfill({
@@ -947,6 +948,139 @@ async function verifiedTicket() {
   await p.context().close()
 }
 
+async function legacyClosure() {
+  const room = { ...checking.room, phase: 'closed', can: ['report'] }
+  const p = await session(9, async (url, reply, req) => {
+    assert.equal(req.method(), 'GET')
+    if (url.pathname === '/v1/me/rooms') await reply({ data: [room], nextCursor: null })
+    else {
+      assert.equal(url.pathname, '/v1/rooms/' + room.id)
+      await reply({ data: room, activeVersion: room.activeVersion, revision: room.revision, serverTime: room.joinBy })
+    }
+    return true
+  }, undefined, false)
+  await see(p, 'Guest · Closed')
+  await click(p, 'Letters')
+  await see(p, 'Closed')
+  await p.getByRole('button', { name: /Snow Day Readers/ }).press('Enter')
+  await see(p, 'Exchange closed')
+  assert.doesNotMatch(await p.locator('main').textContent(), /complete|early|Merry Christmas|Open my letter/i)
+  assert.equal(await p.locator('.christmas-morning').count(), 0)
+  await p.context().close()
+}
+
+async function parcelJourney(players, issued) {
+  const [host, ...guests] = players
+  const button = (p, name) => p.getByRole('button', { name, exact: true })
+  const count = type => issued.filter(t => t === type).length
+  async function visit(p) {
+    await click(p, 'Home')
+    await p.getByText('Winter gift club', { exact: true }).click()
+    await button(p, 'Open my letter').waitFor()
+  }
+  async function receive(p, last = false) {
+    await button(p, 'Confirm delivery').press('Enter')
+    await p.getByRole('dialog', { name: 'Has your gift arrived?' }).waitFor()
+    assert.equal(await p.locator('[data-recipient]').count(), 0)
+    await p.keyboard.press('Escape')
+    assert.equal(await p.locator(':focus').innerText(), 'Confirm delivery')
+    const before = count('received')
+    await click(p, 'Confirm delivery')
+    await button(p, 'Yes, it’s here').press('Enter')
+    await see(p, last ? 'Exchange complete' : 'Delivery confirmed')
+    assert.equal(count('received'), before + 1)
+    assert.equal(await button(p, 'Confirm delivery').count(), 0)
+    assert.equal(await p.locator('.christmas-morning').count(), last ? 1 : 0)
+  }
+
+  await click(host, 'Check delivery')
+  await see(host, 'No delivery to confirm yet.')
+  await click(host, 'Open my letter')
+  await see(host, 'Your gift to send')
+  await button(host, 'Reserve gift').waitFor()
+  const receiver = guests[['Asha', 'Dev', 'Ira'].indexOf(await host.locator('[data-recipient]').innerText())]
+  assert.ok(receiver)
+  const opens = count('open')
+  assert.equal(count('reserve'), 0)
+  await evidence(host, 'before-reserving')
+  loseReply.add(host)
+  await button(host, 'Reserve gift').press('Enter')
+  await see(host, 'We couldn’t confirm your reservation. Reopen the letter to check before spending.')
+  assert.equal(count('reserve'), 1)
+  assert.equal(count('open'), opens)
+  assert.equal(await host.locator('[data-recipient]').count(), 0)
+  assert.doesNotMatch(await host.locator('main').innerText(), /You can order|Mark bought|Mark sent|Cocoa/)
+  await evidence(host, 'reservation-uncertain')
+  await click(host, 'Open my letter')
+  await see(host, 'Reserved. You can order this gift now.')
+  assert.equal(count('reserve'), 1)
+  assert.equal(await button(host, 'Mark sent').count(), 0)
+  assert.equal(await button(host, 'Reserve gift').count(), 0)
+  await evidence(host, 'reservation')
+  const gate = pauseRead(host)
+  await button(host, 'Mark bought').press('Enter')
+  await gate.arrived.promise
+  await see(host, 'Updating your gift…')
+  assert.equal(await button(host, 'Mark bought').count(), 0)
+  assert.equal(await button(host, 'Mark sent').count(), 0)
+  gate.resume.resolve()
+  await see(host, 'Gift bought')
+  assert.equal(count('bought'), 1)
+  assert.equal(await host.locator(':focus').innerText(), 'Mark sent')
+  await click(host, 'Mark sent')
+  await see(host, 'Gift sent')
+  assert.equal(await button(host, 'Mark sent').count(), 0)
+  assert.equal(count('sent'), 1)
+  await evidence(host, 'parcel-sent')
+  await click(host, 'Hide letter')
+  assert.equal(await host.getByText('Gift sent', { exact: true }).count(), 0)
+
+  // One participant receives a gift before opening or reserving their outgoing one.
+  await visit(receiver)
+  await button(receiver, 'Confirm delivery').waitFor()
+  assert.equal(await button(receiver, 'Close exchange').count(), 0)
+  assert.equal(await receiver.locator('[data-recipient]').count(), 0)
+  await evidence(receiver, 'incoming')
+  await receive(receiver)
+  assert.equal(count('reserve'), 1)
+  await evidence(receiver, 'delivery-confirmed')
+  for (const p of guests) {
+    await visit(p)
+    await click(p, 'Open my letter')
+    await click(p, 'Confirm recipient')
+    await click(p, 'Reserve gift')
+    await see(p, 'Reserved. You can order this gift now.')
+    assert.equal(await button(p, 'Mark sent').count(), 0)
+    await click(p, 'Mark bought')
+    await click(p, 'Mark sent')
+    await see(p, 'Gift sent')
+    await click(p, 'Hide letter')
+  }
+  for (const p of guests) {
+    await visit(p)
+    if (p !== receiver) await receive(p)
+    else assert.equal(await button(p, 'Confirm delivery').count(), 0)
+  }
+  assert.deepEqual(['reserve','bought','sent','received'].map(count), [4,4,4,3])
+  await visit(host)
+  assert.equal(await button(host, 'Confirm delivery').count(), 0)
+  await click(host, 'Check delivery')
+  await button(host, 'Confirm delivery').waitFor()
+  await receive(host, true)
+  assert.equal(await host.locator(':focus').innerText(), 'Exchange complete')
+  assert.doesNotMatch(await host.locator('main').textContent(), /Cocoa|Tea|Asha|Dev|Ira|incomingRef|assignmentId/)
+  assert.equal(await host.getByRole('button', { name: /Open my letter|Check delivery|Close exchange|Leave room/ }).count(), 0)
+  await evidence(host, 'christmas-morning')
+  await click(host, 'Back to departures')
+  await see(host, 'Host · Complete')
+  await click(host, 'Letters')
+  await see(host, 'Complete')
+  await host.getByText('Winter gift club', { exact: true }).click()
+  await see(host, 'Exchange complete')
+  await button(host, 'Report an issue').waitFor()
+  assert.equal(count('received'), 4)
+}
+
 async function stationLayout(p) {
   const original = p.viewportSize()
   for (const width of [320, 390, 768, 1440]) {
@@ -968,6 +1102,7 @@ async function stationLayout(p) {
   await p.setViewportSize(original)
 }
 try {
+  await legacyClosure()
   await receiptJourney()
   await verifiedTicket()
   await accountJourney()
@@ -1237,6 +1372,7 @@ try {
   await host.getByText('Winter gift club', { exact: true }).click()
   await host.getByRole('button', { name: 'Open my letter' }).waitFor()
   assert.equal(await host.getByText('Cocoa').count(), 0)
+  await parcelJourney(players, issued)
   await click(host, 'Create')
   await host.getByLabel('Organise without taking part').check()
   await choose(host, 'Gift type', 'Handmade')

@@ -3,6 +3,8 @@ import { flushSync } from 'react-dom'
 import { privateLetter, type View, type createController } from '../controller.ts'
 import type { EntryView } from '../entry.ts'
 import { cost, departure, modes, Timetable } from './Booking.tsx'
+import { Incoming, Outgoing } from './Parcel.tsx'
+import { closedLabel } from './Station.tsx'
 
 type Room = ReturnType<typeof createController>
 
@@ -36,11 +38,11 @@ export function LetterList({ entry, select, resume }: {
             <p>Once your host draws names, your room will appear here.</p>
           </> : !entry.busy && <p>Choose a room to check the latest draw. Your letter stays sealed until you open it.</p>}
         {!!letters?.length && <ul aria-label="Private letters">
-          {letters.map(({id, title, phase, activeVersion}) =>
+          {letters.map(({id, title, phase, activeVersion, closeReason}) =>
             <li key={id}>
               <button onClick={() => select(id)}>
                 <span><strong>{title}</strong><small>{phase === 'active' ? `Draw ${activeVersion}` :
-                  phase === 'closed' ? 'Closed' : phase === 'expired' ? 'Expired' : 'Shopping paused'}</small></span>
+                  phase === 'closed' ? closedLabel(closeReason) : phase === 'expired' ? 'Expired' : 'Shopping paused'}</small></span>
                 <svg viewBox="0 0 56 40" aria-hidden="true">
                   <path fill="#f8e0a8" stroke="#946339" d="M1 2h54v36H1z"/>
                   <path fill="#fff9e9" stroke="#946339" d="m1 2 27 23L55 2Z"/>
@@ -67,6 +69,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
   const heading = useRef<HTMLHeadingElement>(null)
   const control = useRef<HTMLButtonElement>(null)
   const ticket = useRef<HTMLDivElement>(null)
+  const updating = useRef(false)
   const revealed = privateLetter(view)
   useLayoutEffect(() => {
     if (!revealed) return
@@ -80,19 +83,29 @@ function Ticket({ view, room }: { view: View; room: Room }) {
   }, [room, revealed])
   useLayoutEffect(() => {
     if (letter && ticket.current?.classList.contains('first-read')) heading.current?.focus({ preventScroll: true })
-  }, [letter])
+    if (updating.current && !busy) {
+      updating.current = false
+      if (document.activeElement === document.body && document.hasFocus()) {
+        const next = ticket.current?.parentElement?.querySelector<HTMLButtonElement>('.parcel-dispatch button') ?? control.current
+        next?.focus()
+      }
+    }
+  }, [letter, busy])
   const mayOpen = current.role === 'participant' && current.can.includes('open')
   if (verification === 'mismatch') return <p role="alert">Receipt mismatch. Stop shopping.</p>
   if (!mayOpen) return <p role="status">Your letter is unavailable. Refresh to check your seat.</p>
   const checking = busy === 'check'
-  const progress = ['ack', 'reserve', 'bought', 'sent'] as const
-  const act = (type: typeof progress[number] | 'check') => {
+  const act = (type: 'ack' | 'reserve' | 'bought' | 'sent' | 'check') => {
+    updating.current = true
     ticket.current?.classList.remove('first-read')
     if (letter) void room.act({ type, revision, version: letter.version, assignmentId: letter.assignmentId })
   }
   return (
     <>
       {verification === 'historical' && <p role="alert">This receipt belongs to an earlier draw. Stop shopping and check your current letter.</p>}
+      {view.failedAction === 'reserve' && <p role="alert">We couldn’t confirm your reservation. Reopen the letter to check before spending.</p>}
+      {(view.failedAction === 'sent' || view.failedAction === 'bought' || view.failedAction === 'ack') &&
+        <p role="alert">We couldn’t confirm your update. Reopen your letter to check the latest gift status.</p>}
       <div className="gift-ticket" data-open={!!letter} ref={ticket}>
         <div className="ticket-paper">
           {letter && <div className="ticket-message" tabIndex={0} role="region" aria-label="Private letter">
@@ -125,10 +138,6 @@ function Ticket({ view, room }: { view: View; room: Room }) {
         {busy && revealed && <span role="status">{checking ? 'Checking your receipt…' :
           busy === 'open' ? 'Checking your seat and draw…' : 'Updating your gift…'}</span>}
         {letter?.can.includes('check') && <button onClick={() => act('check')}>Check receipt</button>}
-        {letter && progress.map((type, i) => letter.can.includes(type) &&
-          <button key={type} onClick={() => act(type)}>
-            {['Confirm recipient', 'Reserve gift', 'Mark bought', 'Mark sent'][i]}
-          </button>)}
       </div>
       {letter && <>
         {letter.verification !== 'serverOnly' && <p className="receipt-note" role="status">
@@ -137,10 +146,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
             view.checkTimedOut ? 'The receipt check timed out. Keep shopping paused and try again.' :
             'Receipt unavailable. Keep shopping paused and try again.'}
         </p>}
-        <p role="status">{letter.progress === 'sent' ? 'Gift sent' : 'Gift status · ' + letter.progress}</p>
-        {view.canOrder ? <p role="status">Reserved. You can order this gift now.</p> :
-          !['bought','sent','received'].includes(letter.progress) &&
-            <p>Wait for a confirmed reservation before ordering.</p>}
+        <Outgoing view={view} act={act}/>
       </>}
     </>
   )
@@ -150,7 +156,6 @@ export function LetterRoom({ room, view, host, children }: {
   room: Room; view: View; host: boolean; children: ReactNode
 }) {
   const r = view.room!
-  const incoming = r.role === 'participant' && r.incoming
   const organiser = r.role === 'non-playing-host'
   return (
     <div className="booking letter-room">
@@ -159,6 +164,8 @@ export function LetterRoom({ room, view, host, children }: {
         <h1>{r.title}</h1>
         <p>{cost.format(r.budgetINR)} including shipping · {modes[r.giftMode]}</p>
         <p>Send by <time dateTime={r.sendBy}>{departure.format(new Date(r.sendBy))} IST</time></p>
+        {view.failedAction === 'close' && <p role="alert">This exchange is still open. Review the latest details before closing it.</p>}
+        {view.failedAction === 'received' && <p role="alert">We couldn’t verify the delivery update. Check your incoming gift before confirming again.</p>}
         {r.self.notice?.type === 'CHECK_AGAIN' && <p role="status">Your assignment changed. Check your new letter before buying.</p>}
         {r.self.notice?.type === 'UNCHANGED' && <p role="status">Your recipient stayed the same after the repair.</p>}
         {organiser ? <p className="no-letter">Draw complete. Only players can open letters.</p> :
@@ -174,21 +181,7 @@ export function LetterRoom({ room, view, host, children }: {
           <button onClick={room.refresh}>Refresh</button>
         </fieldset>
       </div>
-      <div className="letter-parcel">
-        <div className="sorting-office" aria-hidden="true"/>
-        {!organiser && <div>
-          <h2>Your incoming gift</h2>
-          {incoming && r.can.some(action => action === 'received') ? (
-            <button disabled={!!view.busy} onClick={() => room.act({ type: 'received', revision: r.revision, ...incoming })}>
-              Confirm delivery
-            </button>
-          ) : host ? (
-            <button disabled={!!view.busy} onClick={() => room.act({ type: 'checkIncoming', revision: r.revision })}>
-              Check delivery
-            </button>
-          ) : <p>When there’s a delivery to confirm, it’ll appear here.</p>}
-        </div>}
-      </div>
+      <Incoming room={room} view={view} host={host}/>
       <fieldset className="letter-safety" disabled={!!view.busy}>{children}</fieldset>
     </div>
   )

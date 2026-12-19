@@ -341,6 +341,86 @@ test('a lost reserve refreshes status without retrying or re-opening, then an ex
   assert.equal(last().canOrder, true)
 })
 
+test('an unreadable success or conflicting reservation seals the letter and reads once without another write', async t => {
+  for (const reply of [{}, Response.json({ error: { code: 'STALE', action: 'refresh' }, requestId: 'stale' }, { status: 409 })]) {
+    const { controller: c, calls, replies, last } = await privateView(t)
+    replies.push(at(15), reply, at(16))
+    await c.act({ type: 'reserve', revision: 15, ...edge })
+    assert.equal(last().room?.revision, 16)
+    assert.ok(last().error && !last().canOrder && !last().letter)
+    assert.equal(calls.at(-1)?.url, base)
+    assert.equal(calls.filter(r => r.url.endsWith('/reserve')).length, 1)
+  }
+})
+
+test('inconsistent spending or send permissions never bypass acknowledgement, reservation or purchase', async t => {
+  for (const data of [
+    { ...reserved, needsAck: true },
+    { ...acknowledged, can: ['bought', 'sent'] },
+    { ...reserved, can: ['sent'] },
+    { ...reserved, progress: 'sent', can: ['sent', 'bought'] },
+  ]) {
+    const { controller: c, calls, last } = await privateView(t, data)
+    assert.ok(!last().canOrder)
+    assert.ok(!last().letter?.can.some(a => a === 'bought' || a === 'sent'))
+    const count = calls.length
+    for (const type of ['bought', 'sent'] as const) await c.act({ type, revision: 15, ...edge })
+    assert.equal(calls.length, count)
+  }
+})
+
+test('a handmade reservation can be sent directly only when the current opened letter allows it', async t => {
+  const { controller: c, calls, replies, last } = harness(t)
+  const at = (revision: number) => envelope({ ...room, revision, giftMode: 'handmade' }, revision)
+  const dispatch = { ...reserved, can: ['hide', 'bought', 'sent'] }
+  replies.push(at(14), at(14), envelope(dispatch, 15), at(15), at(15),
+    envelope({ ...dispatch, progress: 'sent', can: ['hide'] }, 16), at(16))
+  await c.enter(room.id, 'player')
+  await c.act(open)
+  assert.deepEqual(last().letter, dispatch)
+  await c.act({ type: 'sent', revision: 15, ...edge })
+  await c.act({ type: 'sent', revision: 16, ...edge })
+  assert.deepEqual(calls.filter(r => r.method === 'POST').map(r => r.url), [base + '/me/open', base + '/me/sent'])
+  assert.equal(last().letter?.progress, 'sent')
+  assert.ok(!last().canOrder)
+})
+
+test('only an authorized host can explicitly close an unfinished exchange; never replay an uncertain close', async t => {
+  const { controller: c, replies, calls, last } = harness(t)
+  const host = { ...room, role: 'playing-host', can: ['close', 'report'] }
+  const close = { type: 'close', revision: 14, confirmIncomplete: true } as const
+  replies.push(at(14), envelope(host), envelope(host), new Response('truncated'),
+    envelope({ ...host, revision: 15, phase: 'closed', can: ['report'], closeReason: 'incomplete' }, 15))
+  await c.enter(room.id, 'player')
+  await c.act(close)
+  assert.equal(calls.length, 1)
+  await c.enter(room.id, 'player')
+  assert.ok(last().canClose)
+  assert.equal(last().room?.role, 'participant')
+  await c.act({ ...close, confirmIncomplete: false })
+  assert.equal(calls.length, 2)
+  await c.act(close)
+  assert.equal(last().room?.closeReason, 'incomplete')
+  assert.ok(!last().canClose && !last().letter)
+  await c.act({ ...close, revision: 15 })
+  const writes = calls.filter(r => r.method === 'POST')
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].url, base + '/close')
+  assert.deepEqual(await writes[0].json(), { reason: 'incomplete', confirmIncomplete: true })
+})
+
+test('a fresh host status can withdraw the permission to close without changing the version', async t => {
+  const { controller: c, replies, calls, last } = harness(t)
+  const host = { ...room, role: 'non-playing-host', self: { ...room.self, seat: null }, can: ['close', 'report'] }
+  const stale = envelope({ ...host, can: ['report'] })
+  replies.push(envelope(host), stale, stale)
+  await c.enter(room.id, 'host')
+  await c.act({ type: 'close', revision: 14, confirmIncomplete: true })
+  assert.ok(!last().canClose)
+  assert.equal(last().error, 'STALE')
+  assert.ok(calls.every(r => r.method === 'GET'))
+})
+
 for (const code of ['STALE','LOCKED','PAUSED','KEY_REUSED']) {
   test('409 ' + code + ' after an exit removes purchase actions and refreshes the hold', async t => {
     const { controller: c, replies, calls, last } = await privateView(t)
@@ -386,6 +466,36 @@ test('received uses only a receiver-owned incoming reference and supports auto-c
   assert.deepEqual(await calls.at(-1)!.json(), incoming)
   assert.equal(calls.at(-1)?.url, base + '/me/received')
   assert.equal(last().room?.phase, 'closed')
+  assert.equal(last().room?.closeReason, undefined)
+})
+
+test('a missing incoming permission or replaced reference prevents a stale delivery confirmation', async t => {
+  const incoming = { version: 1, incomingRef: 'incoming' }
+  for (const data of [{ ...room, incoming }, { ...room, incoming: { ...incoming, incomingRef: 'new' }, can: ['received'] }]) {
+    const { controller: c, replies, calls, last } = harness(t)
+    replies.push(envelope({ ...room, incoming, can: ['received'] }), envelope(data), envelope(data))
+    await c.enter(room.id, 'player')
+    await c.act({ type: 'received', revision: 14, ...incoming })
+    assert.equal(last().error, 'STALE')
+    assert.ok(!last().delivery)
+    assert.ok(calls.every(r => r.method === 'GET'))
+  }
+})
+
+test('a lost receipt reads the room once and never claims individual or group success on its own', async t => {
+  const incoming = { version: 1, incomingRef: 'incoming' }
+  const offered = envelope({ ...room, incoming, can: ['received'] })
+  for (const reply of [{}, new Response('unreadable'), envelope({ ...room, phase: 'closed', can: [], closeReason: 'complete' })]) {
+    const { controller: c, replies, calls, last } = harness(t)
+    replies.push(offered, offered, reply, at(15))
+    await c.enter(room.id, 'player')
+    await c.act({ type: 'received', revision: 14, ...incoming })
+    assert.equal(last().room?.phase, 'active')
+    assert.equal(last().failedAction, 'received')
+    assert.ok(!last().delivery && !last().letter)
+    assert.equal(calls.filter(r => r.method === 'POST').length, 1)
+    assert.equal(calls.at(-1)?.url, base)
+  }
 })
 
 test('playing host explicitly requests their own incoming reference in player mode', async t => {
@@ -401,6 +511,14 @@ test('playing host explicitly requests their own incoming reference in player mo
   await c.act({ type: 'received', revision: 14, ...incoming })
   assert.equal(calls[2].url, base + '/me/incoming')
   assert.deepEqual(await calls.at(-1)!.json(), incoming)
+  assert.equal(last().delivery, 'confirmed')
+  await c.act({ type: 'received', revision: 15, ...incoming })
+  assert.equal(calls.length, 5)
+  replies.push(envelope({ ...current, role: 'playing-host', can: ['report'] }, 15))
+  await c.refresh()
+  assert.equal(last().delivery, 'confirmed')
+  c.suspend()
+  assert.equal(last().delivery, undefined)
 })
 
 for (const status of [200, 202]) {
@@ -495,7 +613,7 @@ test('a stale session cannot report a successful deletion or retain private cont
 })
 
 for (const scenario of ['included', 'needsAck', 'historical', 'wrong seat', 'wrong publisher',
-  'offline', 'timeout', 'late', 'changed', 'reserved', 'serverOnly']) {
+  'offline', 'timeout', 'late', 'changed', 'reserved', 'reserved without permission', 'serverOnly']) {
   test('receipt check • ' + scenario, async t => {
     const { job, witnesses } = vector(t, 1)
     const w = witnesses[0], signature = '1'.repeat(64)
@@ -518,8 +636,8 @@ for (const scenario of ['included', 'needsAck', 'historical', 'wrong seat', 'wro
       self: { ...room.self, seat: scenario === 'wrong seat' ? witnesses[1].giver : w.giver } }
     const opened = scenario === 'serverOnly' ? letter : { ...anchored.letter, version,
       recipient: { ...letter.recipient, seat: w.receiver }, needsAck: scenario === 'needsAck',
-      progress: scenario === 'reserved' ? 'reserved' : scenario === 'needsAck' ? 'opened' : 'acknowledged',
-      can: ['hide', 'check', 'bought'] }
+      progress: scenario.startsWith('reserved') ? 'reserved' : scenario === 'needsAck' ? 'opened' : 'acknowledged',
+      can: scenario === 'reserved without permission' ? ['hide', 'check'] : ['hide', 'check', 'bought'] }
     const initial = envelope(active, 14, version)
     const now = envelope({ ...active, revision: 15 }, 15, version)
     replies.push(initial, initial, envelope(opened, 15, version), now)
@@ -540,8 +658,9 @@ for (const scenario of ['included', 'needsAck', 'historical', 'wrong seat', 'wro
     if (scenario === 'serverOnly') {
       assert.equal(calls.length, 4)
       assert.equal(last().letter?.verification, 'serverOnly')
-    } else if (['included', 'reserved', 'needsAck'].includes(scenario)) {
+    } else if (['included', 'reserved', 'reserved without permission', 'needsAck'].includes(scenario)) {
       assert.equal(last().letter?.verification, 'included')
+      assert.equal(last().letter?.can.includes('bought'), scenario === 'reserved')
       assert.equal(last().letter?.can.includes('ack'), scenario === 'needsAck')
       assert.deepEqual(reads, [signature])
     } else if (['offline', 'timeout'].includes(scenario)) {

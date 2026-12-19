@@ -14,6 +14,7 @@ type Command = { revision: number } & (
   | { type: 'check', version: number, assignmentId: string }
   | { type: 'checkIncoming' }
   | { type: 'received', version: number, incomingRef: string }
+  | { type: 'close', confirmIncomplete: boolean }
   | ({ type: 'leave' } & Confirmation)
   | { type: 'report', target: 'room' | 'letter' | 'incoming', reason: typeof reasons[number] }
 )
@@ -27,6 +28,9 @@ export type View = {
   letter?: Extract<AssignmentVM, { kind: 'open' }>
   busy?: Command['type'] | 'refresh' | 'deleteAccount'
   canOrder?: boolean
+  canClose?: true
+  delivery?: 'confirmed' | 'none'
+  failedAction?: Command['type']
   withdrawn?: 'hold' | 'pending' | 'left'
   caseId?: string
   cleanupPending?: true
@@ -58,7 +62,20 @@ function isProgress(action: Command): action is Command & Progress {
   return ['ack', 'reserve', 'bought', 'sent'].includes(action.type)
 }
 
+function progressFor(letter: NonNullable<View['letter']>, mode: RoomVM['giftMode']): Progress['type'][] {
+  if (letter.needsAck) return ['ack']
+  if (letter.progress === 'acknowledged') return ['reserve']
+  if (letter.progress === 'reserved') return mode === 'handmade' ? ['bought', 'sent'] : ['bought']
+  if (letter.progress === 'bought') return ['sent']
+  return []
+}
+
+function mayClose(room: RoomVM) {
+  return room.role !== 'participant' && room.can.includes('close') && (room.phase === 'active' || room.phase === 'hold')
+}
+
 function allowed(room: RoomVM, letter: View['letter'], action: Command, source?: RoomVM['role']) {
+  if (action.type === 'close') return action.confirmIncomplete === true
   if (isProgress(action) || action.type === 'check') {
     return room.phase === 'active' && letter?.version === action.version &&
       letter.assignmentId === action.assignmentId && letter.can.includes(action.type)
@@ -98,6 +115,8 @@ function mutation(room: RoomVM, action: Exclude<Command, { type: 'checkIncoming'
     case 'received':
       return { path: '/me/received', method: 'POST',
         body: { version: action.version, incomingRef: action.incomingRef } }
+    case 'close':
+      return { path: '/close', method: 'POST', body: { reason: 'incomplete', confirmIncomplete: true } }
     case 'leave':
       return { path: '/me/leave', method: 'POST', body: { confirm: true, untrackedPurchase: action.untrackedPurchase } }
     case 'report': {
@@ -165,8 +184,10 @@ async function checkProof(room: RoomVM, letter: NonNullable<View['letter']>, pro
 export function createController({ origin, accessToken, render, send = fetch, proof }: Options) {
   if (new URL(origin).origin !== origin || !origin.startsWith('https://')) throw new Error('Invalid API origin')
   let scope: { id: string, role: Role, token: string } | undefined
-  let member: { role: RoomVM['role'], seat: string | null, pins: RoomVM['pins'] } | undefined
+  let member: { role: RoomVM['role'], seat: string | null, pins: RoomVM['pins'],
+    canClose: boolean, confirmedVersion?: number } | undefined
   let state: View = {}
+  let afterCheck: Progress['type'][] = []
   let pending: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let minimum = 0, sealingSince: number | undefined
@@ -174,7 +195,11 @@ export function createController({ origin, accessToken, render, send = fetch, pr
   let paused = false, disposed = false
 
   function display(next: View) {
+    if (!next.letter && next.busy !== 'check') afterCheck = []
     if (next.room?.phase === 'open' || next.room?.phase === 'confirming') next.clockOffset = clockOffset
+    if (next.room && member?.canClose) next.canClose = true
+    if (next.room?.phase === 'active' && next.room.role === 'participant' && !next.room.incoming &&
+        member?.confirmedVersion === next.room.activeVersion) next.delivery = 'confirmed'
     state = next
     render(next)
   }
@@ -202,6 +227,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
     const { room: before, letter } = state
     const command = typeof task === 'object' ? task : undefined
     if (command && (!before || state.busy || command.revision !== before.revision ||
+        (command.type === 'close' && !state.canClose) ||
         !allowed(before, letter, command, member?.role))) return
     if (task === 'poll' && pending) return
     cancel()
@@ -250,7 +276,8 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       clockOffset = Date.parse(serverTime) - Date.now()
       const next = await project(data, role, read)
       guard()
-      member ??= { role: data.role, seat: data.self.seat, pins: data.pins }
+      member ??= { role: data.role, seat: data.self.seat, pins: data.pins, canClose: false }
+      member.canClose = mayClose(data)
       minimum = next.revision
       return next
     }
@@ -260,7 +287,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       const next = await room(await read(''))
       guard()
       const rosterChanged = before?.phase === 'confirming' && next.phase === 'confirming' && next.epoch !== before.epoch
-      display({ room: next, error, caseId, rosterChanged })
+      display({ room: next, error, caseId, rosterChanged,
+        failedAction: error ? command?.type : undefined,
+        delivery: command?.type === 'checkIncoming' && next.phase === 'active' && next.revision === before?.revision ? 'none' : undefined })
     }
 
     try {
@@ -271,7 +300,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       const status = snapshot.data
       checkRoom(status)
       if (status.revision !== before.revision || status.activeVersion !== before.activeVersion ||
-          status.phase !== before.phase || status.epoch !== before.epoch ||
+          status.phase !== before.phase || status.epoch !== before.epoch || status.giftMode !== before.giftMode ||
+          mayClose(status) !== member?.canClose ||
+          (command?.type === 'received' && status.role === 'participant' && !allowed(status, undefined, command)) ||
           (status.role === 'participant' && privateLetter(state) && !status.can.includes('open'))) {
         minimum = status.revision
         // Someone else checking in must not erase an in-progress wish. Keep the
@@ -309,19 +340,12 @@ export function createController({ origin, accessToken, render, send = fetch, pr
         }
         const next = await room(await read(''))
         guard()
-        if (next.revision !== before.revision || next.phase !== 'active' ||
+        if (next.revision !== before.revision || next.phase !== 'active' || next.giftMode !== before.giftMode ||
             next.activeVersion !== letter.version || next.role !== 'participant' || !next.can.includes('open')) {
           return display({ room: next, verification: 'historical' })
         }
         const can: typeof letter.can = ['hide', 'check']
-        if (verdict === 'included') {
-          if (letter.needsAck) can.push('ack')
-          else if (letter.progress === 'acknowledged') can.push('reserve')
-          else if (letter.progress === 'reserved') {
-            can.push('bought')
-            if (next.giftMode === 'handmade') can.push('sent')
-          } else if (letter.progress === 'bought') can.push('sent')
-        }
+        if (verdict === 'included') can.push(...afterCheck)
         return display({ room: next, letter: { ...letter, verification: verdict, can },
           canOrder: can.includes('bought'), checkTimedOut })
       }
@@ -347,9 +371,10 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       } catch (error) {
         guard()
         const code = error instanceof Failure ? error.code : 'RETRY'
-        // A lost reserve may have committed. Never replay it or reopen a private letter.
+        // Reconcile an uncertain gift or closure with a read. Never replay or reopen it.
         if (['STALE', 'LOCKED', 'KEY_REUSED', 'PAUSED', 'INFEASIBLE'].includes(code) ||
-            (isProgress(command) && code === 'RETRY')) return await refetch(code)
+            ((isProgress(command) || command.type === 'received' || command.type === 'close') &&
+              code === 'RETRY')) return await refetch(code)
         if (!(error instanceof Failure) || error.code !== 'RETRY' || command.type === 'open' || command.type === 'draw') throw error
         result = await read(path, init)
       }
@@ -366,27 +391,49 @@ export function createController({ origin, accessToken, render, send = fetch, pr
         return await refetch()
       }
       if (command.type !== 'open' && !isProgress(command)) {
+        if ((command.type === 'received' || command.type === 'close') && !roomResponse.safeParse(result).success)
+          return await refetch('RETRY')
         const next = await room(result)
         guard()
+        if ((command.type === 'close' && next.phase !== 'closed') ||
+            ((command.type === 'received' || command.type === 'close') && next.revision <= before.revision))
+          return await refetch('STALE')
+        if (command.type === 'received' && next.phase === 'active') {
+          if (next.activeVersion !== command.version ||
+              next.role !== 'participant' || next.incoming) return await refetch('STALE')
+          if (member) member.confirmedVersion = command.version
+        }
         display({ room: next })
         return
       }
       // Opening and advancing both write a revision. Recheck it before exposing the name.
-      const { data, revision, activeVersion } = assignmentResponse.parse(result)
+      const assignment = assignmentResponse.safeParse(result)
+      if (!assignment.success) {
+        if (isProgress(command)) return await refetch('RETRY')
+        throw new Failure('RETRY')
+      }
+      const { data, revision, activeVersion } = assignment.data
       if (data.kind !== 'open' || activeVersion !== before.activeVersion || revision <= before.revision ||
           data.recipient.seat === before.self.seat ||
           (isProgress(command) && (data.assignmentId !== command.assignmentId ||
             data.recipient.seat !== letter?.recipient.seat)) ||
           data.verification !== (before.mode === 'server-only' ? 'serverOnly' : 'checking')) {
+        if (isProgress(command)) return await refetch('STALE')
         throw new Failure('STALE')
       }
       minimum = revision
       const next = await room(await read(''))
       guard()
       if (next.phase !== 'active' || next.revision !== revision || next.activeVersion !== activeVersion ||
-          next.role !== 'participant' || !next.can.includes('open')) return display({ room: next, error: 'STALE' })
+          next.giftMode !== before.giftMode || next.role !== 'participant' || !next.can.includes('open'))
+        return display({ room: next, error: 'STALE', failedAction: command.type })
       // A fresh assignment response invalidates any earlier verification.
-      if (data.verification === 'checking') data.can = data.can.filter(a => a === 'check' || a === 'hide')
+      const permitted = progressFor(data, next.giftMode)
+      // Anchored draws withhold reserve until inclusion. Shipment and purchase still need explicit permission.
+      if (data.verification === 'checking') afterCheck = permitted.filter(a =>
+        a === 'ack' || a === 'reserve' || data.can.includes(a))
+      data.can = data.can.filter(a => a === 'hide' || (data.verification === 'checking' ? a === 'check' :
+        a !== 'check' && permitted.includes(a)))
       const canOrder = data.progress === 'reserved' && !data.needsAck &&
         data.verification === 'serverOnly' && data.can.includes('bought')
       display({ room: next, letter: data, canOrder })

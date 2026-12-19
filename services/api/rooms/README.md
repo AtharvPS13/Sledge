@@ -55,6 +55,8 @@ A current authenticated active seat can explicitly open its own letter at the ac
 
 Only the intended receiver gets a sent edge's opaque `incomingRef`; no giver ID. The `incoming` self-only method supports playing hosts where the current HostVM cannot expose incoming fields. Received requires current version, intended receiver and marked sent; final receipt closes complete. Explicit owner close of unfinished rooms requires `{reason:"incomplete",confirmIncomplete:true}`, shortens room retention and preserves protected edges. No payment processing, automatic unlock, or release of obligations. #32 implements dropout/repair and #37 owns explicit purge/retention of opaque obligations.
 
+Authorized closed-room projections include the stored `closeReason` (`complete` or `incomplete`) when available. They retain the report action and omit assignments, incoming references, per-person progress, rosters and drafts. The existing retention window applies.
+
 ## B6 exit and recovery
 
 Call `createRepairService(client, TableName).leave(principal, rid, key, revision, { confirm: true, untrackedPurchase: false })` with the participant’s actual answer about off-system orders. The transaction removes the caller’s pointer and access, records the command receipt and fences any affected draw. Retrying the same key returns the original receipt without granting room access. Only a confirmed exit may retry against a newer revision of the same membership. A failed purchase always requires a fresh check.

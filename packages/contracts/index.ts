@@ -27,6 +27,7 @@ export type Pins = z.infer<typeof pins>
 
 const roomFields = z.strictObject({
   ...metadata, id, title: z.string().min(1).max(60), phase, epoch: z.int().nonnegative(),
+  closeReason: z.enum(['complete', 'incomplete']).optional(),
   budgetINR: z.int().min(0).max(100000), joinBy: timestamp, confirmBy: timestamp.optional(), sendBy: timestamp, openAt: timestamp,
   giftMode: z.enum(['bought', 'handmade', 'digital', 'either']),
   mode, pins: pins.optional(),
@@ -37,6 +38,7 @@ const roomFields = z.strictObject({
 function validRoom(r: z.infer<typeof roomFields>) {
   return (r.mode === memoMode.value) === (r.pins !== undefined) &&
     (r.phase !== 'active' || r.activeVersion !== null) &&
+    (!r.closeReason || (r.phase === 'closed' && (r.closeReason !== 'complete' || r.activeVersion !== null))) &&
     (!r.confirmBy || (r.phase === 'confirming' && Date.parse(r.confirmBy) <= Date.parse(r.sendBy))) &&
     Date.parse(r.joinBy) < Date.parse(r.sendBy) && Date.parse(r.sendBy) <= Date.parse(r.openAt)
 }

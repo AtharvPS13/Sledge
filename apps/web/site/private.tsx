@@ -6,6 +6,15 @@ import { Timetable } from './Booking.tsx'
 import { Report } from './Account.tsx'
 import { Carriage } from './Carriage.tsx'
 import { LetterRoom, LetterList } from './Letters.tsx'
+import { CloseExchange, Closure } from './Parcel.tsx'
+
+export function roomHandlesError({ error, room, failedAction }: View) {
+  if (!error || !room) return false
+  if (room.phase === 'closed') return failedAction === 'close' || failedAction === 'received'
+  if (room.phase === 'active') return ['reserve','bought','sent','ack','received','close'].includes(failedAction ?? '')
+  return room.phase === 'open' || room.phase === 'confirming'
+}
+
 export function privateScreens({
   desk,
   room,
@@ -13,6 +22,7 @@ export function privateScreens({
   isHost,
   Invitations,
   clearInvite,
+  home,
   onWishEdit,
 }: {
   desk: ReturnType<typeof createEntryController>
@@ -21,6 +31,7 @@ export function privateScreens({
   isHost: () => boolean
   Invitations: ComponentType
   clearInvite: () => void
+  home: () => void
   onWishEdit?: (changed: boolean) => void
 }) {
   function form(e: FormEvent<HTMLFormElement>) {
@@ -50,6 +61,7 @@ export function privateScreens({
     const revision = r.revision
     return (
       <div className="room-safety">
+        <CloseExchange room={room} view={read()}/>
         {!['closed', 'expired'].includes(r.phase) && r.can.some((x) => x === 'leave') && (
           <>
             {!leaving ? (
@@ -106,6 +118,8 @@ export function privateScreens({
         Invitations={Invitations} clearInvite={clearInvite} onWishEdit={onWishEdit}><Safety key={r.revision}/></Carriage>
     if (r.phase === 'active')
       return <LetterRoom room={room} view={read()} host={isHost()}><Safety key={r.revision}/></LetterRoom>
+    if (r.phase === 'closed')
+      return <Closure view={read()} home={home}><Safety key={r.revision}/></Closure>
     const { active } = r.summary
     return (
       <>
@@ -134,7 +148,6 @@ export function privateScreens({
         </div>
         {r.phase === 'hold' && <h2>Shopping paused. A safe repair isn’t available.</h2>}
         {['repairing', 'pending'].includes(r.phase) && <h2>Updating the draw. Please wait before buying.</h2>}
-        {r.phase === 'closed' && <h2>Exchange complete</h2>}
         <Safety key={r.revision}/>
         {r.phase === 'expired' && <h2>Room expired</h2>}
       </>

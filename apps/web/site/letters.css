@@ -200,8 +200,35 @@
 .ticket-controls span { flex: 1 1 11rem; color: var(--teal) }
 .rail .ticket-controls button { margin: 0; min-width: min(100%, 9.25rem) }
 .ticket-controls + p[role=status] { margin-top: 1rem }
+.parcel-dispatch {
+  display: flow-root;
+  padding-top: 1.1rem;
+  margin: 1rem 0;
+  border-top: 1px dashed var(--rule);
+}
+.parcel-dispatch h2 { margin: 0; font: 2rem/1.06 var(--display); color: var(--teal); text-wrap: balance }
+.parcel-dispatch .wrapped-gift { float: right; width: clamp(4.4rem, 18%, 6.8rem); margin: 0 0 .65rem .8rem }
+.parcel-dispatch .row { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0 0 }
+.rail .parcel-dispatch button { margin: 0 }
+.rail .end-of-line { grid-template-columns: 44% minmax(0,1fr) }
+.end-of-line .booking-page { align-self: center }
+.end-of-line .rail-sign { color: #8e2d21; display: block; font-size: 1.15rem }
+.end-of-line details { margin: 1.1rem 0; border-block: 1px dashed var(--rule) }
+.end-of-line summary { min-height: 48px; padding-block: .7rem; cursor: pointer; color: #16464b }
+.end-of-line summary:hover { text-decoration: underline; text-underline-offset: .2em }
+.christmas-morning {
+  background: #123b42 url('./morning.svg') center/contain no-repeat;
+  min-height: 100%;
+  aspect-ratio: 400/460;
+  width: 100%;
+  outline: 1px solid var(--brass);
+  outline-offset: -.5rem;
+}
 @media (max-width: 56rem) {
-  .rail .letter-room { grid-template-columns: minmax(0,1fr) }
+  .rail .letter-room, .rail .end-of-line { grid-template-columns: minmax(0,1fr) }
+  .christmas-morning { height: clamp(17rem,80vw,24rem); min-height: 0; aspect-ratio: auto }
+  .end-of-line .booking-plate { display: block }
+  .end-of-line .sorting-office { margin: 0 auto; max-width: 13rem }
   .letter-page { padding: clamp(1.25rem,5.5vw,2rem) }
   .letter-room .letter-parcel {
     grid-template-rows: auto;
@@ -225,6 +252,11 @@
   .rail .letter-parcel button { padding-inline: .65rem }
 }
 @media (prefers-reduced-motion:no-preference) {
+  .parcel-dispatch .wrapped-gift { animation: settle-parcel .38s ease-out }
+  @keyframes settle-parcel {
+    from { transform: translateY(-5px) rotate(-6deg) }
+    70% { transform: rotate(2deg) }
+  }
   .gift-ticket.first-read[data-open=true] .ticket-stub i { animation: punch-ticket .25s ease-out }
   .gift-ticket.first-read[data-open=true] .ticket-cover { animation: lift-cover .8s .16s cubic-bezier(.28,.75,.24,1) both }
   @keyframes punch-ticket {

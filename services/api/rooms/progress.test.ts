@@ -56,7 +56,8 @@ test('stale/wrong assignment and ordering denied; durable reserve, duplicate sen
  const ref=await progress.incoming(receiver,rid);
  assert.deepEqual(ref,{version:1,incomingRef:f.state.edges![0].incomingRef});
  const view=await rooms.read(receiver,rid);
- assert.equal(view.data.role,'participant');
+  assert.equal(view.data.role,'participant');
+ assert.ok(!('closeReason' in view.data));
  assert.equal('incoming' in view.data,true);
  assert.ok(!JSON.stringify(view).includes(giver.subject));
  await assert.rejects(progress.incoming(other,rid),err('UNAVAILABLE'));
@@ -86,6 +87,11 @@ test('incomplete close requires owner consent; locks preserved, no reveal after 
  await assert.rejects(progress.close(f.host,rid,k(),r.revision,{reason:'complete',confirmIncomplete:true}),err('INVALID'));
  const closed=await progress.close(f.host,rid,k(),r.revision,{reason:'incomplete',confirmIncomplete:true});
  assert.equal(closed.data.phase,'closed');
+ for(const data of [closed.data,(await rooms.read(p,rid)).data]){
+   assert.equal('closeReason' in data && data.closeReason,'incomplete');
+   assert.deepEqual(data.can,['report']);
+   assert.doesNotMatch(JSON.stringify(data),/assignmentId|incomingRef|recipient|edges|reserved/);
+ }
  assert.equal((await raw(rid)).edges![0].status,'reserved');
  await assert.rejects(draws.open(p,rid,k(),closed.revision,{version:1}),err('PAUSED'));
 });
@@ -96,6 +102,11 @@ test('last receiver closes complete exchange atomically without releasing protec
  const ref=await progress.incoming(f.people[1],f.rid),cmd=k();
  const out=await progress.received(f.people[1],f.rid,cmd,state.revision,ref);
  assert.equal(out.data.phase,'closed');
+ for(const data of [out.data,(await rooms.read(f.host,f.rid)).data]){
+   assert.equal('closeReason' in data && data.closeReason,'complete');
+   assert.deepEqual(data.can,['report']);
+   assert.doesNotMatch(JSON.stringify(data),/assignmentId|incomingRef|recipient|edges|received/);
+ }
  assert.equal((await progress.received(f.people[1],f.rid,cmd,state.revision,ref)).revision,out.revision);
  const after=await raw(f.rid);
  assert.equal(after.closeReason,'complete');assert.ok(after.edges?.every(isLocked));

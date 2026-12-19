@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, privateLetter, type View } from '../controller.ts'
-import { privateScreens } from './private.tsx'
+import { privateScreens, roomHandlesError } from './private.tsx'
 import { Profile, ReportReceipt } from './Account.tsx'
 import { Departures, StationShell, type Destination } from './Station.tsx'
 import { Discover } from './Discover.tsx'
@@ -301,6 +301,7 @@ async function boot() {
     isHost: () => host,
     Invitations,
     clearInvite,
+    home: () => home(),
     onWishEdit: changed => { dirty = changed },
   })
   function App() {
@@ -340,7 +341,7 @@ async function boot() {
         </Confirm>}
         <ReportReceipt view={view} retry={room.refresh}/>
         {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' &&
-          !(active && (!view.room || (view.error && ['open','confirming'].includes(view.room.phase)))) && (
+          !(active && (!view.room || roomHandlesError(view))) && (
           <p role="alert">{current === 'profile' ? 'We couldn’t confirm the deletion request. Sign in again to check your access.' :
             current === 'letters' ? 'We couldn’t check your letters. Refresh the list to check access.' :
             problem === 'INVALID' ? 'Check your entry and try again.' :

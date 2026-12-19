@@ -35,6 +35,19 @@ test('only a confirming room carries the first confirmation deadline', () => {
   }
 })
 
+test('only a closed room reports an outcome; legacy closed rooms carry no completion claim', () => {
+  for (const { role, self } of [host, player]) {
+    const data = { ...room, role, self, ...cases.roomFragments.closed }
+    const parse = (extra: object) => roomResponse.safeParse({
+      ...envelope, activeVersion: data.activeVersion, data: { ...data, ...extra },
+    })
+    for (const closeReason of ['complete', 'incomplete', undefined]) assert.ok(parse({ closeReason }).success)
+    for (const extra of [{ phase: 'active' }, { phase: 'hold' }, { closeReason: 'sent' },
+      { edges: [] }, { deliveries: [] }]) assert.ok(!parse(extra).success)
+    assert.ok(!roomResponse.safeParse({ ...envelope, data: { ...data, activeVersion: null } }).success)
+  }
+})
+
 test('D3 host and picker examples parse only in the intended view', () => {
   for (const data of [host, player, { ...host, role: 'playing-host', self: player.self }]) {
     const body = { ...envelope, data }

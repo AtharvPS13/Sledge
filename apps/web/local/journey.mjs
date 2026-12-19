@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { start } from './server.ts'
 import { names } from './shared.ts'
-import { choose } from '../site/evidence.mjs'
+import { choose, evidence } from '../site/evidence.mjs'
 
 const server = await start(0)
 const base = 'http://127.0.0.1:' + server.address().port
@@ -24,7 +24,8 @@ async function saveAndReview(p) {
 try {
   const players = []
   for (const width of [1280, 375, 390, 760, 320]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 } })
+    const context = await browser.newContext({ viewport: { width, height: 850 } })
+    const page = await context.newPage()
     page.setDefaultTimeout(5000)
     page.on('pageerror', (e) => errors.push(e.name))
     page.on('console', (m) => {
@@ -150,6 +151,7 @@ try {
       assert.equal(await p.getByText('A book').count(), 0)
     }
     await click(p, 'Confirm delivery')
+    await click(p, 'Yes, it’s here')
     await button(p, 'Confirm delivery').waitFor({ state: 'hidden' })
   }
   await host.reload()
@@ -252,6 +254,7 @@ try {
   await solo.goto('http://127.0.0.1:' + organised.address().port)
   await solo.getByRole('link', { name: 'Create', exact: true }).click()
   await solo.getByLabel('Organise without taking part').check()
+  await choose(solo, 'Gift type', 'Handmade')
   await click(solo, 'Review terms')
   await click(solo, 'Create room')
   await see(solo, '0 players')
@@ -296,6 +299,48 @@ try {
   await click(solo, 'Confirm draw')
   await see(solo, 'Draw complete. Only players can open letters.')
   assert.equal(await button(solo, 'Open my letter').count(), 0)
+  assert.equal(await button(solo, 'Check delivery').count(), 0)
+  const parcelWrites = []
+  solo.on('request', request => {
+    if (request.method() === 'POST' && request.url().includes('/v1/rooms/'))
+      parcelWrites.push([request.url().split('/').pop(), request.postDataJSON()])
+  })
+  await play(1)
+  await click(solo, 'Open my letter')
+  await click(solo, 'Confirm recipient')
+  await click(solo, 'Reserve gift')
+  await see(solo, 'Reserved. You can make and send your gift now.')
+  await evidence(solo, 'handmade')
+  await click(solo, 'Mark sent')
+  await see(solo, 'Gift sent')
+  assert.deepEqual(parcelWrites.map(([type]) => type), ['open','ack','reserve','sent'])
+  assert.equal(await button(solo, 'Close exchange').count(), 0)
+  await play(0)
+  await click(solo, 'Close exchange')
+  await solo.getByRole('dialog', { name: 'Close this exchange early?' }).waitFor()
+  await solo.keyboard.press('Escape')
+  assert.equal(await solo.locator(':focus').innerText(), 'Close exchange')
+  await click(solo, 'Close exchange')
+  await click(solo, 'Close as incomplete')
+  assert.ok(await solo.getByRole('checkbox').evaluate(el => el.matches(':invalid')))
+  await solo.getByRole('checkbox').check()
+  await solo.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await solo.getByRole('dialog').waitFor({ state: 'detached' })
+  await click(solo, 'Close exchange')
+  assert.ok(!await solo.getByRole('checkbox').isChecked())
+  assert.equal(parcelWrites.length, 4)
+  await solo.getByRole('checkbox').check()
+  await evidence(solo, 'close-early')
+  await click(solo, 'Close as incomplete')
+  await see(solo, 'Exchange closed early')
+  assert.equal(await solo.locator('.christmas-morning').count(), 0)
+  assert.deepEqual(parcelWrites.slice(4), [['close', { reason: 'incomplete', confirmIncomplete: true }]])
+  await evidence(solo, 'closed-early')
+  await play(1)
+  await see(solo, 'Exchange closed early')
+  assert.equal(await solo.locator('[data-recipient],.christmas-morning').count(), 0)
+  await click(solo, 'Back to departures')
+  await see(solo, 'Guest · Closed early')
   assert.deepEqual(errors, [])
   console.log('Five isolated players, repair, delivery and close passed')
 } finally {

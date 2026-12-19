@@ -7,6 +7,7 @@
   ],
   "roomFragments": {
     "confirmBy": "2026-12-18T14:30:00Z",
+    "closed": {"phase": "closed", "closeReason": "complete", "activeVersion": 3, "can": ["report"]},
     "participant": {
       "self": {"seat": "s_A"},
       "roster": [
