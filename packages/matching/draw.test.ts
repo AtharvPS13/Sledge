@@ -47,10 +47,26 @@ function pairs(ids: string[]) {
   return ids.flatMap((a, i) => ids.slice(i + 1).map(b => [a, b] as const))
 }
 
-function legalOrders(ids: string[], vetoes: Pair[]) {
-  return permutations(ids).filter(order => order.every((to, i) =>
-    to !== ids[i] && vetoes.every(([a, b]) =>
-      !(ids[i] === a && to === b || ids[i] === b && to === a))))
+function legalOrders(ids: string[], vetoes: readonly Pair[]) {
+  // Reject illegal prefixes before materialising all 9! survivor permutations.
+  const choices = ids.map(from => ids.filter(to => from !== to && !vetoes.some(
+    ([a, b]) => (from === a && to === b) || (from === b && to === a))))
+  const orders: string[][] = []
+  const order: string[] = []
+  function visit() {
+    if (order.length === ids.length) {
+      orders.push([...order])
+      return
+    }
+    for (const to of choices[order.length]) {
+      if (order.includes(to)) continue
+      order.push(to)
+      visit()
+      order.pop()
+    }
+  }
+  visit()
+  return orders
 }
 
 test('counts, holds and ranks match permutations for every veto subset through five seats', () => {
@@ -283,7 +299,35 @@ function checkRepair(input: Parameters<typeof repair>[0], survivors: string[], o
   for (const rank of [-1, optimal.length]) {
     assert.throws(() => repair(input, () => rank), RangeError)
   }
+  return cost
 }
+
+test('every single exit in the ten-person rehearsal before and after purchases', () => {
+  const { previous, exclusions } = rehearsal
+  const ids = previous.map(([id]) => id).sort()
+  const before: number[] = []
+  const after: number[] = []
+  for (const id of ids) {
+    const survivors = ids.filter(other => other !== id)
+    const orders = legalOrders(survivors, exclusions)
+    for (const locks of [[], rehearsal.locks]) {
+      const input = { previous, exclusions, locks, departed: [id] }
+      if (locks.some(([from, to]) => from === id || to === id)) {
+        assert.deepEqual(repair(input, noRandomness), { kind: 'hold' })
+        continue
+      }
+      const cost = checkRepair(input, survivors, orders)
+      assert.ok(cost !== undefined, 'a departure outside the protected pairs must be repairable')
+      const costs = locks.length ? after : before
+      costs.push(cost)
+    }
+  }
+  for (const [costs, repairs, mean] of [[before, 10, 1.4], [after, 6, 1.5]] as const) {
+    assert.equal(costs.length, repairs)
+    assert.equal(costs.reduce((sum, cost) => sum + cost, 0) / repairs, mean)
+    assert.equal(Math.max(...costs), 2)
+  }
+})
 
 test('repairs preserve locks and match every minimum-change rank through eight seats', () => {
   for (let n = 5; n <= 8; n++) {
