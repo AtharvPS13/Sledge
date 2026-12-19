@@ -64,6 +64,60 @@ export function PurchaseQuestion() {
   )
 }
 
+const liveries = [
+  ['alpine', 'Alpine Express'],
+  ['snow', 'Snowlight'],
+  ['pine', 'Pine and cranberry'],
+] as const
+
+// Keep the preference on this signed-in shell. Navigating between its screens
+// preserves it, while a new document or a new account gets the default.
+function Liveries() {
+  const choices = useRef<HTMLFieldSetElement>(null)
+  const [selected, select] = useState('alpine')
+  useLayoutEffect(() => {
+    select(choices.current?.closest<HTMLElement>('.rail')?.dataset.livery ?? 'alpine')
+  }, [])
+  function apply(value: string) {
+    const shell = choices.current?.closest<HTMLElement>('.rail')
+    if (!shell) return
+    if (value === 'alpine') delete shell.dataset.livery
+    else shell.dataset.livery = value
+    select(value)
+  }
+  return (
+    <fieldset ref={choices} className="liveries" aria-describedby="livery-help">
+      <legend>Station colours</legend>
+      <p id="livery-help">Only you see these colours. Reloading or signing out restores Alpine Express.
+        Your exchange theme stays the same.</p>
+      <div className="livery-options">
+        {liveries.map(([id, name]) => (
+          <label key={id}>
+            <svg viewBox="0 0 160 60" aria-hidden="true" data-sample={id}>
+              <rect width="160" height="60" fill="var(--sky)"/>
+              <circle cx="121" cy="17" r="10" fill="var(--sun)"/>
+              <path fill="var(--ridge)" d="M0 38 33 9l12 11L62 3l42 34 33-17 23 14v26H0Z"/>
+              <path fill="var(--snow)" d="M18 22 33 9l12 11-10-4-4 6-3-4Zm27-2L62 3l22 18-18-8-5 7-5-6Z"/>
+              <path fill="var(--wood)" d="M0 47h160v13H0zM8 51l7-13h-4l8-16 8 16h-4l7 13Zm119 3 9-17h-4l10-20 10 20h-4l9 17Z"/>
+              <path fill="var(--snow)" d="M0 49q44-6 81 1t79-2v12H0Z"/>
+              <path fill="var(--train)" d="M35 49V32h68q12 0 19 17Z"/>
+              <path fill="var(--sun)" d="M40 36h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm15 0h7q5 0 9 6H97Z"/>
+              <path stroke="var(--wood)" strokeWidth="3" strokeLinecap="round" d="M34 50h87m-75 3h5m51 0h5"/>
+            </svg>
+            <input type="radio" name="livery" value={id} checked={selected === id}
+              onChange={() => apply(id)}/>
+            {name}
+          </label>
+        ))}
+      </div>
+      <button type="button" disabled={selected === 'alpine'} onClick={() => {
+        apply('alpine')
+        choices.current?.querySelector('input')?.focus()
+      }}>Reset colours</button>
+    </fieldset>
+  )
+}
+
 export function Profile({ identity, room, recentLogin, switchAccount, children }: {
   identity: string
   room: Room
@@ -93,6 +147,7 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
       <div className="booking-page">
         <h1>Profile</h1>
         {children}
+        <Liveries/>
         <h2>Account</h2>
         <p>{identity}</p>
         {switchAccount && <button onClick={switchAccount}>Switch account</button>}

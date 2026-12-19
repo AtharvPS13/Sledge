@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import { build } from 'esbuild'
 import AxeBuilder from '@axe-core/playwright'
+import { testLiveries } from './livery.test.mjs'
 import { choose, evidence } from './evidence.mjs'
 import { testRecoveryPages } from './lost.test.mjs'
 import assert from 'node:assert/strict'
@@ -1166,6 +1167,7 @@ try {
   await recoveryJourney()
   await receiptJourney()
   await verifiedTicket()
+  await testLiveries(session)
   await accountJourney()
   await stationJourney()
   let failRefresh = false
