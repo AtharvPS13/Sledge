@@ -28,3 +28,17 @@ discriminator) and v1 record (109 bytes) with zero predecessor. The head seeds
 are `sledge`, publisher and opaque handle. Record seeds are `revision`, head key
 and little-endian u32 version. Tests use the public synthetic §15 example and
 reject wrong or missing authority, substituted accounts, zero roots and duplicates.
+
+## Transitions
+
+`advance(expected_version, previous, new_root)` compares the signed open head
+against both the expected version and predecessor. A fresh revision and the
+head move together. The new root must be nonzero and different from its parent.
+`finalize(expected_version, root)` marks only that exact head final. No instruction
+can reopen, delete or rotate it. A replay fails without changing existing data.
+
+The conflict regression preflights two different successors against the same v1
+snapshot, then executes both possible orders of writes to the shared writable
+account. Exactly one succeeds per order. This tests the program's behavior under
+serialized writes, without relying on network timing. The validator also simulates
+initialization through finalization and rejects an additional advance.
