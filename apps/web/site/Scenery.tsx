@@ -1,4 +1,18 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as PrintPointer } from 'react'
+
+// Read from the fixed print, never the moving part under the pointer.
+export const followPointer = {
+  onPointerMove({ currentTarget: print, pointerType, clientX, clientY }: PrintPointer<SVGSVGElement | HTMLDivElement>) {
+    if (pointerType !== 'mouse' || !matchMedia('(prefers-reduced-motion: no-preference) and (forced-colors: none)').matches) return
+    const box = print.getBoundingClientRect()
+    print.style.setProperty('--across', String(2 * (clientX - box.left) / box.width - 1))
+    print.style.setProperty('--down', String(2 * (clientY - box.top) / box.height - 1))
+  },
+  onPointerLeave({ currentTarget: print }: PrintPointer<SVGSVGElement | HTMLDivElement>) {
+    print.style.removeProperty('--across')
+    print.style.removeProperty('--down')
+  },
+}
 
 export function lookAt(surface: HTMLElement, x: number, y: number) {
   const length = Math.max(50, Math.hypot(x, y))

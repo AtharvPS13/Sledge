@@ -2,6 +2,8 @@ import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { privateScreens, roomHandlesError } from '../site/private.tsx'
+import { PassengerPass, Portrait, ProfilePass, type Pass } from '../site/Passenger.tsx'
+import { SleighSpinner } from '../site/Scenery.tsx'
 import { Profile, ReportReceipt } from '../site/Account.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
 import { useState } from 'react'
@@ -19,12 +21,23 @@ const [, profile = '0', id] = /^\/play\/(\d+)(?:\/rooms\/([\w-]+))?$/.exec(locat
 const me = names[+profile]
 const host = profile === '0'
 const path = (player: string, room = id) => '/play/' + player + (room ? '/rooms/' + room : '')
-const screen = id ? '' : location.hash.slice(1)
+let screen = id ? '' : location.hash.slice(1)
 const discover = location.search === '?discover'
-if (!discover) window.addEventListener('hashchange', () => location.reload())
+const stationTabs = ['', 'home', 'profile', 'letters', 'create']
+// Keep station tabs in one document. Room links and player changes still start a fresh session.
+if (!discover) window.addEventListener('hashchange', () => {
+  const next = location.hash.slice(1)
+  if (id || !token || entry.busy || entry.retryPending || view.busy || view.cleanupPending ||
+      !stationTabs.includes(next)) return location.reload()
+  screen = next
+  room.suspend()
+  desk.reset()
+  if (!next || next === 'home' || next === 'letters') void desk.resume()
+})
 const invited = location.hash.startsWith('#token=')
 let invite = invited ? location.hash : ''
-if (!discover && (location.hash || location.search)) history.replaceState(null, '', location.pathname)
+if (!discover && (id || !stationTabs.includes(screen)) && (location.hash || location.search))
+  history.replaceState(null, '', location.pathname)
 const local = { 'x-sledge-local': '1' }
 async function send(req: Request) {
   const url = new URL(req.url)
@@ -86,6 +99,7 @@ function render() {
 }
 
 async function start() {
+  root.render(<div className="opening" role="status"><SleighSpinner/>Opening Sledge…</div>)
   const session = await fetch('/session/' + profile, { method: 'POST', headers: local })
   if (!session.ok) throw Error()
   token = await session.text()
@@ -205,6 +219,8 @@ const { Room, Letters, Withdrawal } = privateScreens({
 })
 
 function App() {
+  const [pass, setPass] = useState<Pass>()
+  const [editing, edit] = useState(false)
   if (view.cleanupPending)
     return (
       <main className="paper">
@@ -214,32 +230,41 @@ function App() {
     )
   if (discover) return <Directory token={token} profile={profile} />
   const home = '/play/' + profile
+  const station = id ? home : ''
   const routes = {
-    home, discover: home + '?discover', create: host ? home + '#create' : undefined,
-    letters: home + '#letters', profile: home + '#profile',
+    home: id ? home : '#home', discover: home + '?discover', create: host ? station + '#create' : undefined,
+    letters: station + '#letters', profile: station + '#profile',
   }
   const tab = screen === 'letters' || screen === 'profile' || (screen === 'create' && host)
   const current = id ? undefined : tab ? screen : 'home'
   const busy = !!(entry.busy || view.busy)
   return (
     <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
-      account={
+      account={<>
+        {pass && <button className="pass-badge" disabled={busy || entry.retryPending} onClick={() => edit(true)}
+          aria-label={`Passenger pass: ${pass.name}`}>
+          <Portrait pass={pass}/><bdi>{pass.name}</bdi>
+        </button>}
         <Dropdown label="Playing as" value={profile} options={Object.entries(names)}
           onChange={player => { conceal(); location.assign(path(player)) }} disabled={busy || entry.retryPending}/>
-      }
+      </>}
     >
+      {editing && <PassengerPass saved={pass} welcome={false} close={next => {
+        if (next) setPass(next)
+        edit(false)
+      }}/>}
       {current === 'home' ? (
         <>
           <Departures entry={entry} resume={desk.resume} create={routes.create}
             select={rid => location.assign(path(profile, rid))} />
           <p className="rail-local">Local playthrough · Use test names and wishes only. Anyone on this device can switch players.</p>
         </>
-      ) : <Exchange busy={busy} />}
+      ) : <Exchange busy={busy} pass={pass} editPass={() => edit(true)}/>}
     </StationShell>
   )
 }
 
-function Exchange({ busy }: { busy: boolean }) {
+function Exchange({ busy, pass, editPass }: { busy: boolean; pass?: Pass; editPass: () => void }) {
   const r = view.room,
     offer = entry.offer
   const back = () => {
@@ -282,7 +307,9 @@ function Exchange({ busy }: { busy: boolean }) {
                 identity={
                   me + ' · Local test player. Deletion affects everyone using this identity until restart.'
                 }
-              />
+              >
+                <ProfilePass pass={pass} edit={editPass}/>
+              </Profile>
             ) : (
               <Create desk={desk} follow={follow}/>
             ))}

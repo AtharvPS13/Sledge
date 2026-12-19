@@ -87,6 +87,21 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
   )
 }
 
+export function ProfilePass({ pass, edit }: { pass?: Pass; edit: () => void }) {
+  return <>
+    <h2>Your avatar</h2>
+    <div className="profile-pass">
+      {pass ? <><Portrait pass={pass} preview/><bdi>{pass.name}</bdi></> :
+        <span className="portrait-sample" aria-hidden="true">
+          <Portrait pass={original}/>
+          <Portrait pass={{ ...original, portrait: 'Snowy owl' }}/>
+          <Portrait pass={{ ...original, portrait: 'Fox in a scarf', scarf: 'Marigold' }}/>
+        </span>}
+      <button type="button" onClick={edit}>{pass ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
+    </div>
+  </>
+}
+
 export function PassengerPass({ saved, welcome, close }: {
   saved?: Pass
   welcome: boolean

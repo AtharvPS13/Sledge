@@ -286,9 +286,29 @@ export async function testRecoveryPages(browser, local, files, settings) {
     const progress = document.querySelector('.metres').innerText
     click('pause')
     click('exit')
+    // Seed 1 has three centre hazards. Drive straight through all of them.
+    Math.random = () => 1 / 2 ** 32
+    document.querySelector('[data-alpine-launch]').click()
+    Math.random = random
+    click('start')
+    click('mute')
+    now = performance.now()
+    const hearts = []
+    for (let i = 0; i < 480 && !document.querySelector('.ticket'); i++) {
+      const tally = document.querySelector('.punch').textContent
+      if (hearts.at(-1) !== tally) hearts.push(tally)
+      advance()
+    }
+    const loss = document.querySelector('.ticket h2').innerText
+    click('start')
+    hearts.push(document.querySelector('.punch').textContent)
+    click('pause')
+    click('exit')
     window.requestAnimationFrame = request
-    return { ticket, mode, progress, cues: [...cues] }
+    return { ticket, mode, progress, cues: [...cues], hearts, loss }
   })
+  assert.deepEqual(result.hearts, ['♥♥♥', '♥♥♡', '♥♡♡', '♥♥♥'])
+  assert.equal(result.loss, 'Out of hearts')
   assert.ok(result.cues.includes('Log · left'))
   assert.ok(result.cues.includes('Jump now!'))
   assert.equal(result.mode, 'replay')

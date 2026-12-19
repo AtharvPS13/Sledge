@@ -452,10 +452,14 @@
   .post-office:hover .post-box path:last-child { animation: lantern 1.4s ease-in-out }
   @keyframes lantern { 45% { filter: drop-shadow(0 0 8px #ffcd5a); fill: white } }
 
-  .post-office:hover .post-letter { animation-name: offer-gift }
+  .post-office .post-letter {
+    translate: calc(var(--across, 0) * 5px) calc(var(--down, 0) * 6px);
+    rotate: calc(var(--down, 0) * 9deg);
+    transition: translate .28s ease-out, rotate .28s ease-out;
+  }
   .booking:has(.booking-review) {
     .post-gnome { transform-origin: 130px 237px; animation: reach .9s ease-in-out }
-    .post-office .post-letter { animation: none }
+    .post-office .post-letter { animation: none; translate: none; rotate: none }
     /* Only the envelope goes into the slot. The last path is the mitten. */
     .post-letter > :not(:last-child) { transform-origin: 181px 148px; animation: post-letter .72s ease-in-out forwards }
   }
@@ -470,8 +474,12 @@
   .booking-review .timetable div:nth-child(3) { animation-delay: .14s }
   @keyframes print-date { from { transform: translateY(6px) } }
 
-  .bag-tag { transform-origin: 242px 87px; animation: swing-tag 1.45s ease-out }
-  .luggage:hover .bag-tag { animation-name: sway }
+  .bag-tag {
+    transform-origin: 242px 87px;
+    animation: swing-tag 1.45s ease-out;
+    rotate: calc(var(--across, 0) * -23deg);
+    transition: rotate .65s cubic-bezier(.25,1.55,.45,1);
+  }
   @keyframes swing-tag {
     from { transform: rotate(-34deg) }
     24% { transform: rotate(19deg) }
