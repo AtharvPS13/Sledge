@@ -1,0 +1,26 @@
+[package]
+name = "sledge-registry"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+path = "src/lib.rs"
+
+[dependencies]
+anchor-lang = "=1.2.2"
+
+[features]
+no-entrypoint = []
+cpi = ["no-entrypoint"]
+no-idl = []
+no-log-ix-name = []
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[profile.release]
+overflow-checks = true
+lto = "fat"
+codegen-units = 1
