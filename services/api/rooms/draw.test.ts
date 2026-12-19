@@ -45,6 +45,9 @@ test('freeze invalidates readiness; simultaneous draws commit one version, repla
   const f=await fixture();
   let room=await draws.freeze(f.host,f.rid,k(),f.revision,{epoch:f.epoch});
   assert.equal(room.data.phase,'confirming');assert.equal(room.data.epoch,f.epoch+1);assert.equal(room.data.summary.ready,0);
+  const firstPass = new Date(now + 7_200_000).toISOString();
+  assert.equal(room.data.confirmBy, firstPass);
+  assert.equal((await rooms.read(f.people[0], f.rid)).data.confirmBy, firstPass);
   await assert.rejects(draws.draw(f.host,f.rid,k(),room.revision,{epoch:room.data.epoch}),err('PAUSED'));
   for(const p of f.people)room=await seats.ready(p,f.rid,k(),room.revision,{rosterEpoch:room.data.epoch,consent:true});
   const keys=[k(),k()],revision=room.revision,body={epoch:room.data.epoch};
@@ -53,6 +56,7 @@ test('freeze invalidates readiness; simultaneous draws commit one version, repla
   const winner=race.findIndex(r=>r.status==='fulfilled');
   const result=await draws.draw(f.host,f.rid,keys[winner],revision,body);
   assert.equal(result.activeVersion,1);assert.equal(result.data.phase,'active');
+  assert.ok(!('confirmBy' in result.data));
   const state=await raw(f.rid);
   assert.equal(state.revision,revision+1);
   assert.equal(state.edges?.length,4);assert.equal(new Set(state.edges?.map(e=>e.receiver)).size,4);

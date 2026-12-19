@@ -147,6 +147,33 @@ test('save, ready, freeze and draw send just the selected fields and explicit co
   for (const key of keys) assert.match(key!, /^[a-f0-9-]{36}$/)
 })
 
+test('a changed roster cancels confirmation; an infeasible draw refreshes without replay', async t => {
+  const { controller: c, calls, replies, last } = harness(t)
+  const first = { ...picker.room, phase: 'confirming', can: ['ready'] }
+  const revised = { ...first, epoch: 1, revision: 5 }
+  const next = envelope(revised, 5, null)
+  replies.push(envelope(first, 4, null), next, next)
+  await c.enter(first.id, 'player')
+  await c.act({ type: 'ready', revision: 4, consent: true })
+  assert.equal(last().error, 'STALE')
+  assert.equal(last().rosterChanged, true)
+  assert.equal(calls.filter(r => r.method !== 'GET').length, 0)
+  const host = envelope({ ...revised, role: 'non-playing-host', roster: undefined, ownDraft: undefined,
+    self: { seat: null, ready: false, notice: null }, can: ['draw'], summary: { active: 4, ready: 4 } }, 5, null)
+  replies.push(host, host, Response.json({ error: { code: 'INFEASIBLE', action: 'edit' }, requestId: 'x' },
+    { status: 422 }), host)
+  await c.enter(first.id, 'host')
+  await c.act({ type: 'draw', revision: 5 })
+  assert.equal(last().room?.phase, 'confirming')
+  assert.equal(last().error, 'INFEASIBLE')
+  assert.equal(calls.filter(r => r.method === 'POST').length, 1)
+  replies.push(host, Response.json({ error: { code: 'RETRY', action: 'retry' }, requestId: 'y' },
+    { status: 503 }))
+  await c.act({ type: 'draw', revision: 5 })
+  assert.equal(last().error, 'RETRY')
+  assert.equal(calls.filter(r => r.method === 'POST').length, 2)
+})
+
 test('a playing host must switch to a separate player view before opening', async t => {
   const { controller: c, replies, calls, last } = harness(t)
   const host = { ...room, role: 'playing-host', can: ['close'], readiness: [] }

@@ -7,9 +7,9 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { start } from '../local/server.ts'
 import { names, email } from '../local/shared.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css'])
+for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
-for (const name of ['station.svg', 'carriage.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
@@ -30,6 +30,7 @@ const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
 const loseReply = new WeakSet()
+const lateCheckIn = new WeakSet()
 async function session(index, intercept, beforeLogin, pass = 'skip', provider = {}) {
   const context = await browser.newContext({ hasTouch: index === 8, viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
@@ -153,7 +154,13 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
         body: req.postData() ?? undefined,
       })
       if (res.ok && req.method() !== 'GET' && loseReply.delete(p)) return reply({})
-      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')))
+      if (res.ok && /\/rooms\/[\w-]+$/.test(path) && lateCheckIn.delete(p)) {
+        const room = await res.json()
+        room.serverTime = room.data.confirmBy
+        return reply(room)
+      }
+      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')) ||
+          (res.status === 422 && path.endsWith('/draw')))
         expectedErrors.set(req.url(), res.status)
       return route.fulfill({
         status: res.status,
@@ -787,17 +794,111 @@ try {
     await click(host, 'Refresh')
     await see(host, i + 2 + ' players')
   }
+  const issued = []
+  for (const p of players) p.on('request', req => {
+    if (req.url().startsWith(api) && ['PUT','POST'].includes(req.method())) issued.push(new URL(req.url()).pathname.split('/').pop())
+  })
+  await evidence(host, 'carriage')
+  await host.getByRole('button', { name: 'Lock guest list' }).press('Enter')
+  await host.getByRole('dialog', { name: 'Lock the guest list?' }).waitFor()
+  await host.keyboard.press('Escape')
+  assert.equal(await host.locator(':focus').innerText(), 'Lock guest list')
+  assert.deepEqual(issued, [])
   await click(host, 'Lock guest list')
+  await click(host, 'Close admissions')
+  await see(host, '0 of 4 ready')
+  assert.ok(await host.getByRole('button', { name: 'Draw names' }).isDisabled())
+  assert.equal(await host.getByLabel('Gift wish').count(), 0)
+  await host.getByText(/First check-in/).waitFor()
+  await see(host, '120 min left')
+  lateCheckIn.add(host)
+  await click(host, 'Write my wishes')
   await see(host, 'Your wish list')
-  for (const p of players) {
-    if (p !== host) await click(p, 'Refresh')
+  await see(host, 'Check-in has passed. Everyone keeps their seat and can still confirm.')
+  await host.getByLabel('Gift wish').fill('An unfinished page')
+  await click(host, 'Home')
+  await click(host, 'Keep editing')
+  assert.equal(await host.getByLabel('Gift wish').inputValue(), 'An unfinished page')
+  await click(host, 'Back to host view')
+  await click(host, 'Discard draft')
+  await click(host, 'Write my wishes')
+  assert.equal(await host.getByLabel('Gift wish').inputValue(), '')
+  await host.getByLabel('Gift wish').fill('private@example.test')
+  await click(host, 'Save wishes')
+  await see(host, 'Leave out links, contact details and angle brackets.')
+  assert.equal(await host.locator(':focus').getAttribute('name'), 'wish')
+  assert.deepEqual(issued, ['freeze'])
+  const author = players[1]
+  for (const [i, p] of players.entries()) {
+    if (p !== host && p !== author) await click(p, 'Refresh')
     await p.getByLabel('Gift wish').fill('Tea')
     await p.getByLabel('Second idea').fill('Cocoa')
-    await click(p, 'Save and confirm')
+    if (p === host) {
+      await p.getByText('Private exclusions', { exact: true }).press('Enter')
+      assert.equal(await p.getByRole('checkbox').count(), 3)
+      for (const peer of ['Asha', 'Dev', 'Ira']) await p.getByLabel(peer, { exact: true }).check()
+      await evidence(p, 'wish-list')
+    }
+    await click(p, 'Save wishes')
+    await see(p, 'Wishes saved')
+    assert.equal(issued.filter(type => type === 'ready').length, i)
+    assert.equal(await p.getByLabel('Gift wish').count(), 0)
+    assert.equal(await p.locator('[role=status], [role=alert], [aria-live]').filter({ hasText: /Tea|Cocoa|Asha|Dev|Ira/ }).count(), 0)
+    if (p === host) {
+      await evidence(p, 'saved')
+      await p.evaluate(() => {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await p.getByText('Wishes saved').waitFor({ state: 'detached' })
+      assert.equal(await p.getByText('Cocoa').count(), 0)
+      await p.evaluate(() => {
+        delete document.hidden
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      await see(p, 'Your wish list')
+      assert.equal(await p.getByLabel('Second idea').inputValue(), 'Cocoa')
+      assert.equal(await p.getByRole('button', { name: 'Confirm I’m ready' }).count(), 0)
+      await click(p, 'Save wishes')
+      await see(p, 'Wishes saved')
+      await click(author, 'Refresh')
+      await author.getByLabel('Gift wish').fill('Keep this draft')
+    }
+    await p.getByRole('button', { name: 'Confirm I’m ready' }).press('Enter')
     await see(p, 'You’re ready')
+    assert.equal(await p.getByText('Cocoa', { exact: true }).count(), 0)
+    if (p === host) {
+      await see(host, '1 of 4 ready')
+      // A different player confirmed while this tab was writing.
+      await click(author, 'Save wishes')
+      await author.getByRole('alert').filter({ hasText: /room changed/ }).waitFor()
+      assert.equal(await author.getByLabel('Gift wish').inputValue(), 'Keep this draft')
+      assert.equal(issued.filter(type => type === 'card').length, 2)
+      await evidence(host, 'waiting')
+    }
   }
   await click(host, 'Refresh')
+  await see(host, '4 of 4 ready')
   await click(host, 'Draw names')
+  await click(host, 'Confirm draw')
+  await see(host, 'A draw isn’t possible yet.')
+  assert.doesNotMatch(await host.getByRole('alert').innerText(), /Asha|Dev|Ira|Cocoa/)
+  assert.equal(issued.filter(type => type === 'draw').length, 1)
+  await click(host, 'Edit wishes')
+  await host.getByText('Private exclusions', { exact: true }).press('Enter')
+  assert.equal(await host.locator('input:checked').count(), 3)
+  for (const peer of ['Asha', 'Dev', 'Ira']) await host.getByLabel(peer, { exact: true }).uncheck()
+  await click(host, 'Save wishes')
+  await see(host, '3 of 4 ready')
+  await click(host, 'Confirm I’m ready')
+  await click(host, 'Draw names')
+  await evidence(host, 'draw')
+  loseReply.add(host)
+  await click(host, 'Confirm draw')
+  await see(host, 'Check the room before trying again.')
+  await click(host, 'Refresh room')
+  await host.getByRole('button', { name: 'Open my letter' }).waitFor()
+  assert.equal(issued.filter(type => type === 'draw').length, 2)
   await click(host, 'Letters')
   await click(host, 'Winter gift club · active')
   await see(host, 'Server-only draw · no blockchain receipt')
@@ -854,6 +955,8 @@ try {
   await see(host, 'Organiser only')
   await click(host, 'Create room')
   await see(host, '0 players')
+  assert.equal(await host.getByRole('button', { name: 'Write my wishes' }).count(), 0)
+  assert.ok(await host.getByRole('button', { name: 'Lock guest list' }).isDisabled())
   await host.getByLabel('Verified email').fill('ira@example.test')
   await click(host, 'Create invitation')
   await host.getByRole('button', { name: /Revoke invitation/ }).click()

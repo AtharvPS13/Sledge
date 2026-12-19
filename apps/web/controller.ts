@@ -21,6 +21,8 @@ type Problem = ReturnType<typeof errorResponse.parse>['error']['code']
 export type View = {
   verification?: 'historical' | 'mismatch'
   room?: RoomVM
+  clockOffset?: number
+  rosterChanged?: boolean
   letter?: Extract<AssignmentVM, { kind: 'open' }>
   busy?: Command['type'] | 'refresh' | 'deleteAccount'
   canOrder?: boolean
@@ -160,9 +162,11 @@ export function createController({ origin, accessToken, render, send = fetch, pr
   let pending: AbortController | undefined
   let timer: ReturnType<typeof setTimeout> | undefined
   let minimum = 0, sealingSince: number | undefined
+  let clockOffset = 0
   let paused = false, disposed = false
 
   function display(next: View) {
+    if (next.room?.phase === 'open' || next.room?.phase === 'confirming') next.clockOffset = clockOffset
     state = next
     render(next)
   }
@@ -230,8 +234,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
           (member && (data.role !== member.role || data.self.seat !== member.seat))) throw new Failure('STALE')
     }
     async function room(value: unknown) {
-      const { data } = roomResponse.parse(value)
+      const { data, serverTime } = roomResponse.parse(value)
       checkRoom(data)
+      clockOffset = Date.parse(serverTime) - Date.now()
       const next = await project(data, role, read)
       guard()
       member ??= { role: data.role, seat: data.self.seat }
@@ -243,19 +248,32 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       display({ busy: 'refresh', caseId })
       const next = await room(await read(''))
       guard()
-      display({ room: next, error, caseId })
+      const rosterChanged = before?.phase === 'confirming' && next.phase === 'confirming' && next.epoch !== before.epoch
+      display({ room: next, error, caseId, rosterChanged })
     }
 
     try {
       guard()
       if (task === 'refresh' || !before) return await refetch()
       if (command) display({ room: before, busy: command.type })
-      const status = roomResponse.parse(await read('/status')).data
+      const snapshot = roomResponse.parse(await read('/status'))
+      const status = snapshot.data
       checkRoom(status)
       if (!samePins(status.pins, before.pins)) return display({ verification: 'mismatch' })
       if (status.revision !== before.revision || status.activeVersion !== before.activeVersion ||
           status.phase !== before.phase || status.epoch !== before.epoch || status.mode !== before.mode) {
         minimum = status.revision
+        // Someone else checking in must not erase an in-progress wish. Keep the
+        // editor only for the same verified seat, saved card and guest list.
+        if (before.role === 'participant' && before.phase === 'confirming' && status.phase === before.phase &&
+            before.epoch === status.epoch && before.self.ready === status.self.ready && before.mode === status.mode) {
+          const next = await room(snapshot)
+          guard()
+          if (next.role === 'participant' && JSON.stringify(next.ownDraft) === JSON.stringify(before.ownDraft) &&
+              JSON.stringify(next.roster) === JSON.stringify(before.roster)) {
+            return display({ room: next, error: command ? 'STALE' : undefined, caseId })
+          }
+        }
         return await refetch(command ? 'STALE' : undefined)
       }
       if (!command) return
@@ -316,9 +334,9 @@ export function createController({ origin, accessToken, render, send = fetch, pr
         guard()
         const code = error instanceof Failure ? error.code : 'RETRY'
         // A lost reserve may have committed. Never replay it or reopen a private letter.
-        if (['STALE', 'LOCKED', 'KEY_REUSED', 'PAUSED'].includes(code) ||
+        if (['STALE', 'LOCKED', 'KEY_REUSED', 'PAUSED', 'INFEASIBLE'].includes(code) ||
             (isProgress(command) && code === 'RETRY')) return await refetch(code)
-        if (!(error instanceof Failure) || error.code !== 'RETRY' || command.type === 'open') throw error
+        if (!(error instanceof Failure) || error.code !== 'RETRY' || command.type === 'open' || command.type === 'draw') throw error
         result = await read(path, init)
       }
       guard()

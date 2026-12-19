@@ -1,0 +1,153 @@
+.rail main:has(.coach) { width: min(94%,72rem); margin-top: clamp(.75rem,3vh,2rem) }
+.rail .coach {
+  grid-template-columns: 37% minmax(0,1fr);
+  align-items: stretch;
+}
+.coach-heading {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 44% minmax(0,1fr);
+  background: var(--pine);
+  color: var(--ivory);
+  border-bottom: 4px double var(--brass);
+}
+.coach-heading > div:first-child {
+  padding: clamp(1.5rem,3vw,2.55rem) 0 clamp(1.5rem,3vw,2.55rem) clamp(1.5rem,3vw,2.55rem);
+  align-self: center;
+}
+.coach-heading p { margin: 0 }
+.coach-heading .rail-sign { color: var(--brass); border: 0; padding: 0; font-size: 1rem }
+.coach-heading h1 {
+  font: clamp(2.7rem,4.8vw,4.35rem)/.98 var(--display);
+  letter-spacing: -.03em;
+  margin: .18em 0 .25em;
+  text-wrap: balance;
+}
+.coach-view {
+  background: url('./coach.svg') right bottom / 100% auto no-repeat;
+  aspect-ratio: 640/244;
+  align-self: end;
+}
+.ledger, .coach-work {
+  min-width: 0;
+  padding: clamp(1.4rem,3vw,2.55rem);
+  align-self: stretch;
+}
+.ledger { background: #f8e6bf; border-right: 1px dashed #986b3e }
+.ledger details, .wishes details {
+  margin: .8rem 0 0;
+  border-top: 1px solid var(--rule);
+}
+.coach summary {
+  display: list-item;
+  min-height: 48px;
+  cursor: pointer;
+  padding: .75rem 0;
+  color: #154747;
+  font-weight: 700;
+  text-decoration: none;
+}
+.coach summary:hover { text-decoration: underline; text-underline-offset: .2rem }
+.guest-count, .ledger li, .coach .room-safety {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.guest-count { margin: .25rem 0; flex-wrap: wrap }
+.rail .ledger button, .rail .coach .room-safety > button, .rail .coach .report-desk > button {
+  margin: 0;
+  padding: .5rem .25rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: .24rem;
+}
+.rail .coach .room-safety > button, .rail .coach .report-desk > button { color: #842f23 }
+.ledger ul {
+  display: block;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.ledger li {
+  padding: .55rem 0;
+  min-height: 44px;
+  border-radius: 0;
+  background: none;
+  border-bottom: 1px solid #b98c555e;
+}
+.ledger li span { font-size: .92rem; color: #724021; flex: none }
+.ledger li .stamped { font-weight: 700; color: #125246 }
+.ledger li .stamped::before { content: '✓ '; font-weight: 700 }
+.ledger p { margin: .9rem 0 .2rem }
+.ledger .check-in { font-variant-numeric: tabular-nums; font-size: .95rem }
+.check-in strong { display: block; margin-top: .35rem }
+.ledger :focus-visible, .coach .room-safety :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.rail .coach .invitation-desk { background: transparent; border: 0; padding: 0; margin: 0 0 1rem; outline: 0 }
+.rail .coach .share-invite button { color: #16464b; background: transparent }
+.coach-work :is(.draw-ready, .saved-wishes) {
+  margin: 1.3rem 0 .8rem;
+  border-top: 1px dashed var(--rule);
+  padding: .55rem 0 0;
+}
+.coach-work .saved-wishes {
+  border-block: 1px dashed var(--rule);
+  padding: .3rem 0;
+  margin: 1rem 0;
+}
+.saved-wishes p:not(:last-child) { font: 1.7rem/1.25 var(--display); color: #842f23 }
+.wishes details { margin-bottom: 1rem; border-bottom: 1px solid var(--rule) }
+.wishes details .tick { margin: 0 }
+.wishes .tick:last-child { margin-bottom: .45rem }
+.wishes #wish-help { font-size: .92rem; margin: .9rem 0 }
+.rail .coach-work [role=alert] {
+  color: #79251d;
+  border-inline-start: 4px solid currentColor;
+  padding: .5rem .8rem;
+  margin: 0 0 1.1rem;
+}
+.rail .coach-work [role=alert] p { margin: .35rem 0 0 }
+.rail .coach button:disabled { opacity: 1; background: #f6e6c7; color: #6e4936; border: 1px dashed #845a3c; cursor: not-allowed }
+.coach .room-safety {
+  grid-column: 1/-1;
+  padding: .4rem clamp(1rem,3vw,2.5rem);
+  border-top: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+.coach .report-desk { margin: 0; border: 0; width: auto }
+.rail .coach .room-safety > button:enabled:hover, .rail .coach .report-desk > button:enabled:hover {
+  background: transparent;
+  color: #651e18;
+  text-decoration-thickness: 2px;
+}
+@media (max-width: 56rem) {
+  .rail .coach { grid-template-columns: minmax(0,1fr) }
+  .ledger { border-right: 0; border-bottom: 1px dashed #986b3e }
+  .ledger, .coach-work { padding: clamp(1.1rem, 4.5vw, 2rem) }
+  .ledger { padding-block: 1rem .4rem }
+  .ledger h2 { font-size: 1.8rem }
+  .ledger ul { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr)); column-gap: 1rem }
+  .ledger .check-in { margin-top: .65rem }
+  .coach-heading h1 { font-size: clamp(2.1rem, 6vw, 3rem) }
+}
+@media (max-width: 37rem) {
+  .coach-heading { grid-template-columns: minmax(0,1fr) }
+  .coach-heading > div:first-child { padding: 1.25rem 1.1rem 0 }
+  .coach-heading h1 { font-size: clamp(2.35rem, 10vw, 3.1rem) }
+  .coach-heading p:last-child { font-size: .95rem }
+  .coach-view { margin-top: .45rem }
+  .ledger li { min-height: 2rem; padding: .27rem 0 }
+  .ledger ul { grid-template-columns: minmax(0,1fr) }
+  .ledger h2 { float: left; margin-right: .75rem; padding-top: .6rem }
+  .ledger .guest-count { margin: 0; justify-content: end }
+  .ledger .guest-count strong { margin-right: auto }
+  .ledger .guest-count + * { clear: both }
+  .ledger .check-in strong { margin-top: .15rem }
+  .ledger details { margin-top: .5rem }
+}
+@media (max-width: 23rem) {
+  .ledger h2 { float: none; padding-top: 0 }
+}

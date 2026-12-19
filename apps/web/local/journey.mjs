@@ -11,9 +11,16 @@ const browser = await chromium.launch()
 const errors = []
 let fullRoom = false
 let capacity
+let organised
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const click = (page, name) => button(page, name).click()
 const see = (page, text) => page.getByText(text, { exact: true }).first().waitFor()
+async function saveAndReview(p) {
+  await click(p, 'Save wishes')
+  await see(p, 'Wishes saved')
+  await click(p, 'Confirm I’m ready')
+  await see(p, 'You’re ready')
+}
 try {
   const players = []
   for (const width of [1280, 375, 390, 760, 320]) {
@@ -93,16 +100,19 @@ try {
     await see(host, i + 2 + ' players')
   }
   await click(host, 'Lock guest list')
+  await click(host, 'Close admissions')
+  await click(host, 'Write my wishes')
   await see(host, 'Your wish list')
   for (const p of players) {
     if (p !== host) await p.reload()
     await p.getByLabel('Gift wish').fill('A book')
-    await click(p, 'Save and confirm')
-    await see(p, 'You’re ready')
+    await saveAndReview(p)
+    if (p === host) assert.ok(await button(host, 'Draw names').isDisabled())
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   await click(host, 'Refresh')
   await click(host, 'Draw names')
+  await click(host, 'Confirm draw')
   for (const p of players) {
     if (p !== host) await p.reload()
     await click(p, 'Open my letter')
@@ -167,16 +177,18 @@ try {
     await play(0)
   }
   await click(solo, 'Lock guest list')
+  await click(solo, 'Close admissions')
+  await click(solo, 'Write my wishes')
   for (let i = 0; i < 4; i++) {
     if (i) await play(i)
-    await click(solo, 'Save and confirm')
-    await see(solo, 'You’re ready')
+    await saveAndReview(solo)
   }
   await play(0)
   await click(solo, 'Edit wishes')
   await solo.getByLabel('Gift wish').fill('Ribbons')
-  await click(solo, 'Save and confirm')
+  await saveAndReview(solo)
   await click(solo, 'Draw names')
+  await click(solo, 'Confirm draw')
   await click(solo, 'Open my letter')
   await see(solo, 'Your private recipient')
   await play(1)
@@ -195,30 +207,86 @@ try {
   await click(solo, 'Review terms')
   await click(solo, 'Create room')
   await see(solo, '1 player')
-  for (const [i, name] of names.slice(1).entries()) {
+  await choose(solo, 'Invite a friend', names[12])
+  await click(solo, 'Create invitation')
+  await click(solo, 'Copy invitation')
+  const spare = await solo.evaluate(() => navigator.clipboard.readText())
+  await choose(solo, 'Invite a friend', names[1])
+  for (const name of names.slice(1, 12)) {
     await click(solo, 'Create invitation')
     await click(solo, `Review as ${name}`)
     assert.equal(await solo.getByLabel('Display name').inputValue(), name)
     await solo.getByRole('checkbox').check()
-    if (i === 11) {
-      fullRoom = true
-      const unavailable = solo.waitForResponse(r => r.url().endsWith('/join') && !r.ok())
-      await click(solo, 'Join room')
-      const status = (await unavailable).status()
-      await see(solo, 'Invitation unavailable')
-      assert.equal(await solo.getByLabel('Display name').count(), 0)
-      assert.equal(status, 404)
-    } else {
-      await click(solo, 'Join room')
-      await see(solo, 'Waiting for the host')
-      await play(0)
-    }
+    await click(solo, 'Join room')
+    await see(solo, 'Waiting for the host')
+    await play(0)
   }
+  await see(solo, 'All seats are taken')
+  assert.equal(await button(solo, 'Create invitation').count(), 0)
+  assert.equal(await solo.getByRole('button', { name: /Revoke invitation/ }).count(), 1)
+  await solo.goto(spare)
+  await solo.getByRole('checkbox').check()
+  fullRoom = true
+  const unavailable = solo.waitForResponse(r => r.url().endsWith('/join') && !r.ok())
+  await click(solo, 'Join room')
+  const status = (await unavailable).status()
+  await see(solo, 'Invitation unavailable')
+  assert.equal(await solo.getByLabel('Display name').count(), 0)
+  assert.equal(status, 404)
+  organised = await start(0)
+  await solo.goto('http://127.0.0.1:' + organised.address().port)
+  await solo.getByRole('link', { name: 'Create', exact: true }).click()
+  await solo.getByLabel('Organise without taking part').check()
+  await click(solo, 'Review terms')
+  await click(solo, 'Create room')
+  await see(solo, '0 players')
+  for (const name of names.slice(1, 6)) {
+    await click(solo, 'Create invitation')
+    await click(solo, 'Review as ' + name)
+    await solo.getByRole('checkbox').check()
+    await click(solo, 'Join room')
+    await see(solo, 'Waiting for the host')
+    await play(0)
+  }
+  await click(solo, 'Lock guest list')
+  await click(solo, 'Close admissions')
+  await see(solo, '0 of 5 ready')
+  assert.equal(await button(solo, 'Write my wishes').count(), 0)
+  await play(1)
+  await saveAndReview(solo)
+  await play(2)
+  await solo.getByLabel('Gift wish').fill('Gingerbread')
+  await solo.getByText('Private exclusions', { exact: true }).click()
+  await solo.getByLabel(names[5], { exact: true }).check()
+  await click(solo, 'Save wishes')
+  await see(solo, 'Wishes saved')
+  await host.goto(solo.url().replace('/play/2/', '/play/5/'))
+  await click(host, 'Leave room')
+  await click(host, 'Confirm withdrawal')
+  await see(host, 'You left the room')
+  await click(solo, 'Confirm I’m ready')
+  await see(solo, 'The guest list changed. Everyone must review it and confirm again.')
+  await see(solo, '0 of 4 ready')
+  assert.equal(await solo.getByText(names[5], { exact: true }).count(), 0)
+  assert.equal(await solo.getByLabel('Gift wish').inputValue(), 'Gingerbread')
+  assert.equal(await solo.locator('input:checked').count(), 0)
+  await saveAndReview(solo)
+  for (const i of [1, 3, 4]) {
+    await play(i)
+    await saveAndReview(solo)
+  }
+  await play(0)
+  await see(solo, '4 of 4 ready')
+  await click(solo, 'Draw names')
+  await click(solo, 'Confirm draw')
+  await see(solo, 'Draw complete. Only players can open letters.')
+  assert.equal(await button(solo, 'Open my letter').count(), 0)
   assert.deepEqual(errors, [])
   console.log('Five isolated players, repair, delivery and close passed')
 } finally {
   await browser.close()
   capacity?.close()
+  organised?.close()
   server.close()
   await once(server, 'close')
 }

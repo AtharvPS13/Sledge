@@ -7,7 +7,7 @@ Use the schemas exported by `@sledge/contracts` on the server before serializati
 | Route or result | Schema and responsibility |
 | --- | --- |
 | Room | `roomResponse` matches envelope revision and active version to the room. Use `hostRoom` or `playerRoom` for the expected projection. A playing host switches to a separate participant view to see their own card. |
-| Confirmation | `roster` contains other aliases only. `ownDraft` belongs to the authenticated seat. Only host views carry readiness rows. A non-playing host has a null seat. |
+| Confirmation | `roster` contains other aliases only. `ownDraft` belongs to the authenticated seat. Only host views carry readiness rows. A non-playing host has a null seat. During `confirming`, `confirmBy` is the optional first check-in time for both views. Compare it to the envelope’s `serverTime`. Passing it does not drop seats or prevent confirmation. |
 | Sent gift | `incoming` carries a version and a separate opaque reference. The backend issues it only to the recipient after dispatch. |
 | Deliberate open | `assignmentResponse` carries a current open letter or a non-open state with only a safe action. Polling must never request the private letter. On a mismatch or historical proof, clear the open view and disable spending. |
 | Private receipt | On the server, first authorize the session, membership, room and expiry. Pass the current edge and server-recorded opening facts for that room to `canReadReceipt`. Only then return a `receiptResponse`. No caller-supplied access facts. |

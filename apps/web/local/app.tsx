@@ -127,9 +127,9 @@ function Invitations() {
   const friend = available.includes(choice) ? choice : available[0]
   const index = String(names.indexOf(friend))
   const link = pendingLink?.friend === friend ? pendingLink.url : undefined
-  if (!friend) return null
   return (
     <section className="invitation-desk">
+      {!friend || r.summary.active >= 12 ? <h2>All seats are taken</h2> : <>
       <h2>Invite your friends</h2>
       <Dropdown label="Invite a friend" value={friend} options={available} onChange={name => {
         pendingLink = undefined
@@ -160,6 +160,7 @@ function Invitations() {
           </div>
         </div>
       )}
+      </>}
       {r.role !== 'participant' &&
         r.unusedInvites?.map((inv, i) => (
           <Button
@@ -253,7 +254,7 @@ function Exchange({ busy }: { busy: boolean }) {
     <div className="exchange-layout">
       <div className="paper">
         <ReportReceipt view={view} retry={room.refresh}/>
-        {error && !view.caseId && !invited && !entry.retryPending && (
+        {error && !view.caseId && !invited && !entry.retryPending && !(view.error && r && ['open','confirming'].includes(r.phase)) && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
         {error && !view.caseId && !invited && id && !offer && !r && !entry.retryPending && (
@@ -291,7 +292,7 @@ function Exchange({ busy }: { busy: boolean }) {
         </fieldset>
       </div>
       <aside className="side">
-        {terms && (
+        {terms && !['open','confirming'].includes(terms.phase) && (
           <>
             <h2>Room terms</h2>
             <strong>₹{terms.budgetINR} including shipping</strong>

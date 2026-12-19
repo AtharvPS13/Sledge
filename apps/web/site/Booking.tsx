@@ -5,9 +5,9 @@ import type { createEntryController, EntryView } from '../entry.ts'
 import { Dropdown } from './Dropdown.tsx'
 
 type Desk = ReturnType<typeof createEntryController>
-const modes = { bought: 'Purchased', handmade: 'Handmade', digital: 'Digital', either: 'Flexible' }
-const cost = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
-const departure = new Intl.DateTimeFormat('en-IN', {
+export const modes = { bought: 'Purchased', handmade: 'Handmade', digital: 'Digital', either: 'Flexible' }
+export const cost = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+export const departure = new Intl.DateTimeFormat('en-IN', {
   timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
 })
 const stops = ['Join by', 'Send by', 'Open gifts']

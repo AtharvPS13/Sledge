@@ -243,6 +243,7 @@ async function boot() {
     const unused = r.unusedInvites ?? []
     return (
       <section className="invitation-desk">
+        {r.summary.active >= 12 ? <h2>All seats are taken</h2> : <>
         <div className="invite-title"><h2>Invite your friends</h2><RobinStamp/></div>
         <p>One private link per verified inbox. Share it yourself. A fresh link replaces any unused one for that address.</p>
         {entry.reissue && <p role="status">The link can’t be recovered. Reissue it for the same inbox.</p>}
@@ -268,6 +269,7 @@ async function boot() {
           </div>
         </form>
         {link && unused.length > 0 && <div className="share-invite"><CopyInvitation link={link}/></div>}
+        </>}
         {unused.map((inv, i) => (
           <button className="revoke" key={inv.id} onClick={() => confirm(inv.id)}>
             Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString('en-IN', {
@@ -296,6 +298,7 @@ async function boot() {
     isHost: () => host,
     Invitations,
     clearInvite,
+    onWishEdit: changed => { dirty = changed },
   })
   function App() {
     const offer = entry.offer
@@ -329,10 +332,12 @@ async function boot() {
             dirty = false
             void home(next)
           }}>
-          <p>These terms haven’t been submitted. Leaving will discard your changes.</p>
+          <p>{active ? 'Leaving will discard your unsaved wishes and exclusions.' :
+            'These terms haven’t been submitted. Leaving will discard your changes.'}</p>
         </Confirm>}
         <ReportReceipt view={view} retry={room.refresh}/>
-        {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' && (
+        {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' &&
+          !(active && (!view.room || (view.error && ['open','confirming'].includes(view.room.phase)))) && (
           <p role="alert">{current === 'profile' ? 'We couldn’t confirm the deletion request. Sign in again to check your access.' :
             problem === 'INVALID' ? 'Check your entry and try again.' :
             'Action unavailable. Review the current details before retrying.'}</p>
@@ -354,6 +359,12 @@ async function boot() {
                 <h1>You left the room</h1>
                 <Withdrawal />
               </>
+            ) : !busy && view.error === 'RETRY' && !view.caseId ? (
+              <div className="booking-retry">
+                <h1>We couldn’t verify the update</h1>
+                <p role="alert">Check the room before trying again.</p>
+                <button onClick={room.refresh}>Refresh room</button>
+              </div>
             ) : !busy && !view.caseId ? (
               <p role="alert">
                 {view.verification === 'mismatch'

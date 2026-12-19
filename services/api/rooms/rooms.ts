@@ -91,6 +91,7 @@ export function project(state: RoomState, subject: string, now: number) {
     id: state.id, title: t.title, phase: state.phase, revision: state.revision, epoch: state.epoch,
     activeVersion: state.activeVersion, budgetINR: t.budgetINR, joinBy: t.joinBy, sendBy: t.sendBy,
     openAt: t.openAt, giftMode: t.giftMode, mode: t.settlement,
+    ...(state.phase === 'confirming' && state.confirmBy ? { confirmBy: state.confirmBy } : {}),
     ...(state.pins ? { pins: state.pins } : {}),
     summary: { active: active.length, ready: active.filter(ready).length },
     self: { seat: self?.seat ?? null, ready: !!self && ready(self),

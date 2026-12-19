@@ -25,6 +25,7 @@ const productionSources = new Set([
   'apps/web/site/Booking.tsx',
   'apps/web/site/Dropdown.tsx',
   'apps/web/site/Account.tsx',
+  'apps/web/site/Carriage.tsx',
   'packages/contracts/index.ts',
   'packages/matching/draw.ts',
   'packages/verification/index.ts',
@@ -86,7 +87,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
     checkReleaseGraph(result.metafile);
     results.push(...result.outputFiles);
   }
-  if (!lambdaOnly) for (const name of ['index.html','site.css','station.css','booking.css','station.svg','carriage.svg',
+  if (!lambdaOnly) for (const name of ['index.html','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
   }
