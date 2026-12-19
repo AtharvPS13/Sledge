@@ -35,10 +35,10 @@ async function actor() {
   await client.send(new PutItemCommand({ TableName, Item: { ...profileKey(p), disabled: { BOOL: false }, sessionCutoff: { N: '0' } } }));
   return p;
 }
-async function fixture(n = 6) {
+async function fixture(n = 6, settlement: 'solana-devnet-memo' | 'server-only' = 'solana-devnet-memo') {
   const host = await actor(), people = await Promise.all(Array.from({ length: n }, actor));
   const created = await rooms.create(host, uuid(), { title: 'Private fixture', budgetINR: 700, plays: false, giftMode: 'bought',
-    settlement: 'solana-devnet-memo', joinBy: day(1), sendBy: day(2), openAt: day(3) });
+    settlement, joinBy: day(1), sendBy: day(2), openAt: day(3) });
   const rid = created.data.id, state = await read(rid);
   state.phase = 'confirming'; state.epoch = 1;
   state.seats = people.map((p, i) => ({ seat: id(), subject: p.subject, display: 'Friend' + i,
@@ -215,4 +215,35 @@ test('exact terminal row condition fences a changed publication result after rea
   assert.equal(unchanged.revision, pending.revision);
   assert.equal(await repair().resume(f.rid), true);
   assert.equal((await read(f.rid)).phase, 'hold');
+});
+
+test('V15 keeps publication pending while a separate server-only room draws and opens', async () => {
+  // B8 supports Memo only. The local registry must stay outside the admission allowlist.
+  const original = await fixture();
+  const pending = await start(original);
+  await assert.rejects(rooms.create(original.host, uuid(), {
+    ...pending.terms, settlement: 'solana-devnet-registry',
+  }), err('INVALID'));
+  const job = publicationKey(pending.pending!.job);
+  const row = await get(job);
+  assert.ok(row);
+  assert.equal(await repair().resume(original.rid), false);
+
+  const fallback = await fixture(6, 'server-only');
+  assert.notEqual(fallback.rid, original.rid);
+  const draw = await draws.draw(fallback.host, fallback.rid, uuid(), fallback.state.revision, { epoch: 1 });
+  assert.equal(draw.data.phase, 'active');
+  const opened = await draws.open(fallback.people[0], fallback.rid, uuid(), draw.revision, { version: 1 });
+  assert.equal(opened.data.kind, 'open');
+  if (opened.data.kind === 'open') assert.equal(opened.data.verification, 'serverOnly');
+  const state = await read(fallback.rid);
+  assert.equal(state.terms.settlement, 'server-only');
+  assert.equal(state.pins, undefined);
+  assert.equal(state.pending, undefined);
+
+  assert.equal(await repair().resume(original.rid), false);
+  await assert.rejects(draws.open(original.people[0], original.rid, uuid(), pending.revision, { version: 1 }), err('PAUSED'));
+  await assert.rejects(draws.receipt(original.people[0], original.rid), err('PAUSED'));
+  assert.deepEqual(await read(original.rid), pending);
+  assert.deepEqual(await get(job), row);
 });
