@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 244" width="1280" height="488">
   <defs>
     <linearGradient id="twilight" x2="0" y2="1">
-      <stop stop-color="#112e36"/><stop offset=".4" stop-color="#47758a"/><stop offset=".64" stop-color="#efa279"/>
+      <stop stop-color="#1d3e78"/><stop offset=".4" stop-color="#47758a"/><stop offset=".64" stop-color="#efa279"/>
     </linearGradient>
     <linearGradient id="glass" x2="0" y2="1">
       <stop stop-color="#ffbe63"/><stop offset="1" stop-color="#fff3c2"/>
     </linearGradient>
     <linearGradient id="shade">
-      <stop stop-color="#112e36"/><stop offset="1" stop-color="#112e36" stop-opacity="0"/>
+      <stop stop-color="#1d3e78"/><stop offset="1" stop-color="#1d3e78" stop-opacity="0"/>
     </linearGradient>
     <g id="pine">
       <path fill="#092730" d="M0 0L-16 39l7-3-17 34 10-3-18 35 30-4v11h9V98l29 6L16 68l10 2L9 36l8 4Z"/>
-      <path fill="#518584" d="M0 0l3 24-19 15Zm-9 36 13 9-30 25Zm-7 31 19 9-37 26Z"/>
+      <path fill="#78afea" d="M0 0l3 24-19 15Zm-9 36 13 9-30 25Zm-7 31 19 9-37 26Z"/>
       <path fill="#e8ebda" d="M0 0l7 17-8-4-8 8Zm-9 36 13 9-11-3-13 11Zm-7 31 14 7-13-1-11 12Z"/>
     </g>
     <g id="wheel">
@@ -62,7 +62,7 @@
     <path d="M126 199v-39h18m403 0h28v37m-18-37v36m8-36v36" stroke="#142a34" fill="none" stroke-width="4"/>
     <path d="M144 112h403m-403 65h403m-403 19h403" stroke="#efae55" stroke-width="2"/>
     <path fill="#092631" d="M123 105q-2-24 28-24h392q26 0 29 24Z"/>
-    <path fill="#e8edda" d="M122 95q4-17 30-17l40 1q23-8 48-2l135 1q37-10 70-1l88-1q32-2 39 17l-26-6H212Z"/>
+    <path fill="#ecf5ff" d="M122 95q4-17 30-17l40 1q23-8 48-2l135 1q37-10 70-1l88-1q32-2 39 17l-26-6H212Z"/>
     <path fill="#3f2320" d="M492 201v-84q0-8 8-8h30q8 0 8 8v84Z"/>
     <path fill="#bc3926" d="M495 201v-84q0-5 5-5h30q5 0 5 5v84Z"/>
     <rect x="501" y="119" width="28" height="43" rx="3" fill="#ffcf77" stroke="#6b2523" stroke-width="3"/>
@@ -72,7 +72,7 @@
     <use href="#window" x="293" y="116"/><use href="#window" x="358" y="116"/>
     <use href="#window" x="423" y="116"/>
     <path fill="#e8a34b" d="M177 185h102v2H177zm230 0h72v2h-72zM307 182h63l-5 4h-53Zm8 6h47l-4 3h-39Z"/>
-    <circle cx="339" cy="186" r="11" fill="#183d40" stroke="#ffca73" stroke-width="2"/>
+    <circle cx="339" cy="186" r="11" fill="#1d3e78" stroke="#ffca73" stroke-width="2"/>
     <use href="#star" x="339" y="186"/>
     <use href="#lights" x="154" y="103"/><use href="#lights" x="232" y="103"/>
     <use href="#lights" x="310" y="103"/><use href="#lights" x="388" y="103"/>
@@ -80,19 +80,19 @@
   </g>
   <g id="parcels">
     <path fill="#cb3b21" d="M178 152h26v18h-26z"/>
-    <path fill="#24615a" d="M188 136h18v16h-18z"/>
+    <path fill="#3767ad" d="M188 136h18v16h-18z"/>
     <path d="M190 153v17m8-34v16m-19 7h24" stroke="#ffbf50" stroke-width="3"/>
     <path d="M314 169l-5-18q-1-7 5-8t7 6" stroke="#a32d24" stroke-width="5" fill="none"/>
     <path d="M314 169l-5-18q-1-7 5-8t7 6" stroke="#fff4d4" stroke-dasharray="4 4" stroke-width="5" fill="none"/>
-    <path fill="#27615a" d="M308 158h31v12h-31z"/><path d="M324 158v12" stroke="#ffcc61" stroke-width="4"/>
+    <path fill="#3767ad" d="M308 158h31v12h-31z"/><path d="M324 158v12" stroke="#ffcc61" stroke-width="4"/>
   </g>
   <g id="elf-at-the-window">
-    <path fill="#123c38" d="M243 170q3-19 15-19 11 0 15 19Z"/>
+    <path fill="#1d3e78" d="M243 170q3-19 15-19 11 0 15 19Z"/>
     <path fill="#742521" d="M243 142q1-13 16-11 15 0 13 17l-4 11h-21Z"/>
     <path fill="#ef9a61" d="M247 143l-9-5q0 10 10 13h19q12-2 10-13l-10 6Z"/>
     <ellipse cx="258" cy="146" rx="11" ry="11" fill="#ffbc76"/>
     <path d="M251 144q2-2 4 0m6 0q2-2 4 0m-10 6q3 4 6 0" stroke="#4c2422" stroke-width="1.5" stroke-linecap="round" fill="none"/>
-    <path fill="#155448" d="M243 139q1-20 25-15l7 7-10-1 5 8Z"/>
+    <path fill="#3767ad" d="M243 139q1-20 25-15l7 7-10-1 5 8Z"/>
     <path d="M244 139q13-5 26-1" stroke="#fff1d3" stroke-width="4" stroke-linecap="round" fill="none"/>
     <circle cx="275" cy="130" r="3.2" fill="#fff1d3"/>
     <path d="M247 155q12 6 22 0" stroke="#bc3521" stroke-width="5" fill="none"/>
@@ -100,21 +100,21 @@
     <path d="m244 157 14 5 13-5" stroke="#fff6d5" stroke-width="2" fill="none"/>
   </g>
   <g id="gnome">
-    <path fill="#254c46" d="M373 170q1-18 16-17 12 0 13 17Z"/>
+    <path fill="#1d3e78" d="M373 170q1-18 16-17 12 0 13 17Z"/>
     <path fill="#fff4d7" d="M375 145q0 18 16 25l-1-5q11-3 10-20Z"/>
     <path fill="#b1361e" d="M373 147q2-14 15-25l14 25Z"/>
     <path d="M374 147q15-4 27 0" stroke="#81221e" stroke-linecap="round" stroke-width="4" fill="none"/>
     <ellipse cx="388" cy="149" rx="6" ry="5" fill="#f49e6a"/>
     <circle cx="388" cy="122" r="3" fill="#fffae1"/>
-    <path fill="#195345" d="M452 128l-9 17h4l-9 11h5l-9 14h36l-9-14h5l-9-11h4Z"/>
+    <path fill="#3767ad" d="M452 128l-9 17h4l-9 11h5l-9 14h36l-9-14h5l-9-11h4Z"/>
     <use href="#star" transform="translate(452 130) scale(.6)"/>
     <path d="m448 146 9 4m-15 6 19 7" stroke="#ffce67" stroke-width="3" stroke-dasharray="2 4"/>
   </g>
   <g id="snow-bank">
     <path fill="#87a9b3" d="M0 178q98-24 171 29 113 33 299 28 103-16 170-37v46H0Z"/>
-    <path fill="#e6eddf" d="M0 178q105-33 171 29 40 22 140 26-131 2-170-18L0 209Zm424 66q119-6 216-60v60Z"/>
+    <path fill="#ecf5ff" d="M0 178q105-33 171 29 40 22 140 26-131 2-170-18L0 209Zm424 66q119-6 216-60v60Z"/>
     <use href="#pine" transform="translate(624 89) scale(1.45)"/>
-    <path fill="#112e36" d="M0 148q47 16 128 70 64 19 150 26H0Zm550 96 90-34v34Z"/>
+    <path fill="#1d3e78" d="M0 148q47 16 128 70 64 19 150 26H0Zm550 96 90-34v34Z"/>
     <path fill="url(#shade)" d="M0 0h198v244H0z"/>
   </g>
 </svg>

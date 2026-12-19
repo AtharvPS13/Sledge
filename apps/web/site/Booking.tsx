@@ -3,6 +3,7 @@ import { inviteAlias, type CreateRoomTerms, type InviteOffer } from '../../../pa
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 import type { createEntryController, EntryView } from '../entry.ts'
 import { Dropdown } from './Dropdown.tsx'
+import { Porter } from './Scenery.tsx'
 
 type Desk = ReturnType<typeof createEntryController>
 export const modes = { bought: 'Purchased', handmade: 'Handmade', digital: 'Digital', either: 'Flexible' }
@@ -41,13 +42,13 @@ function Terms({ terms }: { terms: CreateRoomTerms | InviteOffer }) {
 export function PostOffice() {
   return (
     <svg className="post-office" viewBox="0 0 340 285" aria-hidden="true">
-      <circle cx="174" cy="135" r="118" fill="#235355"/>
+      <circle cx="174" cy="135" r="118" fill="#3767ad"/>
       <circle cx="214" cy="97" r="65" fill="#ffd99d"/>
-      <path fill="#7dada4" d="m53 159 69-78 16 20 47-49 50 69 24-20 43 74-129 56z"/>
+      <path fill="#78afea" d="m53 159 69-78 16 20 47-49 50 69 24-20 43 74-129 56z"/>
       <path fill="#ffeccb" d="m147 91 38-39 35 49-37-28-8 26-2-20zm-48 17 23-27 16 20-18-9z"/>
-      <path fill="#12343d" d="m4 241 32-67H23l26-53H38l28-64 27 64H83l23 53H91l35 63m103-11 19-45h-9l26-53h-10l26-63 26 63h-11l22 53h-9l25 51"/>
+      <path fill="#132d59" d="m4 241 32-67H23l26-53H38l28-64 27 64H83l23 53H91l35 63m103-11 19-45h-9l26-53h-10l26-63 26 63h-11l22 53h-9l25 51"/>
       <path d="M43 112q25 18 47 0m-58 51q34 17 65 0m165-42q20 11 39 0m-49 46q32 12 60 0" stroke="#ffc865" strokeWidth="4" strokeDasharray="1 9" strokeLinecap="round" fill="none"/>
-      <path fill="#b2d2be" d="M6 245q63-19 141-10 91-27 187 4-38 30-173 30Q44 266 6 245"/>
+      <path fill="#cfe8ff" d="M6 245q63-19 141-10 91-27 187 4-38 30-173 30Q44 266 6 245"/>
       <path fill="#fff1cf" d="M6 240q56-29 143-9 73-23 185 2-52 19-163 21T6 240"/>
       <g fill="#ffebbe">
         <path d="m112 12 3 12 9 3-9 3-3 10-3-10-9-3 9-3zm173 10 2 8 7 2-7 2-2 9-2-9-7-2 7-2z"/>
@@ -55,7 +56,7 @@ export function PostOffice() {
       </g>
       <g className="post-box">
         <path fill="#712b28" d="M177 130h74v104h-74z"/>
-        <path fill="#bb3927" d="M178 128h60v103h-60z"/>
+        <path fill="#b82540" d="M178 128h60v103h-60z"/>
         <path fill="#822e24" d="M167 127q47-36 94 0v9h-94z"/>
         <path fill="#ffedcf" d="M164 129q9-19 51-19 39 0 49 19l-8 3q-26-11-55-4l-11 7-5-6z"/>
         <path fill="#e9aa55" d="M182 143h51v18h-51zM173 221h82v5h-82z"/>
@@ -73,7 +74,7 @@ export function PostOffice() {
         <path fill="#40252a" d="M93 218h21l9 14 14 2q12 2 6 10H97zm37 1h18l7 10q18-1 10 11h-28z"/>
         <path fill="#d49144" d="m75 175 35-13 12 49-42 12q-20-15-5-48"/>
         <path stroke="#764031" strokeWidth="3" fill="none" d="m70 187 30-10m-30 18 32-10m-31 19 32-10m-29 17 32-10"/>
-        <path fill="#277064" d="M90 226q-6-50 20-58l23-5 21 7 24-19 10 15-32 30 6 30q-38 12-72 0"/>
+        <path fill="#3767ad" d="M90 226q-6-50 20-58l23-5 21 7 24-19 10 15-32 30 6 30q-38 12-72 0"/>
         <path d="M91 218q28 7 70-2m-54-14 2-3 3 3 3-3 3 3 3-3 3 3" fill="none" stroke="#e9b064" strokeWidth="3"/>
         <path fill="#edc791" d="M102 157q12-22 47 0l8 19-18 10-27-11z"/>
         <path fill="#fff0cb" d="M91 164q35 4 43-4 5 20 21 17l6 25-9-4-6 16-4-7-4 9q-35-11-42-35l-6 4z"/>
@@ -116,7 +117,7 @@ export function RailDialog({ title, children, cancel, sensitive = false }: {
     <dialog ref={ref} className="rail-confirm" aria-labelledby="confirm-title" onCancel={() => cancel()}>
       <div className="dialog-heading">
         <h2 id="confirm-title">{title}</h2>
-        <svg viewBox="0 0 120 78" aria-hidden="true">
+        {!sensitive ? <Porter/> : <svg viewBox="0 0 120 78" aria-hidden="true">
           <g transform="rotate(-24 57 43)">
             <path d="M9 39h66v10H36v15h-8v-8h-6v8H12V49H9z" fill="#9a571e"/>
             <path d="M9 38h66v7H9z" fill="#e0a344"/>
@@ -125,11 +126,11 @@ export function RailDialog({ title, children, cancel, sensitive = false }: {
             <circle cx="87" cy="43" r="18" stroke="#e1a03e" fill="none" strokeWidth="6"/>
             <path d="M87 33l2 8 7 2-7 2-2 8-2-8-7-2 7-2z" fill="#9b3925"/>
           </g>
-          <path d="M61 30Q49 12 31 7q4 7-7 8 10 4 6 11 12-6 12 4 9-6 19 0m-2 6q-11 9-10 26 5-4 8 4 1-9 11-6-6-9 2-10-10-5-11-14" fill="#16464b"/>
-          <path d="M59 32Q51 18 32 14m26 22-1 21" stroke="#97b094" strokeWidth="2" fill="none"/>
+          <path d="M61 30Q49 12 31 7q4 7-7 8 10 4 6 11 12-6 12 4 9-6 19 0m-2 6q-11 9-10 26 5-4 8 4 1-9 11-6-6-9 2-10-10-5-11-14" fill="#132d59"/>
+          <path d="M59 32Q51 18 32 14m26 22-1 21" stroke="#78afea" strokeWidth="2" fill="none"/>
           <circle cx="54" cy="30" r="6" fill="#c84525"/><circle cx="63" cy="29" r="5" fill="#9f3022"/>
           <circle cx="60" cy="37" r="5" fill="#ba3121"/>
-        </svg>
+        </svg>}
       </div>
       {children}
     </dialog>

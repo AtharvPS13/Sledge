@@ -1,15 +1,15 @@
 .rail:has(.booking) {
-  background: var(--night);
+  background: var(--snowfield);
   min-height: 100svh;
   padding-bottom: clamp(1rem,4vw,4rem);
 }
 .rail main:has(.booking) {
   width: min(92%, 66rem);
   margin: clamp(1rem, 5vh, 4rem) auto 0;
-  outline-color: var(--brass);
+  outline-color: var(--night);
 }
 .rail main:has(.booking) > [role="alert"],
-.rail main:has(.booking) fieldset > [role="status"] { color: var(--ivory) }
+.rail main:has(.booking) fieldset > [role="status"] { color: var(--night) }
 .rail main:has(.booking) .exchange-layout {
   width: 100%;
   grid-template-columns: minmax(0,1fr);
@@ -17,10 +17,16 @@
 }
 .rail .paper:has(.booking) { padding: 0; border: none; background: transparent }
 .rail .paper:has(.booking) + .side {
-  color: var(--brass);
-  padding: .5rem;
+  color: var(--night);
+  padding: .75rem 0;
+  font-size: .9rem;
   background: transparent;
   gap: .25rem;
+}
+.rail .paper:has(.booking) + .side h2 {
+  font: 700 1rem/1.3 'Barlow Condensed', sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 .rail .paper:has(.booking) + .side > :not(:first-child,h2 + p) { display: none }
 .rail .booking {
@@ -29,25 +35,36 @@
   width: 100%;
   display: grid;
   grid-template-columns: 36% minmax(0, 1fr);
-  box-shadow: 0 8px #b68d55, 0 22px 34px #001622;
+  box-shadow: var(--paper-shadow);
 }
 .booking-plate {
-  background: #103b40;
-  color: #fff2d4;
+  background: var(--panel);
+  color: var(--ivory);
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding: clamp(1.6rem, 3vw, 2.5rem);
-  outline: 1px solid var(--rule);
-  outline-offset: -10px;
-  border-inline-end: 2px dashed var(--rule);
+  position: relative;
+  border-inline-end: 1px dashed var(--ivory);
 }
+/* The illustrated half tears away along the seam. */
+.booking-plate::before, .booking-plate::after {
+  content: '';
+  position: absolute;
+  right: -.72rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--snowfield);
+  pointer-events: none;
+}
+.booking-plate::before { top: -.7rem }
+.booking-plate::after { bottom: -.7rem }
 .post-office { display: block; width: 100%; height: auto; align-self: center; margin: 1rem 0 }
 .booking-plate p {
-  font: 1.65rem/1.2 var(--display);
+  font: clamp(1.45rem,2vw,1.95rem)/1.19 var(--display);
   text-wrap: pretty;
   margin: 0;
   padding-top: 1rem;
-  border-top: 1px solid var(--rule);
 }
 .booking-page { align-self: center; padding: clamp(1.7rem, 3vw, 3.4rem); min-width: 0 }
 .booking-page h1, .booking h2, .invitation-desk h2, .rail-confirm h2 {
@@ -58,19 +75,30 @@
   text-wrap: balance;
 }
 .booking-page h1 { font-size: clamp(2.7rem, 4.6vw, 4rem); margin-bottom: .35em }
-.booking-page :is(form,.row,fieldset), .invitation-desk form { display: block; margin: 0 }
+.booking-page :is(form,.row,fieldset), .invitation-desk form { display: block; margin: 0; width: 100% }
 .booking-page form[hidden] { display: none }
 .booking-page p, .invitation-desk p { text-wrap: pretty; margin: .7rem 0 }
 .booking-page fieldset {
   border: 0;
-  border-block: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
   border-radius: 0;
   padding: .25rem 0 .65rem;
   min-width: 0;
   margin-block: 1.1rem .75rem;
 }
-.booking-page legend { color: #842f23; font-weight: 700; font-size: 1rem; padding-right: .6rem }
-.booking-fields { display: flex; flex-wrap: wrap; gap: 0 1rem }
+.booking-page legend:not(.liveries legend) {
+  color: var(--seal);
+  font: 700 1rem/1.35 'Barlow Condensed', sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding-right: .85rem;
+}
+.booking-page #budget-info, .booking-page #wish-help, .liveries #livery-help {
+  font-size: .93rem;
+  line-height: 1.45;
+  color: #425470;
+}
+.booking-fields { width: 100%; display: flex; flex-wrap: wrap; gap: 0 1rem }
 .booking-fields > :is(label,.dropdown) { flex: 1 1 9.2rem; min-width: 0 }
 .booking-page label, .invitation-desk label, .booking-fields .dropdown {
   display: block;
@@ -86,15 +114,15 @@
   font-weight: 500;
   cursor: pointer;
 }
-.booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #16464b }
+.booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #132d59 }
 .booking-page input:not([type=checkbox]), .invitation-desk input:not([type=checkbox]) {
   display: block;
   min-width: 0;
   width: 100%;
-  border: 1px solid #867557;
+  border: 1px solid #607895;
   border-radius: 2px;
-  background: #fffaf0;
-  color: #0a2a38;
+  background: #f7fbff;
+  color: #132d59;
   min-height: 48px;
   font: 500 1rem/1.25 'DM Sans', sans-serif;
   padding: .6rem;
@@ -103,14 +131,14 @@
 }
 .booking-page input[aria-invalid=true] { border-color: #932034; box-shadow: inset 0 -2px #932034 }
 .booking-page :focus-visible, .rail-confirm :focus-visible, .invitation-desk :focus-visible {
-  outline: 3px solid #156274;
+  outline: 3px solid #3767ad;
   outline-offset: 3px;
 }
 .booking-review {
   border-block: 1px dashed var(--rule);
   padding: 1rem 0 .6rem;
 }
-.rail .booking-review h2 { color: #8b3024 }
+.rail .booking-review h2 { color: #ad293d }
 .timetable { margin: 1rem 0; font-variant-numeric: tabular-nums }
 .timetable div {
   display: flex;
@@ -124,9 +152,9 @@
 .timetable dt { font-weight: 700 }
 .timetable dd { margin: 0 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)) {
-  border: 1px solid #16464b;
+  border: 1px solid #132d59;
   border-radius: 4px;
-  color: #16464b;
+  color: #132d59;
   background: transparent;
   font: inherit;
   padding: .65rem 1rem;
@@ -137,21 +165,21 @@
 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button.wax {
   color: white;
-  background: #912f23;
-  border-color: #912f23;
+  background: var(--seal);
+  border-color: var(--seal);
 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)):enabled:hover {
   color: white;
-  background: #16464b;
+  background: #132d59;
 }
 .rail .invitation-desk, .booking-retry {
   display: block;
   padding: clamp(1rem,3vw,2rem);
   margin: 1.2rem 0;
-  background: #fff1cf;
-  color: #0a2a38;
-  border: 1px solid #bc905a;
-  outline: 1px solid #bc905a;
+  background: #ecf5ff;
+  color: #132d59;
+  border: 1px solid #839bc0;
+  outline: 1px solid #839bc0;
   outline-offset: -6px;
 }
 .invite-title { display: flex; gap: .75rem; align-items: center; justify-content: space-between }
@@ -166,7 +194,7 @@
   padding: .65rem 0;
 }
 .share-invite > div { width: 100% }
-.rail .share-invite button { color: white; background: #16464b }
+.rail .share-invite button { color: white; background: #132d59 }
 .rail .share-invite button:hover { text-decoration: underline; text-underline-offset:.25em }
 .rail .invitation-desk button.revoke {
   display: block;
@@ -178,12 +206,11 @@
   text-underline-offset: .2em;
 }
 .rail-confirm {
-  background: #fff2d4;
-  color: #061e2a;
+  background: #fffaff;
+  color: #132d59;
   width: min(92%, 30rem);
   margin: auto;
   border: 1px solid var(--rule);
-  border-top: 6px solid #912f23;
   padding: clamp(1.25rem,4vw,2.3rem);
   overscroll-behavior: contain;
 }
@@ -232,7 +259,7 @@
   font-weight: 500;
 }
 .rail .purchase-question input[type=radio], .rail .delete-consent input {
-  accent-color: #16464b;
+  accent-color: #132d59;
   width: 22px;
   min-height: 22px;
   height: 22px;
@@ -242,13 +269,12 @@
 }
 .rail .delete-consent { margin-bottom: 1rem }
 .rail .luggage { width: 100%; height: auto; align-self: center }
-.rail .account-page .booking-plate { background: #123e47 }
 .account-page .profile-pass { margin: 0 0 1.4rem }
 
 /* Change the station and stationery together. Keep warning and error colours independent. */
 .rail[data-livery=snow] {
   --night: #103753;
-  --pine: #1b4861;
+  --panel: #1b4861;
   --ivory: #f1f9ff;
   --brass: #b7ebff;
   --rule: #698fa4;
@@ -256,22 +282,14 @@
 }
 .rail[data-livery=pine] {
   --night: #0b2f28;
-  --pine: #154539;
+  --panel: #154539;
   --ivory: #fff1e8;
   --brass: #ffc3b8;
   --rule: #ba806b;
   --seal: #8f2044;
 }
-.rail[data-livery] .booking-plate {
-  background: var(--pine);
-  color: var(--ivory);
-}
-.rail[data-livery] :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button.wax:not(:hover) {
-  background: var(--seal);
-  border-color: var(--seal);
-}
-.rail .liveries { margin-block: 1.5rem; padding-block: .35rem 1rem }
-.liveries legend { color: var(--night); font: 1.9rem/1.1 var(--display) }
+.rail .liveries { margin-block: 1.65rem; padding-block: .35rem 0; border: 0 }
+.liveries legend { color: var(--night); font: 2rem/1.1 var(--display); letter-spacing: -.02em; padding: 0 }
 .livery-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
@@ -285,18 +303,17 @@
   align-items: start;
   gap: .65rem .65rem;
   margin: 0;
-  padding: .45rem .45rem .65rem;
-  border: 1px solid var(--rule);
-  border-radius: .3rem;
+  padding: .35rem .35rem .6rem;
+  border: 1px solid transparent;
   cursor: pointer;
   line-height: 1.3;
 }
-.livery-options label:has(:checked) { outline: 2px solid var(--night) }
+.livery-options label:has(:checked) { outline: 2px solid var(--night); background: #ecf5ff }
 .livery-options label:hover { text-decoration: underline; text-underline-offset: .2em }
 .livery-options svg { grid-column: 1 / -1; width: 100%; border-radius: .15rem }
-[data-sample=alpine] {
-  --sky: #061e2a; --sun: #f5cf91; --ridge: #46747e;
-  --snow: #fff2d4; --wood: #112e36; --train: #b23520;
+[data-sample=first-light] {
+  --sky: #78afea; --sun: #fff8dc; --ridge: #3767ad;
+  --snow: #ecf5ff; --wood: #132d59; --train: #b82540;
 }
 [data-sample=snow] {
   --sky: #b7ebff; --sun: #ffbb48; --ridge: #779fb9;
@@ -312,7 +329,7 @@
   width: 1.2rem;
   height: 1.2rem;
   min-height: 0;
-  accent-color: var(--seal, #16464b);
+  accent-color: var(--seal);
 }
 .rail .liveries button:disabled { opacity: 1; border-style: dashed; color: #4c585c; cursor: default }
 @media (max-width: 38rem) {
@@ -338,7 +355,7 @@
 .account-help summary, .ticket-office summary {
   display: list-item;
   padding: .85rem 0;
-  color: #16464b;
+  color: #132d59;
   text-decoration: none;
   font-weight: 700;
   cursor: pointer;
@@ -348,7 +365,7 @@
 .rail .account-page button.delete-link, .report-desk > button {
   background: transparent;
   border: 0;
-  color: #842f23;
+  color: #ad293d;
   padding: .45rem 0;
   text-decoration: underline;
   text-underline-offset: .22rem;
@@ -364,10 +381,10 @@
   text-decoration-thickness: 2px;
 }
 .report-desk { margin-top: 1.25rem; border-top: 1px solid var(--rule); width: 100% }
-.report-desk .rail-confirm::backdrop { background: #061e2af2; backdrop-filter: blur(10px) }
+.report-desk .rail-confirm::backdrop { background: #132d59f2; backdrop-filter: blur(10px) }
 .report-receipt {
-  background: #16464b;
-  color: #fff2d4;
+  background: #132d59;
+  color: #fffaff;
   padding: 1.25rem;
   border-left: 5px solid var(--brass);
   width: 100%;
@@ -394,19 +411,58 @@
     gap: .75rem;
     align-items: center;
     border-inline-end: 0;
-    border-bottom: 2px dashed var(--rule);
+    border-bottom: 1px dashed var(--ivory);
     padding: 1.25rem;
   }
+  .booking-plate::before { top: auto; left: -.7rem; bottom: -.7rem }
   .booking-plate .rail-sign { display: none }
-  .booking-plate p { font: inherit; padding: 0; border: none }
+  .booking-plate p { font: 1rem/1.42 'DM Sans', sans-serif; padding: 0 }
   .booking-plate .post-office { margin: 0 }
-  .booking-page { padding: clamp(1rem, 4vw, 2rem) }
+  .booking-page { padding: clamp(1.25rem, 5vw, 2rem) }
 }
-@media (prefers-reduced-motion:no-preference) {
-  .booking-plate .post-letter {
-    transform-origin: center;
-    transform-box: fill-box;
-    animation: post-letter 1.25s ease-in-out;
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  :is(.booking-page,.invitation-desk,.theme-filters) input:not([type=checkbox],[type=radio],[aria-invalid=true]) {
+    transition: box-shadow .22s, background-color .22s;
+    &:focus { background-color: white; box-shadow: inset 0 -3px #3767ad }
   }
-  @keyframes post-letter { 0%, 40% { transform: translate(-6px,7px) rotate(-15deg) } }
+  .booking-page input[type=checkbox]:checked { animation: check-mark .31s ease-out }
+  @keyframes check-mark { 38% { transform: scale(1.24) rotate(-8deg) } }
+  .post-office .post-letter { transform-origin: 177px 159px; animation: raise-letter .85s ease-out }
+  @keyframes raise-letter {
+    from { transform: translate(-6px,7px) rotate(-24deg) }
+    70% { transform: translate(2px,-2px) rotate(6deg) }
+  }
+  :is(.booking,.directory):has(form:focus-within, .dropdown:focus-within) .post-box path:last-child,
+  .post-office:hover .post-box path:last-child { animation: lantern 1.4s ease-in-out }
+  @keyframes lantern { 45% { filter: drop-shadow(0 0 8px #ffcd5a); fill: white } }
+
+  .post-office:hover .post-letter { animation-name: offer-gift }
+  .booking:has(.booking-review) {
+    .post-gnome { transform-origin: 130px 237px; animation: reach .9s ease-in-out }
+    .post-office .post-letter { animation: none }
+    /* Only the envelope goes into the slot. The last path is the mitten. */
+    .post-letter > :not(:last-child) { transform-origin: 181px 148px; animation: post-letter .72s ease-in-out forwards }
+  }
+  @keyframes reach { 46%, 62% { transform: rotate(6deg) } }
+  @keyframes post-letter {
+    40% { transform: translate(6px,-5px) rotate(9deg) }
+    78% { transform: translate(17px,-2px) rotate(8deg) scaleY(.25); opacity: 1 }
+    to { transform: translate(22px,0) rotate(12deg) scale(.85,0); opacity: 0 }
+  }
+  .booking-review .timetable div { animation: print-date .32s ease-out backwards }
+  .booking-review .timetable div:nth-child(2) { animation-delay: .07s }
+  .booking-review .timetable div:nth-child(3) { animation-delay: .14s }
+  @keyframes print-date { from { transform: translateY(6px) } }
+
+  .bag-tag { transform-origin: 242px 87px; animation: swing-tag 1.45s ease-out }
+  .luggage:hover .bag-tag { animation-name: sway }
+  @keyframes swing-tag {
+    from { transform: rotate(-34deg) }
+    24% { transform: rotate(19deg) }
+    47% { transform: rotate(-11deg) }
+    68% { transform: rotate(6deg) }
+    86% { transform: rotate(-2deg) }
+  }
+  .sample-train { transition: transform .65s cubic-bezier(.25,.85,.25,1) }
+  .livery-options label:is(:hover,:focus-within) .sample-train { transform: translateX(19px) }
 }

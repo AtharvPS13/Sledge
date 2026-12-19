@@ -2,9 +2,12 @@
 @source "../../../packages/ui/src/components";
 @source "./app.tsx";
 @source "../site/private.tsx";
-body {
-  background: #fff9e9;
-  color: #14352f;
+/* Match the shared components used by the local pilot to the station. */
+:root {
+  --color-paper: #f7fbff;
+  --color-pine: #132d59;
+  --color-mist: #ecf5ff;
+  --color-wax: #ad293d;
 }
 .paper,
 .side {
@@ -13,13 +16,11 @@ body {
   overflow-wrap: anywhere;
 }
 .paper {
-  background: #fffefa;
-  border: 1px solid #d8d6c7;
-  box-shadow: 0 6px 0 #14352f0c;
-  border-top: 6px solid #a72338;
+  background: #f7fbff;
+  border: 1px solid #839bc0;
 }
 .side {
-  background: #dcece9;
+  background: #ecf5ff;
 }
 .exchange-layout {
   margin: 2rem auto;
@@ -81,7 +82,7 @@ details,
   min-width: 0;
 }
 input:not([type='checkbox']) {
-  border: 1px solid #617c73;
+  border: 1px solid #1d3e78;
   background: white;
   border-radius: 9px;
   font: inherit;
@@ -99,7 +100,7 @@ input[type='checkbox'] {
   width: 20px;
   height: 20px;
   vertical-align: middle;
-  accent-color: #14352f;
+  accent-color: #132d59;
 }
 summary,
 a {
@@ -124,12 +125,12 @@ legend {
   margin-bottom: 8px;
 }
 li {
-  background: #dcece9;
+  background: #ecf5ff;
   border-radius: 9px;
   padding: 6px 12px;
 }
 .ticket {
-  background: #fff9e9;
+  background: #f7fbff;
   border: 2px dashed #b9954c;
   border-radius: 10px;
   padding: 16px;

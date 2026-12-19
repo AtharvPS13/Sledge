@@ -14,7 +14,7 @@ function Luggage() {
         <circle cx="25" cy="119" r="2.4"/><circle cx="72" cy="42" r="2"/>
         <circle cx="304" cy="77" r="2.5"/><circle cx="223" cy="19" r="2"/>
       </g>
-      <ellipse cx="171" cy="218" rx="146" ry="12" fill="#092934"/>
+      <ellipse cx="171" cy="218" rx="146" ry="12" fill="#132d59"/>
       <g fill="none" strokeLinecap="round">
         <path d="m84 96-9-31c-8-29 34-38 38-10" stroke="#fff0c9" strokeWidth="14"/>
         <path d="m84 96-9-31c-8-29 34-38 38-10" stroke="#c83e29" strokeWidth="14" strokeDasharray="7 8" strokeLinecap="butt"/>
@@ -23,7 +23,7 @@ function Luggage() {
       </g>
       <g>
         <rect x="41" y="82" width="258" height="136" rx="14" fill="#6c2928"/>
-        <rect x="41" y="76" width="258" height="132" rx="14" fill="#af3827"/>
+        <rect x="41" y="76" width="258" height="132" rx="14" fill="#b82540"/>
         <path fill="#d95b34" d="M41 121V90q0-14 14-14h230q14 0 14 14v31z"/>
         <path d="M41 122h258" stroke="#6d2828" strokeWidth="5"/>
         <rect x="49" y="84" width="242" height="116" rx="8" fill="none" stroke="#f7bd75" strokeWidth="1.5" strokeDasharray="5 4"/>
@@ -41,13 +41,15 @@ function Luggage() {
       </g>
       <g transform="rotate(22 227 70)">
         <path stroke="#fbd891" strokeWidth="3" fill="none" d="M207 59q28-21 36 24"/>
-        <path d="m227 90 15-13 15 13v41h-30z" fill="#fff1cb"/>
-        <circle cx="242" cy="87" r="3" fill="#653430"/>
-        <path fill="#17494a" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
+        <g className="bag-tag">
+          <path d="m227 90 15-13 15 13v41h-30z" fill="#fff1cb"/>
+          <circle cx="242" cy="87" r="3" fill="#653430"/>
+          <path fill="#132d59" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
+        </g>
       </g>
       <g transform="translate(257 163) rotate(-10)">
         <ellipse cx="18" cy="17" rx="38" ry="22" fill="#ffdfa1"/>
-        <ellipse cx="18" cy="17" rx="34" ry="18" fill="#17474c"/>
+        <ellipse cx="18" cy="17" rx="34" ry="18" fill="#132d59"/>
         <path fill="#ffeab9" d="m17 2 4 11 11 4-11 3-4 12-3-12-12-3 12-4zm-28 11h16l-4 3h-9zm39 0h16l-3 3h-9z"/>
       </g>
     </svg>
@@ -65,7 +67,7 @@ export function PurchaseQuestion() {
 }
 
 const liveries = [
-  ['alpine', 'Alpine Express'],
+  ['first-light', 'First Light'],
   ['snow', 'Snowlight'],
   ['pine', 'Pine and cranberry'],
 ] as const
@@ -74,22 +76,21 @@ const liveries = [
 // preserves it, while a new document or a new account gets the default.
 function Liveries() {
   const choices = useRef<HTMLFieldSetElement>(null)
-  const [selected, select] = useState('alpine')
+  const [selected, select] = useState('first-light')
   useLayoutEffect(() => {
-    select(choices.current?.closest<HTMLElement>('.rail')?.dataset.livery ?? 'alpine')
+    select(choices.current?.closest<HTMLElement>('.rail')?.dataset.livery ?? 'first-light')
   }, [])
   function apply(value: string) {
     const shell = choices.current?.closest<HTMLElement>('.rail')
     if (!shell) return
-    if (value === 'alpine') delete shell.dataset.livery
+    if (value === 'first-light') delete shell.dataset.livery
     else shell.dataset.livery = value
     select(value)
   }
   return (
     <fieldset ref={choices} className="liveries" aria-describedby="livery-help">
       <legend>Station colours</legend>
-      <p id="livery-help">Only you see these colours. Reloading or signing out restores Alpine Express.
-        Your exchange theme stays the same.</p>
+      <p id="livery-help">These colours are yours alone. Reload or sign out to return to First Light.</p>
       <div className="livery-options">
         {liveries.map(([id, name]) => (
           <label key={id}>
@@ -100,9 +101,11 @@ function Liveries() {
               <path fill="var(--snow)" d="M18 22 33 9l12 11-10-4-4 6-3-4Zm27-2L62 3l22 18-18-8-5 7-5-6Z"/>
               <path fill="var(--wood)" d="M0 47h160v13H0zM8 51l7-13h-4l8-16 8 16h-4l7 13Zm119 3 9-17h-4l10-20 10 20h-4l9 17Z"/>
               <path fill="var(--snow)" d="M0 49q44-6 81 1t79-2v12H0Z"/>
-              <path fill="var(--train)" d="M35 49V32h68q12 0 19 17Z"/>
-              <path fill="var(--sun)" d="M40 36h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm15 0h7q5 0 9 6H97Z"/>
-              <path stroke="var(--wood)" strokeWidth="3" strokeLinecap="round" d="M34 50h87m-75 3h5m51 0h5"/>
+              <g className="sample-train">
+                <path fill="var(--train)" d="M35 49V32h68q12 0 19 17Z"/>
+                <path fill="var(--sun)" d="M40 36h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm14 0h9v6h-9zm15 0h7q5 0 9 6H97Z"/>
+                <path stroke="var(--wood)" strokeWidth="3" strokeLinecap="round" d="M34 50h87m-75 3h5m51 0h5"/>
+              </g>
             </svg>
             <input type="radio" name="livery" value={id} checked={selected === id}
               onChange={() => apply(id)}/>
@@ -110,8 +113,8 @@ function Liveries() {
           </label>
         ))}
       </div>
-      <button type="button" disabled={selected === 'alpine'} onClick={() => {
-        apply('alpine')
+      <button type="button" disabled={selected === 'first-light'} onClick={() => {
+        apply('first-light')
         choices.current?.querySelector('input')?.focus()
       }}>Reset colours</button>
     </fieldset>
@@ -142,7 +145,7 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
       <div className="booking-plate">
         <div className="rail-sign">Alpine Express <span>№ 024</span></div>
         <Luggage/>
-        <p>Your pass stays in this tab. Each room keeps its own guest list.</p>
+        <p>Your pass stays in this tab. Friends see the name you use in their room.</p>
       </div>
       <div className="booking-page">
         <h1>Profile</h1>

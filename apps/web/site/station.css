@@ -1,6 +1,7 @@
 @import './booking.css';
 @import './coach.css';
 @import './letters.css';
+@import './scenery.css';
 @font-face {
   font-family: 'Libre Caslon Display';
   src: url('./libre-caslon.woff2') format('woff2');
@@ -19,11 +20,15 @@
   font-display: swap;
 }
 .rail {
-  --night: #061e2a;
-  --pine: #112e36;
-  --ivory: #fff2d4;
-  --brass: #f5cf91;
-  --rule: #b58a55;
+  --night: #132d59;
+  --panel: #1d3e78;
+  --ivory: #fff;
+  --snowfield: #e4eef9;
+  --foil: linear-gradient(115deg, #efb459 8%, #fff2b7 29%, #bdefff 38%, #fff 42%, #f1b969 55%, #fff0bd 74%, #acdfee 92%);
+  --paper-shadow: 0 2px 3px #132d5914, 0 14px 38px #132d5912;
+  --brass: #ffe1a3;
+  --rule: #839bc0;
+  --seal: #ad293d;
   --display: 'Libre Caslon Display', Georgia, serif;
   font: 500 1rem/1.5 'DM Sans', sans-serif;
   overflow-wrap: anywhere;
@@ -45,7 +50,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 5%;
+  padding: .9rem 5%;
   background: var(--night);
   color: var(--ivory);
 }
@@ -53,11 +58,11 @@
   display: flex;
   gap: .23em;
   align-items: center;
-  font: clamp(2rem, 3.7vw, 3.5rem)/1 var(--display);
+  font: clamp(2rem, 3vw, 2.75rem)/1 var(--display);
   letter-spacing: -.03em;
 }
 .wordmark svg {
-  width: 1.3em;
+  width: 1.22em;
   color: var(--brass);
 }
 .rail-header nav {
@@ -84,7 +89,7 @@
   touch-action: manipulation;
 }
 .rail-header nav [aria-current],
-.rail-header :is(button, a):hover,
+.rail-header :is(button, a):is(:hover,:focus-visible),
 .departures summary {
   color: var(--brass);
   text-decoration: underline;
@@ -109,22 +114,10 @@
   min-height: 100svh;
   background: var(--night);
   color: var(--ivory);
-  scrollbar-color: var(--rule) var(--night);
-}
-.at-station::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  height: max(100svh, 42rem);
-  z-index: -1;
-  background:
-    linear-gradient(0deg, var(--night), transparent 15%),
-    linear-gradient(90deg, #041c2c66, transparent 60%),
-    url('./station.svg') 65% center / cover no-repeat;
 }
 .at-station .rail-header {
-  background: linear-gradient(#061e31, #061e31cc 60%, transparent);
-  padding-block: 1.75rem;
+  background: linear-gradient(var(--night), #132d59d9 60%, transparent);
+  padding-block: 1.35rem;
 }
 .at-station main {
   width: min(46%, 40rem);
@@ -133,11 +126,10 @@
 }
 .at-station main:focus-visible { outline-offset: -3px }
 .departures {
-  background: var(--pine);
-  padding: clamp(1.5rem, 3.3vw, 3.5rem);
-  box-shadow: 0 14px 30px #061d2980, inset 0 0 0 4px #734e31, inset 0 0 0 7px #e0b875;
-  outline: 1px solid var(--rule);
-  outline-offset: -11px;
+  background: var(--board, var(--panel));
+  --inset: clamp(1.5rem, 3vw, 3rem);
+  padding: var(--inset);
+  box-shadow: 0 12px 30px #061d2938;
 }
 .rail-sign {
   display: flex;
@@ -150,14 +142,43 @@
   letter-spacing: .15em;
   color: var(--brass);
 }
+/* The First Light board is pale even though the navigation and station signs are dark. */
+.rail:not([data-livery]) .departures {
+  --board: #ecf5ff;
+  --brass: var(--seal);
+  --action-ink: white;
+  --board-hover: var(--night);
+  --board-alert: #932034;
+  color: #142e59;
+}
+.departures :focus-visible { outline-color: var(--brass) }
+.departures .rail-sign { border: none; padding: 0 }
+:is(.departures, .pass-print, .booking-plate) .rail-sign {
+  align-items: center;
+  gap: .8rem;
+  font-size: 1rem;
+  border: none;
+  padding: 0;
+}
+:is(.departures, .pass-print, .booking-plate) .rail-sign::before {
+  content: '';
+  flex: 1;
+  order: 1;
+  border-top: 1px solid;
+  opacity: .45;
+}
+:is(.departures, .pass-print, .booking-plate) .rail-sign span {
+  order: 2;
+  font: 600 .94rem/1.3 ui-monospace, monospace;
+  letter-spacing: .035em;
+}
 .departures h1 {
   font: clamp(2.65rem, 5vw, 5rem)/1.12 var(--display);
   letter-spacing: -.035em;
   margin: .28em 0 .36em;
 }
 .rail-list {
-  border-block: 1px solid var(--rule);
-  padding-block: 1rem;
+  padding-block: .5rem 1rem;
   min-height: 7rem;
 }
 .rail-list h2, .rail-list strong {
@@ -170,10 +191,10 @@
   display: grid;
   align-items: end;
 }
-.rail-list [role="alert"] { color: #ffd3b8 }
+.rail-list [role="alert"] { color: var(--board-alert, #ffd3b8) }
 .rail-list ul {
   display: block;
-  margin: -1rem 0;
+  margin: -.5rem 0 -1rem;
   padding: 0;
   list-style: none;
 }
@@ -198,7 +219,7 @@
 }
 .rail-list small span { display: inline-block }
 .rail-list li button > span:last-child { font-size: 1.6rem }
-.rail-list button:hover, .departures summary:hover { color: #ffe0aa }
+.rail-list button:is(:hover,:focus-visible), .departures summary:is(:hover,:focus-visible) { color: var(--board-hover, #ffe0aa) }
 .rail-list > button {
   margin-top: 1rem;
   text-decoration: underline;
@@ -208,16 +229,24 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  margin-top: 1.35rem;
+  gap: .5rem 1rem;
+  margin: .65rem calc(-1 * var(--inset)) calc(-1 * var(--inset));
+  padding: 1.25rem var(--inset);
+  border-top: 1px dashed var(--rule);
+}
+@media (forced-colors: none) {
+  .rail-actions {
+    background: #f7fbff;
+  }
+  .rail[data-livery] .rail-actions { background: var(--night) }
 }
 .rail-actions :is(button, a) {
   background: var(--brass);
-  color: var(--night);
-  padding: .75rem 1.2rem;
+  color: var(--action-ink, var(--night));
+  padding: .75rem 1.1rem;
   border-radius: 4px;
 }
-.rail-actions :is(button, a):hover { background: var(--ivory) }
+.rail-actions :is(button, a):is(:hover,:focus-visible) { background: var(--board-hover, var(--ivory)) }
 .rail-actions details { margin: 0; min-width: 0 }
 .rail-actions details[open] { width: 100% }
 .rail-actions input { background: var(--ivory); color: var(--night) }
@@ -226,48 +255,78 @@
   background: var(--night);
   font-size: .9rem;
   padding: .75rem 1rem;
+  text-wrap: pretty;
 }
-.rail .discover .rail-sign { color: #893626 }
+main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) auto 4rem }
+.collection { display: grid; grid-template-columns: 40% 60%; align-items: center }
+.collection p { margin: .9rem 0 0; max-width: 39ch; text-wrap: pretty }
+.rail .discover .rail-sign { color: #b82540; padding: 0; border: none; margin: 0; gap: .65rem; justify-content: flex-start; align-items: center }
+.discover .rail-sign::before { content: ''; background: currentColor; width: 1.7rem; height: 2px }
+.mountain-post { display: block; width: 100% }
+.prints { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(1rem,2.8vw,2.5rem) }
 .rail .discover h1 {
-  margin: .35em 0 0;
-  font: clamp(3.3rem, 6vw, 5rem)/1 var(--display);
+  margin: .16em 0 0;
+  letter-spacing: -.04em;
+  font: clamp(3.6rem, 7vw, 6.5rem)/1 var(--display);
 }
 .theme-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  padding: 1rem 0;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.35rem 0 2rem;
 }
 .theme-filters > :is(label,.dropdown) {
   margin: 0;
-  flex: 1 1 10rem;
+  flex: 1 1 14rem;
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  border-bottom: 1px solid #607895;
 }
-.theme-filters > button { margin: 0; min-height: 48px; border-radius: 3px }
-.theme-filters input[type=search] {
-  margin-top: .3rem;
+.theme-filters > .dropdown { flex: 0 1 18rem }
+.rail .theme-filters .dropdown-trigger, .theme-filters input[type=search] {
+  flex: 1;
+  min-width: 0;
   min-height: 48px;
-  padding: .5rem .7rem;
-  border: 1px solid #867557;
-  background: #fffaf0;
-  color: #0a2a38;
-  border-radius: 2px;
+  margin: 0;
+  padding: .5rem .25rem;
+  color: var(--night);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
 }
-.theme-filters :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
-.discover article {
-  border-top: 1px solid var(--rule);
-  padding: 1.3rem 0;
+.theme-filters label { font-weight: 700 }
+.theme-filters > button {
+  margin: 0;
+  min-height: 48px;
+  color: #b82540;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-underline-offset: .25em;
 }
+.theme-filters input::placeholder { color: #53637d }
+.discover details[open] > p { text-wrap: pretty; margin-block: .65rem }
+.discover details[open] > strong { display: block; margin-top: 1.25rem }
+.discover details[open] > button { background: var(--seal); border: 0; border-radius: 4px; min-height: 48px; padding-inline: 1.25rem }
+.discover details[open] > button:hover { background: var(--night) }
+.discover details[open] > button:focus-visible { outline-color: var(--night) }
+.theme-filters :focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
+.discover article { min-width: 0 }
+.discover .poster { grid-column: 1 / -1; max-width: none }
+.discover details[open] { padding-bottom: 1rem }
+.discover summary::-webkit-details-marker { display: none }
 .discover details { align-self: center; margin: 0 }
 .rail .discover summary {
   display: grid;
-  grid-template-columns: minmax(0, 34%) 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 1.5rem;
-  font: clamp(1.85rem, 2.6vw, 2.4rem)/1.1 var(--display);
+  gap: 1rem;
+  font: clamp(1.8rem, 2.45vw, 2.35rem)/1.1 var(--display);
   text-wrap: balance;
   text-decoration: none;
-  color: #822d24;
+  color: #132d59;
   min-height: 48px;
 }
 .discover summary::after {
@@ -282,13 +341,46 @@
 .discover details[open] summary::after { transform: rotate(225deg) }
 .discover summary:hover { text-decoration: underline; text-underline-offset: .15em }
 .poster { width: 100%; max-width: 22rem; height: auto; display: block }
-@media (max-width: 37rem) {
-  .rail .discover summary { grid-template-columns: minmax(0, 1fr) auto; gap: .75rem }
-  .discover .poster { grid-column: 1 / -1 }
+@media (max-width: 52rem) {
+  .collection { grid-template-columns: 1fr }
+  .mountain-post { width: min(98%, 27rem); margin: .65rem auto 0 }
+  .prints { grid-template-columns: 1fr; gap: 2rem }
+  .theme-filters { gap: .6rem; padding: .75rem 0 1.6rem }
+  .theme-filters > label:first-child { flex-basis: 100% }
+  .theme-filters > .dropdown { flex: 1 1 11rem }
+  .theme-filters > button { padding-inline: .1rem }
+  .discover .poster { max-width: 30rem; justify-self: center }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .discover .poster { transition: transform .25s ease-out }
-  .discover article:is(:hover, :focus-within) .poster { transform: rotate(-2deg) }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .discover .poster { transition: transform .35s cubic-bezier(.2,.8,.25,1) }
+  .discover summary:is(:hover, :focus-visible) .poster { transform: translateY(-5px) rotate(-1deg) }
+  :is(.discover summary:is(:hover,:focus-visible), .discover details[open], .directory .ticket:is(:hover,:focus-within)) .poster {
+    .post-stars { animation: twinkle 1.2s ease-in-out }
+    .turning-leaf { transform-origin: 149px 99px; animation: turn-page .82s ease-in-out }
+    .window-light path { animation: light-window 1.15s ease-out }
+    .window-light path + path { animation-delay: .18s }
+    .wrapped-gift { transform-origin: 163px 120px; animation: offer-gift .95s ease-in-out }
+  }
+  @keyframes turn-page {
+    0% { opacity: 1 }
+    47% { transform: scaleX(.08) skewY(-26deg); opacity: 1 }
+    85% { transform: scaleX(-1); opacity: 1 }
+    100% { transform: scaleX(-1); opacity: 0 }
+  }
+  @keyframes light-window {
+    14% { fill: #824044 }
+    38%, 70% { fill: #fffce2; filter: drop-shadow(0 0 7px #fff0ad) }
+  }
+  @keyframes offer-gift {
+    17% { transform: translateY(3px) rotate(3deg) }
+    45%, 62% { transform: translate(5px,-9px) rotate(-7deg) }
+    85% { transform: translateY(1px) }
+  }
+  @keyframes twinkle { 50% { opacity: .15 } }
+  .gondola { transform-origin: 217px 129px; animation: lift 4s cubic-bezier(.2,.7,.3,1) }
+  .mountain-post:hover .gondola { animation: sway 1.6s ease-in-out }
+  @keyframes lift { from { transform: translate(118px,-36px) rotate(-4deg) } 76% { transform: rotate(4deg) } }
+  @keyframes sway { 20% { transform: rotate(-8deg) } 50% { transform: rotate(6deg) } 78% { transform: rotate(-2deg) } }
 }
 @media (max-width: 55rem) {
   .rail-header, .at-station .rail-header {
@@ -304,17 +396,10 @@
     gap: .35rem;
   }
   .rail-account .dropdown { font-size: .8rem; gap: .3rem }
-  .at-station::before {
-    top: 6.75rem;
-    height: clamp(22rem, 78vw, 34rem);
-    background:
-      linear-gradient(var(--night), transparent 21%, transparent 74%, var(--night)),
-      url('./station.svg') right center / cover no-repeat;
-  }
   .at-station main {
     width: min(92%, 35rem);
     margin: auto;
-    padding-top: clamp(15rem, 54vw, 23rem);
+    padding-top: 0;
   }
 }
 
@@ -330,9 +415,9 @@
   text-align: start;
   margin: .3rem 0 0;
   padding: .5rem .7rem;
-  background: #fffaf0;
-  color: #0a2a38;
-  border: 1px solid #867557;
+  background: #f7fbff;
+  color: #132d59;
+  border: 1px solid #607895;
   border-radius: 2px;
   font: 500 1rem/1.35 'DM Sans', sans-serif;
   cursor: pointer;
@@ -341,24 +426,24 @@
 .dropdown-trigger svg {
   flex: none;
   width: 1.15rem;
-  color: #962e20;
+  color: #b82540;
 }
 .rail .dropdown-trigger:is(:hover,[aria-expanded=true]):enabled {
-  border-color: #16464b;
-  color: #0a2a38;
+  border-color: #132d59;
+  color: #132d59;
   text-decoration: none;
-  box-shadow: inset 0 -2px #16464b;
+  box-shadow: inset 0 -2px #132d59;
 }
 .dropdown-trigger[aria-expanded=true] svg { transform: rotate(180deg) }
 .rail .dropdown-trigger:disabled { opacity: 1; cursor: not-allowed; border-style: dashed }
-.rail .dropdown-trigger[aria-invalid=true] { border: 2px solid #962e20 }
-.rail main .dropdown-trigger:focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.rail .dropdown-trigger[aria-invalid=true] { border: 2px solid #b82540 }
+.rail main .dropdown-trigger:focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
 .rail .rail-account .dropdown-trigger {
   width: auto;
   min-width: 6.5rem;
   margin: 0;
   padding: .45rem .6rem;
-  background: var(--pine);
+  background: var(--panel);
   border-color: var(--rule);
   color: var(--ivory);
 }
@@ -377,13 +462,13 @@
   box-sizing: border-box;
   overflow-y: auto;
   overscroll-behavior: contain;
-  background: #fff4d9;
-  color: #0a2a38;
-  border: 1px solid #9b703b;
-  box-shadow: 0 3px #b98b51, 0 12px 24px #031c2b47;
+  background: #f7fbff;
+  color: #132d59;
+  border: 1px solid #839bc0;
+  box-shadow: 0 3px #839bc0, 0 12px 24px #031c2b47;
   font: 500 1rem/1.35 'DM Sans', sans-serif;
   text-align: start;
-  scrollbar-color: #866033 #fff4d9;
+  scrollbar-color: #866033 #f7fbff;
 }
 .dropdown-menu [role=option] {
   display: flex;
@@ -392,14 +477,14 @@
   gap: .75rem;
   padding: .55rem .8rem;
   min-height: 48px;
-  border-top: 1px solid #dbc49a;
+  border-top: 1px solid #839bc0;
   cursor: pointer;
   touch-action: manipulation;
 }
 .dropdown-menu [role=option]:first-child { border-top: 0 }
 .dropdown-menu svg { width: 1rem; flex: none }
-.dropdown-menu [aria-selected=true] { color: #8b2920; font-weight: 700 }
-.dropdown-menu [data-active=true] { background: #16464b; color: #fff4d9; border-color: #16464b }
+.dropdown-menu [aria-selected=true] { color: #ad293d; font-weight: 700 }
+.dropdown-menu [data-active=true] { background: #132d59; color: #f7fbff; border-color: #132d59 }
 @media (prefers-reduced-motion: no-preference) {
   .dropdown-trigger svg { transition: transform .16s ease-out }
   .dropdown-menu:popover-open { animation: show-choices .12s ease-out }
@@ -410,15 +495,9 @@
   .dropdown-menu [data-active=true] { outline: 2px solid Highlight; outline-offset: -3px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rail-header :is(a, button), .rail-actions :is(a, button),
-  .rail-list li button > span:last-child { transition: transform 160ms ease-out }
   .rail-header :is(a, button):active, .rail-actions :is(a, button):active { transform: translateY(2px) }
-  .rail-list button:is(:hover, :focus-visible) > span:last-child { transform: translateX(.3rem) }
-  .rail-list [role="status"] { animation: signal 800ms alternate 4 }
-  @keyframes signal { to { opacity: .72 } }
 }
 @media (forced-colors: active) {
-  .at-station::before { display: none }
   .at-station main { padding-top: 1rem }
   .rail-actions :is(button, a) { border: 1px solid ButtonText }
 }

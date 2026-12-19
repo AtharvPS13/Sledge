@@ -4,6 +4,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { testLiveries } from './livery.test.mjs'
 import { choose, evidence } from './evidence.mjs'
 import { testRecoveryPages } from './lost.test.mjs'
+import { stationDetails, touchClock } from './scenery.test.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -13,7 +14,7 @@ import checking from '../../../packages/contracts/fixtures/checking.json' with {
 import { buildTree, encodeRecord } from '../../../packages/verification/index.ts'
 import { initial } from '../../../packages/verification/vectors.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css'])
+for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css', 'scenery.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
 for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'morning.svg', 'signal.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
@@ -47,7 +48,8 @@ function pauseRead(page) {
   return gate
 }
 async function session(index, intercept, beforeLogin, pass = 'skip', provider = {}) {
-  const context = await browser.newContext({ hasTouch: index === 8, viewport: { width: index ? 375 : 1280, height: 870 } })
+  const context = await browser.newContext({ hasTouch: index === 8, timezoneId: provider.timezoneId,
+    viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
   p.setDefaultTimeout(6000)
   p.on('pageerror', (e) => errors.push(e.name))
@@ -232,6 +234,12 @@ async function customizePass(p) {
   assert.ok(await editor.getByRole('radio', { name: 'Pine conductor' }).isChecked())
   await editor.getByRole('radio', { name: 'Winter elf' }).check()
   await editor.getByRole('radio', { name: 'Spruce' }).check()
+  await p.emulateMedia({ reducedMotion: 'no-preference' })
+  const portrait = editor.locator('.pass-print')
+  await portrait.hover({ position: { x: 20, y: 50 } })
+  assert.ok(await portrait.evaluate(el => el.style.getPropertyValue('--look-x').startsWith('-')))
+  await name.hover()
+  assert.equal(await portrait.evaluate(el => el.style.getPropertyValue('--look-x')), '')
   await name.fill(' ')
   await click(p, 'Save pass')
   await see(p, 'Enter a name for your pass.')
@@ -286,10 +294,13 @@ async function story(p) {
   assert.equal(p.url(), site + '/')
   await p.goto(site)
   await see(p, 'A little more sky')
+  await p.mouse.move(1040, 380)
+  await p.locator('.story .snow:not([hidden])').waitFor()
   const position = () => p.locator('.express').evaluate(el => getComputedStyle(el).transform)
   const start = await position()
   await p.waitForFunction(first => getComputedStyle(document.querySelector('.express')).transform !== first, start)
   await click(p, 'Pause story')
+  assert.equal(await p.locator('.story .snow').count(), 0)
   assert.equal(await p.locator('.express').evaluate(el => el.getAnimations()[0].playState), 'paused')
   await evidence(p, 'mountain-train')
   await p.getByRole('button', { name: 'Next scene' }).press('ArrowRight')
@@ -421,6 +432,7 @@ async function stationJourney() {
   await p.getByLabel('Find a theme').fill('no such poster')
   await see(p, 'No matching themes')
   await click(p, 'Reset filters')
+  assert.equal(await p.locator('main').evaluate(el => getComputedStyle(el).borderTopWidth), '0px')
   await evidence(p, 'discover')
   await dropdownJourney(p)
   await p.locator('summary').filter({ hasText: 'Handmade Post & Tea Craft' }).press('Enter')
@@ -443,6 +455,9 @@ async function stationJourney() {
   await click(p, 'Edit terms')
   assert.equal(await p.getByRole('combobox', { name: 'Gift type' }).textContent(), 'Handmade')
   await click(p, 'Home')
+  await p.getByRole('dialog', { name: 'Leave this draft?' }).waitFor()
+  assert.equal(await p.locator('.dialog-heading .porter').count(), 1)
+  await evidence(p, 'discard-draft')
   await click(p, 'Keep editing')
   assert.equal(await p.getByLabel(/Gift budget/).inputValue(), '0')
   await click(p, 'Home')
@@ -470,9 +485,12 @@ async function stationJourney() {
       await evidence(p, 'terms')
       loseReply.add(p)
     }
-    await click(p, 'Create room')
+    if (i === 1) {
+      await p.getByRole('button', { name: 'Create room' }).evaluate(b => { b.click(); b.click() })
+    } else await click(p, 'Create room')
     if (i === 1) {
       await see(p, 'The result is uncertain. Retry the same request to check it.')
+      assert.equal(requests.filter(path => path === '/v1/rooms').length, 1)
       assert.ok(await nav.getByRole('button', { name: 'Home' }).isDisabled())
       assert.ok(await p.locator('button[role=combobox]').isDisabled())
       await click(p, 'Retry')
@@ -512,6 +530,9 @@ async function stationJourney() {
   failure = 'delay'
   await click(p, 'Retry')
   await see(p, 'Loading exchanges…')
+  assert.ok(await nav.getByRole('button', { name: 'Letters' }).isDisabled())
+  assert.equal(await p.locator('.rail-list .sleigh-spinner').count(), 1)
+  await evidence(p, 'loading-exchanges')
   delayed.resolve()
   await board.waitFor()
   failure = 'denied'
@@ -758,6 +779,7 @@ async function privateTicket(p) {
   await cpu.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   await open.click()
   await see(p, 'Cocoa')
+  assert.equal(await p.locator('.snow, .station-scene').count(), 0)
   const motion = await p.evaluate(async () => {
     const frames = []
     const animations = document.querySelector('.gift-ticket').getAnimations({ subtree: true })
@@ -1163,6 +1185,7 @@ async function stationLayout(p) {
 }
 try {
   await testRecoveryPages(browser, local, files, settings)
+  await stationDetails(session)
   await legacyClosure()
   await recoveryJourney()
   await receiptJourney()
@@ -1193,11 +1216,37 @@ try {
     removals.push(req.postDataJSON())
     await reply({ disabled: true, cleanupPending: true }, 202)
     return true
-  }, undefined, async p => {
+  }, async p => {
+    await p.goto(site)
+    await see(p, 'A little more sky')
+    assert.equal(await p.getByRole('button', { name: 'Next scene' }).isVisible(), false)
+    await p.touchscreen.tap(305, 400)
+    await see(p, 'Where do the stars go?')
+    await p.touchscreen.tap(45, 400)
+    await see(p, 'A little more sky')
+    const cdp = await p.context().newCDPSession(p)
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x ? [{ x, y: 400 }] : [] })
+    await touch('touchStart', 290)
+    await p.locator('.story.still').waitFor()
+    await touch('touchMove', 90)
+    await touch('touchEnd')
+    await see(p, 'Where do the stars go?')
+    await click(p, 'Pause story')
+    await touch('touchStart', 290)
+    await touch('touchCancel')
+    await see(p, 'Where do the stars go?')
+    await cdp.detach()
+    for (let i = 0; i < 3; i++) await p.touchscreen.tap(305, 400)
+    await see(p, 'What’s your wish this Christmas?')
+    await p.getByLabel('My Christmas wish').tap()
+    await p.getByLabel('My Christmas wish').fill('a wish')
+    await click(p, 'Replay story')
+  }, async p => {
     await p.getByRole('radio', { name: 'Fox in a scarf' }).tap()
     await p.getByLabel('Passenger name').fill(passenger)
     await p.getByRole('button', { name: 'Save pass' }).tap()
   })
+  await touchClock(spare)
   await click(spare, 'Create')
   const gift = spare.getByRole('combobox', { name: 'Gift type' })
   await gift.tap()
@@ -1214,6 +1263,7 @@ try {
   await click(spare, 'Delete account')
   const deletion = spare.getByRole('dialog', { name: 'Delete this account?' })
   await deletion.getByText('Signed in as o•••@example.test').waitFor()
+  assert.equal(await deletion.locator('.porter, .snow').count(), 0)
   await spare.getByRole('button', { name: 'Cancel' }).focus()
   await spare.keyboard.press('Enter')
   assert.equal(await spare.locator(':focus').innerText(), 'Delete account')
@@ -1292,6 +1342,7 @@ try {
   await click(host, 'Lock guest list')
   await click(host, 'Close admissions')
   await see(host, '0 of 4 ready')
+  assert.equal(await host.getByRole('progressbar', { name: 'Players ready' }).getAttribute('value'), '0')
   assert.ok(await host.getByRole('button', { name: 'Draw names' }).isDisabled())
   assert.equal(await host.getByLabel('Gift wish').count(), 0)
   await host.getByText(/First check-in/).waitFor()
@@ -1364,6 +1415,7 @@ try {
   }
   await click(host, 'Refresh')
   await see(host, '4 of 4 ready')
+  assert.equal(await host.getByRole('progressbar', { name: 'Players ready' }).getAttribute('value'), '4')
   await click(host, 'Draw names')
   await click(host, 'Confirm draw')
   await see(host, 'A draw isn’t possible yet.')
