@@ -288,6 +288,22 @@
   --rule: #ba806b;
   --seal: #8f2044;
 }
+.rail .account-page button.race-pass {
+  display: inline-flex;
+  width: 100%;
+  margin: 0 0 1.65rem;
+  align-items: center;
+  gap: 1rem;
+  color: white;
+  background: var(--night);
+  text-align: left;
+}
+.race-pass svg { width: min(30%, 7rem); flex: none }
+.race-pass span { border-left: 1px dashed #ffda94; padding: .5rem 0 .5rem 1rem }
+@media (prefers-reduced-motion: no-preference) {
+  .race-pass svg { transition: transform .36s ease-out }
+  .race-pass:is(:hover,:focus-visible) svg { transform: translate(5px,-3px) rotate(-5deg) }
+}
 .rail .liveries { margin-block: 1.65rem; padding-block: .35rem 0; border: 0 }
 .liveries legend { color: var(--night); font: 2rem/1.1 var(--display); letter-spacing: -.02em; padding: 0 }
 .livery-options {

@@ -276,7 +276,7 @@ function Platform() {
   </svg>
 }
 
-function Sledge() {
+export function Sledge() {
   return <svg className="santa-express" viewBox="0 0 476 208" aria-hidden="true">
     <g className="stardust" fill="none" stroke="#fff0be" strokeLinecap="round">
       <path d="M116 145Q68 170 9 149m135 6Q78 189 39 174" strokeWidth="3"/>
