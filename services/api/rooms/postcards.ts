@@ -15,6 +15,9 @@ const theme = z.enum(['Books', 'Indie', 'Handmade'])
 const ref = { id: z.uuid(), revision: z.int().positive() }
 const art = z.enum(['Stars', 'Pines', 'Moon'])
 const greeting = z.enum(['Warm wishes', 'Happy holidays', 'Sending cheer'])
+const category = z.enum(['Harassment', 'Privacy', 'Other'])
+const policyVersion = 1
+const answer = z.strictObject({ promptId: z.literal('BooksOrCocoa'), choice: z.enum(['Books', 'Cocoa']) })
 const play = z.discriminatedUnion('type', [
   z.strictObject({ type: z.enum(['lock', 'draw', 'leave', 'reveal', 'inbox']), ...ref }),
   z.strictObject({ type: z.literal('ready'), preference: art, avoid: z.array(z.string()).max(11), ...ref }),
@@ -23,11 +26,15 @@ const play = z.discriminatedUnion('type', [
 ])
 const commands = z.discriminatedUnion('type', [
   ...play.options,
+  z.strictObject({ type: z.literal('promptConsent'), policyVersion: z.literal(policyVersion), accepted: z.boolean(), ...ref }),
+  z.strictObject({ type: z.literal('prompt'), ...answer.shape, ...ref }),
+  z.strictObject({ type: z.literal('hidePrompt'), contentId: z.uuid(), ...ref }),
+  z.strictObject({ type: z.literal('reportPrompt'), contentId: z.uuid(), category, ...ref }),
   z.strictObject({ type: z.literal('block'), alias: z.string(), ...ref }),
   z.strictObject({
     type: z.literal('report'),
     alias: z.string(),
-    category: z.enum(['Harassment', 'Privacy', 'Other']),
+    category,
     ...ref,
   }),
   z.strictObject({
@@ -45,11 +52,16 @@ const commands = z.discriminatedUnion('type', [
   z.strictObject({ type: z.literal('unlist'), ...ref }),
 ])
 export type Pilot = { hosts: readonly string[]; eligible: readonly string[]; reviewers: string[] }
+function reviewer(pilot: Pilot, user: string) {
+  return !!user && pilot.reviewers.includes(user) && !pilot.hosts.includes(user) && !pilot.eligible.includes(user)
+}
 export function covered(pilot: Pilot) {
-  return (
-    new Set(pilot.reviewers.filter((u) => u && !pilot.eligible.includes(u) && !pilot.hosts.includes(u)))
-      .size >= 2
-  )
+  return new Set(pilot.reviewers.filter((u) => reviewer(pilot, u))).size >= 2
+}
+type Evidence = z.infer<typeof answer> & { contentId: string }
+type Prompt = Evidence & { author: string; time: number; hiddenBy: string[]; withdrawn?: boolean }
+function evidence({ contentId, promptId, choice }: Prompt): Evidence {
+  return { contentId, promptId, choice }
 }
 type Decision = { actor: string; action: 'Quarantine' | 'Suspend' | 'Restore'; reason: string; time: number }
 type Incident = {
@@ -57,6 +69,7 @@ type Incident = {
   target: string
   reporter: string
   category: string
+  prompt?: Evidence
   history: Decision[]
   appealed: boolean
 }
@@ -71,6 +84,7 @@ function held(r: Exchange, pairs: Block[]) {
   )
 }
 type Applicant = {
+  promptPolicy?: number
   preference?: string
   avoid?: string[]
   subject: string
@@ -87,6 +101,7 @@ function applicant(subject: string, others: Applicant[]): Applicant {
 }
 type Delivery = { from: string; to: string; art: string; greeting: string; received: boolean }
 type Exchange = {
+  prompts?: Prompt[]
   phase?: 'Confirming' | 'Sending' | 'Complete' | 'Hold'
   version?: number
   edges?: [string, string][]
@@ -182,7 +197,24 @@ function exchange(r: Exchange, user: string, cmd: z.infer<typeof play>, pairs: B
   } else if (cmd.type === 'inbox' && !incoming) throw new RoomError('UNAVAILABLE')
 }
 
-export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilot) {
+const beforeDraw = (r: Exchange) => !r.phase || r.phase === 'Confirming'
+
+function visiblePrompts(r: Exchange, user: string, pairs: Block[], pilot: Pilot) {
+  const visible = []
+  for (const post of r.prompts ?? []) {
+    if (post.hiddenBy.includes(user)) {
+      visible.push({ contentId: post.contentId, hidden: true })
+      continue
+    }
+    const author = r.applicants.find((a) => a.subject === post.author)
+    if (post.withdrawn || !pilot.eligible.includes(post.author) || author?.state !== 'Approved' ||
+        author.promptPolicy !== policyVersion || blocked(pairs, user, post.author)) continue
+    visible.push({ ...evidence(post), alias: author.alias })
+  }
+  return visible
+}
+
+export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilot, clock = Date.now) {
   const partition = 'POSTCARDS'
   async function read(id?: string) {
     const result: Exchange[] = []
@@ -212,7 +244,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
     const { pairs } = await safety()
     const rows = await read()
     return rows.flatMap((r) => {
-      const card = listing(r, Date.now())
+      const card = listing(r, clock())
       if (!card) return []
       const paused = held(r, pairs) || !covered(pilot)
       if (paused) card.status = 'Paused'
@@ -222,7 +254,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
       const gift = r.deliveries?.find((d) => d.to === p.subject)
       const recipient = r.applicants.find((a) => a.subject === r.edges?.find(([u]) => u === p.subject)?.[1])
       const show = !paused && open?.id === r.id && open.revision === r.revision && r.phase === 'Sending'
-      const reviewer = pilot.reviewers.includes(p.subject) && !pilot.eligible.includes(p.subject)
+      const canReview = !owner && !self && reviewer(pilot, p.subject)
       const allowed =
         pilot.eligible.includes(p.subject) && !r.members.some((u) => blocked(pairs, p.subject, u))
       const aliasOf = (u: string) => r.applicants.find((a) => a.subject === u)?.alias
@@ -230,12 +262,13 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
       return [
         {
           ...card,
-          ...(reviewer
+          ...(canReview
             ? {
                 cases: r.cases.map((c) => ({
                   id: c.id,
                   alias: aliasOf(c.target),
                   category: c.category,
+                  ...(c.prompt ? { prompt: c.prompt } : {}),
                   action: c.history.at(-1)?.action,
                   appealed: c.appealed,
                   canReview: !c.appealed || c.history.at(-1)?.actor !== p.subject,
@@ -244,6 +277,9 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
             : {}),
           ...(self?.state === 'Approved'
             ? {
+                ...(!paused && beforeDraw(r) && pilot.eligible.includes(p.subject) && self.promptPolicy === policyVersion
+                  ? { prompts: visiblePrompts(r, p.subject, pairs, pilot) }
+                  : {}),
                 readyCount: r.applicants.filter((a) => a.preference && a.state === 'Approved').length,
                 ready: !!self.preference,
                 preference: self.preference,
@@ -261,7 +297,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
                 peers: peers.map((a) => ({
                   alias: a.alias,
                   hidden: pairs.some(([x, y]) => x === p.subject && y === a.subject),
-                  reported: r.cases.some((c) => c.reporter === p.subject && c.target === a.subject),
+                  reported: r.cases.some((c) => !c.prompt && c.reporter === p.subject && c.target === a.subject),
                 })),
                 appeals: r.cases
                   .filter(
@@ -287,7 +323,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
     const parsed = commands.safeParse(body)
     if (!parsed.success) throw new RoomError('INVALID')
     const cmd = parsed.data,
-      now = Date.now(),
+      now = clock(),
       user = p.subject
     const { pairs, version } = await safety()
     const eligible = (u: string) => covered(pilot) && pilot.eligible.includes(u)
@@ -311,13 +347,49 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
       if (!r || !listing(r, now)) throw new RoomError('UNAVAILABLE')
       if (r.revision !== cmd.revision) throw new RoomError('STALE')
       const self = r.applicants.find((a) => a.subject === user)
-      if (cmd.type === 'report' || cmd.type === 'block') {
+      if (cmd.type === 'promptConsent' || cmd.type === 'prompt') {
+        if (self?.state !== 'Approved' || !pilot.eligible.includes(user)) throw new RoomError('FORBIDDEN')
+        if (cmd.type === 'promptConsent' && !cmd.accepted) {
+          delete self.promptPolicy
+          for (const post of r.prompts ?? []) if (post.author === user) post.withdrawn = true
+        } else {
+          if (!beforeDraw(r) || !covered(pilot) || held(r, pairs)) throw new RoomError('PAUSED')
+          if (cmd.type === 'promptConsent') self.promptPolicy = cmd.policyVersion
+          else {
+            if (self.promptPolicy !== policyVersion) throw new RoomError('FORBIDDEN')
+            const posts = (r.prompts ??= [])
+            const mine = posts.filter((post) => post.author === user)
+            if (mine.length >= 3) throw new RoomError('PAUSED')
+            if (mine.length && now - mine[mine.length - 1].time < 60_000) throw new RoomError('RATE_LIMITED')
+            posts.push({
+              promptId: cmd.promptId, choice: cmd.choice, contentId: randomUUID(),
+              author: user, time: now, hiddenBy: [],
+            })
+          }
+        }
+      } else if (cmd.type === 'hidePrompt' || cmd.type === 'reportPrompt') {
+        const post = r.prompts?.find((item) => item.contentId === cmd.contentId)
+        if (!post || post.author === user || self?.state !== 'Approved' ||
+            !pilot.eligible.includes(user) || self.promptPolicy !== policyVersion) throw new RoomError('FORBIDDEN')
+        if (!post.hiddenBy.includes(user) && (post.withdrawn || !pilot.eligible.includes(post.author) ||
+            blocked(pairs, user, post.author))) throw new RoomError('FORBIDDEN')
+        if (cmd.type === 'hidePrompt') {
+          if (!post.hiddenBy.includes(user)) post.hiddenBy.push(user)
+        } else {
+          if (r.cases.some((c) => c.reporter === user && c.prompt?.contentId === post.contentId))
+            throw new RoomError('STALE')
+          r.cases.push({
+            id: randomUUID(), target: post.author, reporter: user, category: cmd.category,
+            prompt: evidence(post), history: [], appealed: false,
+          })
+        }
+      } else if (cmd.type === 'report' || cmd.type === 'block') {
         const target = r.applicants.find((a) => a.alias === cmd.alias && a.state === 'Approved')?.subject
         if (!target || target === user || self?.state !== 'Approved') throw new RoomError('FORBIDDEN')
         if (cmd.type === 'block') {
           if (!pairs.some(([x, y]) => x === user && y === target)) pairs.push([user, target])
         } else {
-          if (r.cases.some((c) => c.reporter === user && c.target === target)) throw new RoomError('STALE')
+          if (r.cases.some((c) => !c.prompt && c.reporter === user && c.target === target)) throw new RoomError('STALE')
           r.cases.push({
             id: randomUUID(),
             target,
@@ -337,8 +409,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
           c.appealed = true
         } else {
           if (
-            !pilot.reviewers.includes(user) ||
-            pilot.eligible.includes(user) ||
+            !reviewer(pilot, user) || self || r.owner === user ||
             (c.appealed && last?.actor === user)
           )
             throw new RoomError('FORBIDDEN')
