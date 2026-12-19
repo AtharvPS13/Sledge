@@ -8,7 +8,7 @@ import { createTransport } from '../../../services/api/rooms/transport.ts'
 import { createRepairService } from '../../../services/api/rooms/repair.ts'
 import { email, names, origin, pilotNames } from './shared.ts'
 
-export async function start(port: number) {
+export async function start(port: number, options?: { reviewers?: string[] }) {
   const store = localStore({ ...process.env, FIXTURE_NAMESPACE: 'walk-' + randomUUID().slice(0, 12) })
   await init(store)
   const { client, TableName } = store
@@ -22,7 +22,11 @@ export async function start(port: number) {
     cognito,
     allowedOrigin: origin,
     provisionProfiles: true,
-    pilot: { hosts: [names[0]],eligible:names,reviewers:pilotNames.slice(names.length) },
+    pilot: {
+      hosts: [names[0]],
+      eligible: names,
+      reviewers: options?.reviewers ?? pilotNames.slice(names.length),
+    },
     emailMacKey: randomBytes(32),
     fetchUserInfo: async (_, init) => {
       const jwt = new Headers(init?.headers).get('authorization')!

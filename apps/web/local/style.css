@@ -1,11 +1,89 @@
 @import '../../../packages/ui/src/tokens.css';
 @source "../../../packages/ui/src/components";
+@source "../../../packages/ui/src/localPrompt.ts";
+@source "../../../packages/ui/src/screens/LocalPromptRoomScreen.tsx";
+@source "./Directory.tsx";
 @source "./app.tsx";
 @source "../site/private.tsx";
-body {
-  background: #fff9e9;
-  color: #14352f;
+
+@layer base {
+  body {
+    background: #fff9e9;
+    color: #14352f;
+  }
+  h1,
+  h2 {
+    font-family: Georgia, serif;
+    font-weight: bold;
+    line-height: 1.1;
+  }
+  h1 {
+    font-size: clamp(32px, 4vw, 46px);
+    letter-spacing: -0.035em;
+  }
+  h2 {
+    font-size: 26px;
+  }
+  label {
+    font-weight: 600;
+    display: block;
+  }
+  main label,
+  form,
+  section,
+  fieldset,
+  details,
+  .ticket {
+    width: 100%;
+    min-width: 0;
+  }
+  input:not([type='checkbox']):not([type='radio']) {
+    border: 1px solid #617c73;
+    background: white;
+    border-radius: 9px;
+    font: inherit;
+    font-weight: 400;
+    padding: 10px;
+    min-height: 46px;
+    max-width: 100%;
+  }
+  main input:not([type='checkbox']):not([type='radio']) {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+  }
+  input[type='checkbox'] {
+    width: 20px;
+    height: 20px;
+    vertical-align: middle;
+    accent-color: #14352f;
+  }
+  summary,
+  a {
+    text-decoration: underline;
+    cursor: pointer;
+    font-weight: 600;
+    padding: 10px 0;
+  }
+  legend {
+    margin-bottom: 8px;
+  }
+  li {
+    background: #dcece9;
+    border-radius: 9px;
+    padding: 6px 12px;
+  }
+  p[role='alert'] {
+    color: #932034;
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+  :focus-visible {
+    outline: 3px solid #a72338;
+    outline-offset: 3px;
+  }
 }
+
 .paper,
 .side {
   border-radius: 16px;
@@ -45,7 +123,9 @@ body {
   border-style: dashed;
   cursor: not-allowed;
 }
-.directory h1, .directory h2 {
+.directory .paper > fieldset > h1,
+.directory .ticket > h2,
+.directory .side > h2 {
   font: 2.4rem/1.1 var(--display);
 }
 .directory .ticket {
@@ -58,8 +138,8 @@ body {
   }
 }
 .paper > fieldset,
-form,
-section,
+.paper form:not(.prompt-board *):not(.prompt-dialog *),
+.paper section:not(.prompt-board *):not(.prompt-dialog *),
 .side,
 .ticket {
   display: grid;
@@ -68,19 +148,6 @@ section,
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
 }
-h1,
-h2 {
-  font-family: Georgia, serif;
-  font-weight: bold;
-  line-height: 1.1;
-}
-h1 {
-  font-size: clamp(32px, 4vw, 46px);
-  letter-spacing: -0.035em;
-}
-h2 {
-  font-size: 26px;
-}
 .kicker,
 legend {
   font-weight: 750;
@@ -88,49 +155,8 @@ legend {
   color: #932034;
   letter-spacing: 0.04em;
 }
-label {
-  font-weight: 600;
-  display: block;
-}
-main label,
-form,
-section,
-fieldset,
-details,
-.ticket {
-  width: 100%;
-  min-width: 0;
-}
-input:not([type='checkbox']) {
-  border: 1px solid #617c73;
-  background: white;
-  border-radius: 9px;
-  font: inherit;
-  font-weight: 400;
-  padding: 10px;
-  min-height: 46px;
-  max-width: 100%;
-}
-main input:not([type='checkbox']) {
-  display: block;
-  width: 100%;
-  margin-top: 6px;
-}
-input[type='checkbox'] {
-  width: 20px;
-  height: 20px;
-  vertical-align: middle;
-  accent-color: #14352f;
-}
-summary,
-a {
-  text-decoration: underline;
-  cursor: pointer;
-  font-weight: 600;
-  padding: 10px 0;
-}
 .row,
-ul {
+.ticket > ul {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
@@ -141,26 +167,17 @@ ul {
   flex: 1 1 150px;
   min-width: 0;
 }
-legend {
-  margin-bottom: 8px;
-}
-li {
-  background: #dcece9;
-  border-radius: 9px;
-  padding: 6px 12px;
-}
 .ticket {
   background: #fff9e9;
   border: 2px dashed #b9954c;
   border-radius: 10px;
   padding: 16px;
 }
-[role='alert'] {
-  color: #932034;
-  margin-bottom: 12px;
-  font-weight: 700;
-}
-:focus-visible {
-  outline: 3px solid #a72338;
-  outline-offset: 3px;
+.prompt-evidence {
+  width: 100%;
+  border: 1px dashed #617c73;
+  border-radius: 8px;
+  background: #dcece9;
+  padding: 10px 12px;
+  color: #14352f;
 }
