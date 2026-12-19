@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { DeleteTableCommand, PutItemCommand, ScanCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
+import { TransactionCanceledException, DeleteTableCommand, PutItemCommand, ScanCommand, GetItemCommand } from '@aws-sdk/client-dynamodb';
 import { init, localStore } from '../../../infra/local/store.ts';
 import { createRoomService, encodeRoom, type RoomState, type CreateRoom } from './rooms.ts';
 const store = localStore({ FIXTURE_NAMESPACE: 'b2-' + randomUUID().slice(0, 8) });
@@ -109,4 +109,26 @@ test('strict inputs, deadline bounds, unavailable settlement and expired room aw
     await assert.rejects(api.read(owner, r.data.id), error('EXPIRED'));
     await assert.rejects(api.read(other, r.data.id), error('UNAVAILABLE'));
   } finally { clock = now; }
+});
+
+test('a conflicting post-commit read retries without repeating the write or masking other failures', async () => {
+  let reads = 0, writes = 0, code = 'TransactionConflict';
+  client.middlewareStack.add((next, ctx) => async args => {
+    if (ctx.commandName === 'TransactWriteItemsCommand') writes++;
+    if (ctx.commandName === 'TransactGetItemsCommand' && ++reads !== 3) {
+      throw new TransactionCanceledException({ $metadata: {}, message: 'synthetic',
+        CancellationReasons: [{ Code: 'None' }, { Code: code }] });
+    }
+    return next(args);
+  }, { step: 'initialize', name: 'conflictingRead' });
+  try {
+    const room = await api.create(owner, randomUUID(), req);
+    assert.equal(writes, 1);
+    assert.equal(reads, 3);
+    await assert.rejects(api.read(owner, room.data.id), TransactionCanceledException);
+    assert.equal(reads, 6);
+    code = 'ValidationError';
+    await assert.rejects(api.read(owner, room.data.id), TransactionCanceledException);
+    assert.equal(reads, 7);
+  } finally { client.middlewareStack.remove('conflictingRead'); }
 });

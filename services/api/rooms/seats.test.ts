@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes } from 'node:crypto';
-import { GetItemCommand, PutItemCommand, DeleteTableCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
+import { TransactionCanceledException, GetItemCommand, PutItemCommand, DeleteTableCommand, ScanCommand } from '@aws-sdk/client-dynamodb';
 import { init, localStore } from '../../../infra/local/store.ts';
 import { createRoomService, encodeRoom, type RoomState, type CreateRoom } from './rooms.ts';
 import { createSeatService } from './seats.ts';
@@ -141,4 +141,23 @@ test('twelve outstanding invitations, reissue at limit, and owner-only mutation'
   assert.notEqual(replacement.id,first!.id);
   assert.equal(replacement.room.data.role,'non-playing-host');
   assert.equal('unusedInvites' in replacement.room.data && replacement.room.data.unusedInvites?.length,12);
+});
+
+test('a canceled join retries only the transaction and allocates one seat', async () => {
+  const { host, rid } = await create();
+  const player = await actor(), inv = await issue(host, rid, player.email);
+  let writes = 0;
+  client.middlewareStack.add((next, ctx) => async args => {
+    if (ctx.commandName === 'TransactWriteItemsCommand' && ++writes === 1) {
+      throw new TransactionCanceledException({ $metadata: {}, message: 'conflict',
+        CancellationReasons: [{ Code: 'None' }, { Code: 'TransactionConflict' }] });
+    }
+    return next(args);
+  }, { step: 'initialize', name: 'joinConflict' });
+  try {
+    const { room, k, body, revision } = await join(player, rid, inv.token, 'Robin');
+    assert.equal(room.data.summary.active, 1);
+    assert.equal((await seats.join(player, rid, k, revision, body)).revision, room.revision);
+    assert.equal(writes, 2);
+  } finally { client.middlewareStack.remove('joinConflict'); }
 });

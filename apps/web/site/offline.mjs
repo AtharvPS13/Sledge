@@ -53,6 +53,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       },
     }),
   )
+  const transient = new Set(index === 0 ? ['/settings.json', '/' + settings.userPoolId + '/.well-known/jwks.json', '/v1/me/rooms'] : [])
   let params
   let access
   await p.route('**/*', async (route) => {
@@ -69,6 +70,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
       return route.fulfill({ json, headers, status })
     }
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (req.method() === 'GET' && transient.delete(path)) return reply({}, 503)
     if (url.origin === site) {
       if (path === '/settings.json') return reply(settings)
       if (path.endsWith('.woff2') || path.endsWith('.svg'))
@@ -176,6 +178,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
   assert.equal(await p.getByRole('dialog').count(), 0)
   assert.equal(p.url(), site + '/')
   assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length))
+  assert.equal(transient.size, 0)
   return p
 }
 

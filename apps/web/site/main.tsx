@@ -15,6 +15,24 @@ import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes
 const root = createRoot(document.getElementById('app')!)
 const replace = (path: string) => history.replaceState(null, '', path)
 
+// Only retry reads. An authorization code or a room mutation might already have been consumed.
+async function resilientFetch(input: Request | string, options?: RequestInit) {
+  const request = new Request(input, options)
+  if (request.method !== 'GET') return fetch(request)
+  for (let attempt = 0; ; attempt++) {
+    request.signal.throwIfAborted()
+    try {
+      const response = await fetch(request)
+      if (attempt === 2 || ![500, 502, 503, 504].includes(response.status) || response.headers.has('Retry-After'))
+        return response
+      await response.body?.cancel()
+    } catch (error) {
+      if (attempt === 2 || request.signal.aborted || !(error instanceof TypeError)) throw error
+    }
+    await new Promise(resolve => setTimeout(resolve, 250 * 2 ** attempt))
+  }
+}
+
 async function boot() {
   const callback = location.pathname === '/callback' ? new URL(location.href) : undefined
   const invited = location.pathname.startsWith('/rooms/')
@@ -25,7 +43,7 @@ async function boot() {
   style.rel = 'stylesheet'
   style.href = '/site.css'
   document.head.append(style)
-  const response = await fetch('/settings.json', {
+  const response = await resilientFetch('/settings.json', {
     redirect: 'error',
     cache: 'no-store',
     credentials: 'omit',
@@ -48,6 +66,9 @@ async function boot() {
     },
     sessionStorage,
     replace,
+    (url, { body, ...options }) => resilientFetch(url, {
+      ...options, body: body instanceof Uint8Array ? new Uint8Array(body) : body,
+    }),
   )
   let signingIn = false
   window.addEventListener('pageshow', (e) => {
@@ -86,6 +107,7 @@ async function boot() {
     appOrigin: location.origin,
     apiOrigin,
     auth,
+    send: resilientFetch,
     render: (next) => {
       entry = next
       paint()
@@ -94,6 +116,7 @@ async function boot() {
   const room = createController({
     origin: apiOrigin,
     accessToken: auth.accessToken,
+    send: resilientFetch,
     render: (next) => {
       view = next
       paint()

@@ -1,12 +1,11 @@
-import { DynamoDBClient, GetItemCommand, TransactGetItemsCommand, TransactWriteItemsCommand, type TransactWriteItem } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, GetItemCommand, TransactWriteItemsCommand, type TransactWriteItem } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
 import type { Principal } from '../auth/principal.ts';
-import { authCondition, createRoomService, digest, enabled, encodeRoom, key, num, parseState,
-  profileKey, roomKey, RoomError, str, validPrincipal, type Item, type RoomState } from './rooms.ts';
+import { retryConflict, authCondition, createRoomService, digest, enabled, encodeRoom, key, num, parseState,
+  profileKey, roomKey, RoomError, str, type Item, type RoomState } from './rooms.ts';
 
 type Plan<T> = (state: RoomState, now: number) => Promise<{ extra: TransactWriteItem[]; value: T }>;
 const DAY = 86_400_000;
-const safeId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 function parse<T>(schema: z.ZodType<T>, value: unknown): T {
   const r = schema.safeParse(value);
   if (!r.success) throw new RoomError('INVALID');
@@ -17,15 +16,7 @@ export function createRoomCommands(client: DynamoDBClient, TableName: string, cl
   async function get(Key: Item) {
     return (await client.send(new GetItemCommand({ TableName, Key, ConsistentRead: true }))).Item;
   }
-  async function load(p: Principal, rid: string) {
-    validPrincipal(p);
-    parse(safeId, rid);
-    const out = await client.send(new TransactGetItemsCommand({ TransactItems: [
-      { Get: { TableName, Key: profileKey(p) } }, { Get: { TableName, Key: roomKey(rid) } },
-    ] }));
-    enabled(out.Responses?.[0].Item, p);
-    return parseState(out.Responses?.[1].Item);
-  }
+  const { load } = rooms;
   // A leave receipt must be replayable without granting the former member a room view.
   async function commit<T>(p: Principal, rid: string, commandKey: string, revision: number,
     action: string, body: unknown, plan: Plan<T>) {
@@ -48,7 +39,7 @@ export function createRoomCommands(client: DynamoDBClient, TableName: string, cl
     if (state.revision !== revision) throw new RoomError('STALE');
     state.revision++;
     try {
-      await client.send(new TransactWriteItemsCommand({ TransactItems: [
+      await retryConflict(() => client.send(new TransactWriteItemsCommand({ TransactItems: [
         { ConditionCheck: authCondition(TableName, p) },
         { Put: { TableName, Item: encodeRoom(state),
           ConditionExpression: 'revision = :rev AND expiresAt > :now',
@@ -59,7 +50,7 @@ export function createRoomCommands(client: DynamoDBClient, TableName: string, cl
           ConditionExpression: 'attribute_not_exists(PK) OR #until <= :now',
           ExpressionAttributeNames: { '#until': 'until' }, ExpressionAttributeValues: { ':now': num(now) } } },
         ...extra,
-      ] }));
+      ] })));
     } catch {
       enabled(await get(profileKey(p)), p);
       const retry = await replay();

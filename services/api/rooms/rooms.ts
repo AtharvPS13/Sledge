@@ -1,5 +1,5 @@
 import { randomBytes, createHash } from 'node:crypto';
-import { DynamoDBClient, GetItemCommand, TransactGetItemsCommand, TransactWriteItemsCommand, type AttributeValue } from '@aws-sdk/client-dynamodb';
+import { DynamoDBClient, TransactionCanceledException, TransactionConflictException, GetItemCommand, TransactGetItemsCommand, TransactWriteItemsCommand, type AttributeValue } from '@aws-sdk/client-dynamodb';
 import { z } from 'zod';
 import { roomResponse, pins as pinsSchema, type Pins, type RoomVM } from '../../../packages/contracts/index.ts';
 import type { PublicJob, Witness } from '../../../packages/verification/index.ts';
@@ -120,20 +120,40 @@ export const authCondition = (TableName: string, p: Principal) => ({
     ExpressionAttributeValues: { ':no': { BOOL: false }, ':zero': num(0), ':issued': num(p.issuedAt) },
 });
 
+// Only retry a known conflict, never an ambiguous write or a failed condition.
+// Keep post-commit reads separate so retrying a read cannot replay a mutation.
+export async function retryConflict<T>(send: () => Promise<T>): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try { return await send(); }
+    catch (error) {
+      const reasons = error instanceof TransactionCanceledException ? error.CancellationReasons : undefined;
+      const conflict = error instanceof TransactionConflictException ||
+        (reasons?.some(r => r.Code === 'TransactionConflict') &&
+         reasons.every(r => r.Code === 'None' || r.Code === 'TransactionConflict'));
+      if (!conflict || attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, (25 + Math.random() * 25) * 2 ** attempt));
+    }
+  }
+}
+
 export function createRoomService(client: DynamoDBClient, TableName: string,
   options: { clock?: () => number; anchoring?: Omit<Pins, 'handle'> } = {}) {
   const clock = options.clock ?? Date.now;
   async function get(Key: Item) {
     return (await client.send(new GetItemCommand({ TableName, Key, ConsistentRead: true }))).Item;
   }
-  async function read(p: Principal, rid: string) {
+  async function load(p: Principal, rid: string) {
     validPrincipal(p);
-    if (!/^[A-Za-z0-9_-]{1,128}$/.test(rid)) throw new RoomError('UNAVAILABLE');
-    const result = await client.send(new TransactGetItemsCommand({ TransactItems: [
+    if (typeof rid !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(rid)) throw new RoomError('INVALID');
+    const result = await retryConflict(() => client.send(new TransactGetItemsCommand({ TransactItems: [
       { Get: { TableName, Key: profileKey(p) } }, { Get: { TableName, Key: roomKey(rid) } },
-    ] }));
+    ] })));
     enabled(result.Responses?.[0].Item, p);
-    return project(parseState(result.Responses?.[1].Item), p.subject, clock());
+    return parseState(result.Responses?.[1].Item);
+  }
+  async function read(p: Principal, rid: string) {
+    const state = await load(p, rid);
+    return project(state, p.subject, clock());
   }
   async function create(p: Principal, idempotency: string, request: unknown) {
     validPrincipal(p);
@@ -169,13 +189,13 @@ export function createRoomService(client: DynamoDBClient, TableName: string,
     const ledger = { ...cmdKey, digest: str(hash), room: str(state.id), until: num(now + day),
       purgeAtEpoch: num(Math.ceil((now + day) / second)) };
     try {
-      await client.send(new TransactWriteItemsCommand({ TransactItems: [
+      await retryConflict(() => client.send(new TransactWriteItemsCommand({ TransactItems: [
         { ConditionCheck: authCondition(TableName, p) },
         { Put: { TableName, Item: encodeRoom(state), ConditionExpression: 'attribute_not_exists(PK)' } },
         { Put: { TableName, Item: pointer, ConditionExpression: 'attribute_not_exists(PK)' } },
         { Put: { TableName, Item: ledger, ConditionExpression: 'attribute_not_exists(PK) OR #until <= :now',
           ExpressionAttributeNames: { '#until': 'until' }, ExpressionAttributeValues: { ':now': num(now) } } },
-      ] }));
+      ] })));
     } catch {
       // A timeout may mean the write succeeded. Never invent success or create another room.
       enabled(await get(profileKey(p)), p);
@@ -188,5 +208,5 @@ export function createRoomService(client: DynamoDBClient, TableName: string,
     }
     return read(p, state.id);
   }
-  return { create, read };
+  return { create, read, load };
 }
