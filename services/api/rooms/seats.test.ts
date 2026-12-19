@@ -40,6 +40,25 @@ async function join(p: Awaited<ReturnType<typeof actor>>, rid: string, token: st
 const err = (message: string) => ({ message });
 before(() => init(store));
 after(async () => { await client.send(new DeleteTableCommand({ TableName })); client.destroy(); });
+test('plain text checks preserve the invitation, role and revision until a valid submission', async () => {
+  const { host, rid, revision } = await create(), member = await actor();
+  await assert.rejects(seats.createInvite(host, rid, key(), revision, { email: '<Mira>@example.test' }), err('INVALID'));
+  const { token } = await issue(host, rid, member.email);
+  const offer = await seats.preview(member, rid, token);
+  const input = { token, termsDigest: offer.termsDigest, consent: true };
+  for (const alias of ['Mira()', '<Winter>', 'A\u202eB']) {
+    await assert.rejects(seats.join(member, rid, key(), offer.revision, { ...input, alias }), err('INVALID'));
+  }
+  assert.equal((await rooms.read(host, rid)).revision, offer.revision);
+  const joined = await seats.join(member, rid, key(), offer.revision, { ...input, alias: 'तारा 林' });
+  assert.equal(joined.data.role, 'participant');
+  await assert.rejects(seats.saveCard(member, rid, key(), joined.revision, {
+    rosterEpoch: joined.data.epoch, wish: ['Paper\u2067'], avoidSeatIds: [],
+  }), err('INVALID'));
+  assert.equal((await rooms.read(member, rid)).revision, joined.revision);
+  assert.deepEqual((await seats.ownCard(member, rid)).wish, []);
+});
+
 test('wrong inbox, canonical email, no plaintext email/token, replay and duplicate subject', async () => {
   const { host, rid } = await create();
   const a = await actor(' Mixed+tag@Test.Example '), b = await actor();
