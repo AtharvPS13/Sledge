@@ -306,7 +306,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
             ? {
                 cases: r.cases.map((c) => ({
                   id: c.id,
-                  alias: aliasOf(c.target),
+                  alias: aliasOf(c.target) ?? 'Former player',
                   category: c.category,
                   ...(c.prompt ? { prompt: c.prompt } : {}),
                   action: c.history.at(-1)?.action,

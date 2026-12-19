@@ -183,6 +183,9 @@ test('account purge scrubs club seats, draws and blocks without lifting other ho
   assert.equal((await get(guard))!.revision.N, '6');
   assert.equal((await club.directory()).find(r => r.id === opened)?.status, 'Open');
   await assert.rejects(club.execute(host, { type: 'unlist', id: opened, revision: 3 }), err('STALE'));
+  const review = (await club.directory(reviewer)).find(r => r.id === drawn);
+  assert.ok(review && 'cases' in review && Array.isArray(review.cases));
+  assert.equal(review.cases[1].alias, 'Former player');
   await remove(reviewer);
   const held = (await get(key('POSTCARDS', drawn)))!;
   assert.ok(!held.body.S!.includes(reviewer.subject));
