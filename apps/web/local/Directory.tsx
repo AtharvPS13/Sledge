@@ -1,7 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { StationShell } from '../site/Station.tsx'
-import { Poster } from '../site/Discover.tsx'
+import { MountainPost, Poster } from '../site/Discover.tsx'
 import { Confirm, PostOffice, RailDialog } from '../site/Booking.tsx'
 import { RobinStamp } from '../site/Story.tsx'
 import { designs, greetings, Postcard } from './Postcard.tsx'
@@ -496,7 +496,10 @@ export function Directory({ token, profile }: { token: string; profile: string }
           {busy ? (
             <p role="status">Updating…</p>
           ) : !error && !visible.length ? (
-            <p>{inbox ? 'No postcards yet.' : detail ? 'Room unavailable' : 'No rooms found'}</p>
+            <div className="mail-empty">
+              <p>{inbox ? 'No postcards yet.' : detail ? 'Room unavailable' : 'No rooms found'}</p>
+              {!detail && <MountainPost/>}
+            </div>
           ) : null}
           {visible.map((r) => (
             <section className={`ticket${inbox ? ' mail-envelope' : ''}`} key={r.id}>

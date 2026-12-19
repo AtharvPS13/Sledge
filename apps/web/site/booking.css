@@ -1,15 +1,15 @@
 .rail:has(.booking) {
-  background: var(--night);
+  background: var(--snowfield);
   min-height: 100svh;
   padding-bottom: clamp(1rem,4vw,4rem);
 }
 .rail main:has(.booking) {
   width: min(92%, 66rem);
   margin: clamp(1rem, 5vh, 4rem) auto 0;
-  outline-color: var(--brass);
+  outline-color: var(--night);
 }
 .rail main:has(.booking) > [role="alert"],
-.rail main:has(.booking) fieldset > [role="status"] { color: var(--ivory) }
+.rail main:has(.booking) fieldset > [role="status"] { color: var(--night) }
 .rail main:has(.booking) .exchange-layout {
   width: 100%;
   grid-template-columns: minmax(0,1fr);
@@ -17,10 +17,16 @@
 }
 .rail .paper:has(.booking) { padding: 0; border: none; background: transparent }
 .rail .paper:has(.booking) + .side {
-  color: var(--brass);
-  padding: .5rem;
+  color: var(--night);
+  padding: .75rem 0;
+  font-size: .9rem;
   background: transparent;
   gap: .25rem;
+}
+.rail .paper:has(.booking) + .side h2 {
+  font: 700 1rem/1.3 'Barlow Condensed', sans-serif;
+  letter-spacing: .08em;
+  text-transform: uppercase;
 }
 .rail .paper:has(.booking) + .side > :not(:first-child,h2 + p) { display: none }
 .rail .booking {
@@ -29,7 +35,7 @@
   width: 100%;
   display: grid;
   grid-template-columns: 36% minmax(0, 1fr);
-  box-shadow: 0 8px #839bc0, 0 22px 34px #001622;
+  box-shadow: var(--paper-shadow);
 }
 .booking-plate {
   background: var(--panel);
@@ -37,17 +43,28 @@
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding: clamp(1.6rem, 3vw, 2.5rem);
-  outline: 1px solid var(--rule);
-  outline-offset: -10px;
-  border-inline-end: 2px dashed var(--rule);
+  position: relative;
+  border-inline-end: 1px dashed var(--ivory);
 }
+/* The illustrated half tears away along the seam. */
+.booking-plate::before, .booking-plate::after {
+  content: '';
+  position: absolute;
+  right: -.72rem;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 50%;
+  background: var(--snowfield);
+  pointer-events: none;
+}
+.booking-plate::before { top: -.7rem }
+.booking-plate::after { bottom: -.7rem }
 .post-office { display: block; width: 100%; height: auto; align-self: center; margin: 1rem 0 }
 .booking-plate p {
-  font: 1.65rem/1.2 var(--display);
+  font: clamp(1.45rem,2vw,1.95rem)/1.19 var(--display);
   text-wrap: pretty;
   margin: 0;
   padding-top: 1rem;
-  border-top: 1px solid var(--rule);
 }
 .booking-page { align-self: center; padding: clamp(1.7rem, 3vw, 3.4rem); min-width: 0 }
 .booking-page h1, .booking h2, .invitation-desk h2, .rail-confirm h2 {
@@ -58,19 +75,30 @@
   text-wrap: balance;
 }
 .booking-page h1 { font-size: clamp(2.7rem, 4.6vw, 4rem); margin-bottom: .35em }
-.booking-page :is(form,.row,fieldset), .invitation-desk form { display: block; margin: 0 }
+.booking-page :is(form,.row,fieldset), .invitation-desk form { display: block; margin: 0; width: 100% }
 .booking-page form[hidden] { display: none }
 .booking-page p, .invitation-desk p { text-wrap: pretty; margin: .7rem 0 }
 .booking-page fieldset {
   border: 0;
-  border-block: 1px solid var(--rule);
+  border-top: 1px solid var(--rule);
   border-radius: 0;
   padding: .25rem 0 .65rem;
   min-width: 0;
   margin-block: 1.1rem .75rem;
 }
-.booking-page legend { color: #ad293d; font-weight: 700; font-size: 1rem; padding-right: .6rem }
-.booking-fields { display: flex; flex-wrap: wrap; gap: 0 1rem }
+.booking-page legend:not(.liveries legend) {
+  color: var(--seal);
+  font: 700 1rem/1.35 'Barlow Condensed', sans-serif;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding-right: .85rem;
+}
+.booking-page #budget-info, .booking-page #wish-help, .liveries #livery-help {
+  font-size: .93rem;
+  line-height: 1.45;
+  color: #425470;
+}
+.booking-fields { width: 100%; display: flex; flex-wrap: wrap; gap: 0 1rem }
 .booking-fields > :is(label,.dropdown) { flex: 1 1 9.2rem; min-width: 0 }
 .booking-page label, .invitation-desk label, .booking-fields .dropdown {
   display: block;
@@ -91,7 +119,7 @@
   display: block;
   min-width: 0;
   width: 100%;
-  border: 1px solid #1d3e78;
+  border: 1px solid #607895;
   border-radius: 2px;
   background: #f7fbff;
   color: #132d59;
@@ -260,8 +288,8 @@
   --rule: #ba806b;
   --seal: #8f2044;
 }
-.rail .liveries { margin-block: 1.5rem; padding-block: .35rem 1rem }
-.liveries legend { color: var(--night); font: 1.9rem/1.1 var(--display) }
+.rail .liveries { margin-block: 1.65rem; padding-block: .35rem 0; border: 0 }
+.liveries legend { color: var(--night); font: 2rem/1.1 var(--display); letter-spacing: -.02em; padding: 0 }
 .livery-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
@@ -275,13 +303,12 @@
   align-items: start;
   gap: .65rem .65rem;
   margin: 0;
-  padding: .45rem .45rem .65rem;
-  border: 1px solid var(--rule);
-  border-radius: .3rem;
+  padding: .35rem .35rem .6rem;
+  border: 1px solid transparent;
   cursor: pointer;
   line-height: 1.3;
 }
-.livery-options label:has(:checked) { outline: 2px solid var(--night) }
+.livery-options label:has(:checked) { outline: 2px solid var(--night); background: #ecf5ff }
 .livery-options label:hover { text-decoration: underline; text-underline-offset: .2em }
 .livery-options svg { grid-column: 1 / -1; width: 100%; border-radius: .15rem }
 [data-sample=first-light] {
@@ -384,13 +411,14 @@
     gap: .75rem;
     align-items: center;
     border-inline-end: 0;
-    border-bottom: 2px dashed var(--rule);
+    border-bottom: 1px dashed var(--ivory);
     padding: 1.25rem;
   }
+  .booking-plate::before { top: auto; left: -.7rem; bottom: -.7rem }
   .booking-plate .rail-sign { display: none }
-  .booking-plate p { font: inherit; padding: 0; border: none }
+  .booking-plate p { font: 1rem/1.42 'DM Sans', sans-serif; padding: 0 }
   .booking-plate .post-office { margin: 0 }
-  .booking-page { padding: clamp(1rem, 4vw, 2rem) }
+  .booking-page { padding: clamp(1.25rem, 5vw, 2rem) }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   :is(.booking-page,.invitation-desk,.theme-filters) input:not([type=checkbox],[type=radio],[aria-invalid=true]) {

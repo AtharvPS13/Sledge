@@ -118,9 +118,9 @@ fieldset fieldset,
 .story main:focus-visible { outline-offset: -4px }
 .story .rail-header {
   gap: 2rem;
-  padding: 1.35rem 9%;
+  padding: 1rem 7%;
   background: #132d59ed;
-  border-bottom: 1px solid #52616a;
+  border-bottom: 0;
 }
 .story .wordmark { margin-right: auto }
 .rail.story main {
@@ -128,22 +128,23 @@ fieldset fieldset,
   grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
   gap: 5%;
   align-items: center;
-  padding: 2rem 9%;
+  padding: 2rem 7%;
 }
 .narration {
   max-width: 39rem;
-  text-shadow: 0 2px 5px #132d59a6;
+  text-wrap: pretty;
 }
 .scene-0 .narration { align-self: start; margin-top: 3vh }
 .narration h1, .join-story h2, .wish-slip h1 {
   margin: .22em 0;
-  font: clamp(3.3rem, 5.8vw, 6.4rem)/.98 var(--display);
+  font: clamp(3.3rem, 6.2vw, 6.6rem)/.98 var(--display);
   letter-spacing: -.035em;
   text-wrap: balance;
 }
 .narration p:last-child, .join-story p {
-  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
-  max-width: 35ch;
+  font-size: clamp(1.1rem, 1.45vw, 1.35rem);
+  max-width: 37ch;
+  line-height: 1.55;
   text-wrap: pretty;
 }
 .narration .rail-sign { display: inline-flex; align-items: center; gap: .75rem; border: none; padding: 0; margin: 0 0 .5rem }
@@ -161,10 +162,9 @@ fieldset fieldset,
   gap: .4rem;
 }
 .playback {
-  padding: 1.15rem 9% max(1.15rem, env(safe-area-inset-bottom));
-  gap: .85rem;
-  background: #132d59;
-  border-top: 1px solid #52616a;
+  padding: .9rem 7% max(.9rem, env(safe-area-inset-bottom));
+  gap: .65rem;
+  background: var(--night);
 }
 .story main button, .playback button {
   min-height: 48px;
@@ -181,19 +181,37 @@ fieldset fieldset,
   border-color: #819398;
   color: var(--ivory);
 }
-.playback .motion { margin-right: 1.5rem }
+.playback .motion, .playback .previous { border-color: transparent }
+.playback .motion { margin-right: 1.25rem; display: inline-flex; align-items: center; gap: .7rem }
+.playback .motion::before {
+  content: '';
+  width: .65rem;
+  height: .9rem;
+  border-inline: 3px solid;
+  box-sizing: border-box;
+}
+.still .motion::before {
+  width: 0;
+  border-block: .45rem solid transparent;
+  border-right: 0;
+  border-left: .7rem solid;
+}
 .story main button:hover, .playback > button:enabled:hover { background: var(--ivory); color: var(--night) }
 .stops { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; margin-right: auto }
-.stops > span { grid-column: 1/-1; padding-left: .25rem; font-variant-numeric: tabular-nums }
+.stops > span {
+  grid-column: 1/-1;
+  padding-left: .25rem;
+  font: .9rem/1.25 ui-monospace, monospace;
+  color: var(--brass);
+}
 .stops button { position: relative; padding: 0 .25rem; background: none; border: none; min-height: 32px }
 .stops button::before, .stops button span {
   content: '';
   display: block;
   background: #72838b;
-  height: 4px;
-  border-radius: 3px;
+  height: 3px;
 }
-.stops button span { position: relative; margin-top: -4px; background: var(--brass); transform: scaleX(0); transform-origin: left }
+.stops button span { position: relative; margin-top: -3px; background: var(--brass); transform: scaleX(0); transform-origin: left }
 .stops .passed, .stops [aria-current] span { transform: scaleX(1) }
 .stops button:is(:hover,:focus-visible)::before { background: var(--ivory) }
 .stops [aria-current]::before { background: #b98b50 }
@@ -208,8 +226,7 @@ fieldset fieldset,
 .story :focus-visible { outline-color: #ffcf82 }
 .ticket-office {
   min-height: 100svh;
-  background-color: var(--night);
-  background-image: radial-gradient(ellipse at 50% 100%, #1d3e78, transparent 68%);
+  background: var(--snowfield);
   padding-bottom: 3rem;
 }
 .ticket-office main {
@@ -225,15 +242,13 @@ fieldset fieldset,
 .ticket-office main a { color: #132d59; text-underline-offset: .25em }
 .ticket-office main a:hover { color: #ad293d }
 .wish-slip {
-  background: #ecf5ff;
+  background: white;
   color: var(--night);
   padding: clamp(1.7rem, 3vw, 3.25rem);
   padding-top: clamp(1.3rem, 2vw, 2rem);
-  outline: 1px solid #af734c;
-  outline-offset: -10px;
-  box-shadow: 0 10px 0 -5px #dcbd88, 0 26px 50px #061b27aa;
+  box-shadow: var(--paper-shadow);
 }
-.wish-slip .rail-sign { margin: 0; color: #852d21; align-items: center; padding-bottom: .35rem }
+.wish-slip .rail-sign { margin: 0; color: var(--seal); align-items: center; border: none; padding: 0 }
 .robin-stamp { width: clamp(5.5rem, 9vw, 8rem); flex-shrink: 0; margin: -.3rem 0 }
 .sealed-note { text-align: center }
 .sealed-note svg { width: min(80%, 16rem); margin-top: 1.25rem }
@@ -243,11 +258,12 @@ fieldset fieldset,
   font: inherit;
   margin-top: .5rem;
   resize: vertical;
-  background: #fffaea;
+  line-height: 1.8;
+  background: repeating-linear-gradient(transparent 0 calc(1.8em - 1px), #afc3dc 0 1.8em) 0 .5rem;
   width: 100%;
   color: inherit;
   padding: .65rem;
-  border: 1px solid #87532e;
+  border: 1px solid #7187a4;
 }
 .rail .wish-slip button { color: white; background: #ad293d; border-radius: 4px; min-height: 48px }
 .rail .wish-slip button:hover { background: #621f18; color: white }
@@ -294,7 +310,7 @@ fieldset fieldset,
   .stops { flex: 1 }
   .stops button { min-width: 0; min-height: 44px; padding-inline: .16rem }
   .stops > span { display: none }
-  .playback .motion { font-size: .9rem; margin: 0; padding: .5rem .75rem }
+  .playback .motion { font-size: .9rem; margin: 0; padding: .5rem .25rem }
   .scene-0 .story-alps { height: 81% }
   .join-story { padding: .85rem 0; background: #132d59de }
   .join-story p { font-size: 1rem }
@@ -326,18 +342,18 @@ fieldset fieldset,
 }
 .profile-pass {
   padding-block: 1rem;
-  border-block: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
   flex-wrap: wrap;
 }
-.profile-pass .portrait { width: 5rem }
+.profile-pass .portrait { width: 4rem }
 .profile-pass bdi { font-size: 1.25rem; margin-right: auto }
 .pass-dialog {
   width: min(94%, 51rem);
   max-width: none;
   max-height: 94svh;
   color: var(--night);
-  background: #ecf5ff;
-  border: 1px solid var(--brass);
+  background: var(--ivory);
+  border: 0;
   padding: 0;
   overscroll-behavior: contain;
   box-shadow: 0 22px 90px #03162288;
@@ -348,21 +364,21 @@ fieldset fieldset,
 .pass-print {
   background: #132d59;
   color: var(--ivory);
-  outline: 1px solid var(--brass);
-  outline-offset: -10px;
+  position: relative;
   padding: 2rem 1.65rem;
   display: grid;
   grid-template-rows: auto auto auto 1fr auto;
   align-items: center;
   text-align: center;
-  border-right: 2px dashed var(--rule);
+  border-right: 1px dashed var(--ivory);
   min-width: 0;
 }
 .pass-print .rail-sign { font-size: 1rem; align-self: start }
 .pass-print .portrait {
   width: 78%;
-  outline: 1px solid var(--brass);
-  outline-offset: 6px;
+  padding: 4px;
+  background: var(--foil);
+  background-size: 220% 100%;
   margin: 2rem auto 1.5rem;
   align-self: end;
 }
@@ -447,7 +463,7 @@ fieldset fieldset,
     text-align: left;
     padding: 1.5rem;
     border-right: 0;
-    border-bottom: 2px dashed var(--rule);
+    border-bottom: 1px dashed var(--ivory);
   }
   .pass-print .rail-sign, .pass-route { display: none }
   .pass-print .portrait { grid-row: span 2; margin: 0 auto; width: 92%; align-self: center }
@@ -463,6 +479,8 @@ fieldset fieldset,
 }
 @media (prefers-reduced-motion: no-preference) {
   .pass-dialog[open] { animation: unfold .28s ease-out }
+  .pass-print .portrait { transition: background-position .8s ease }
+  .pass-dialog:has(.pass-options label:is(:hover,:focus-within)) .pass-print .portrait { background-position: 100% 0 }
   .pass-options .portrait { transition: transform .2s ease-out }
   .pass-options label:hover .portrait { transform: rotate(-5deg) }
 }

@@ -18,7 +18,7 @@ header, header span, .actions {
   flex-wrap: wrap;
   gap: .5rem;
 }
-header { margin: clamp(.6rem, 3vh, 2rem) 0 }
+header { margin: clamp(.6rem, 2vh, 1.5rem) 0 }
 header span { font: clamp(2rem, 3vw, 2.75rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em }
 header svg { width: 1.22em; color: #ffe1a3 }
 header a {
@@ -26,14 +26,13 @@ header a {
   align-items: center;
   min-height: 48px;
   padding: .6rem 1rem;
-  color: #132d59;
-  background: #ffe1a3;
-  text-decoration: none;
+  color: #ffe1a3;
+  text-underline-offset: .35em;
   border-radius: 3px;
 }
-header a:hover { background: #fffaff }
+header a:hover { color: #fffaff }
 header a:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
-main { text-align: center; margin: 3vh auto }
+main { text-align: center; margin: 2vh auto }
 .sign { display: block; font: 700 1.1rem Barlow, sans-serif; letter-spacing: .18em; color: #ffe1a3; text-transform: uppercase }
 h1 { margin: .15em 0; font: normal clamp(3rem, 6vw, 6rem)/1 Caslon, Georgia, serif; letter-spacing: -.035em }
 p { text-wrap: balance; margin: .75rem 0 }
@@ -49,10 +48,11 @@ button {
   touch-action: manipulation;
 }
 #start, #jump { color: #fff; border-color: #fa9366; background: #ad293d }
+#start { padding-inline: 1.65rem; margin-top: .45rem }
 button:enabled:hover { border-color: #ffd391; box-shadow: inset 0 0 0 1px #ffd391 }
 button:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
 button:disabled { cursor: default; opacity: .65 }
-.pass { display: block; width: 100%; margin: .85rem auto 0; border-radius: 0 0 .6rem .6rem }
+.pass { display: block; width: 100%; margin: .85rem auto 0; border-radius: 0 }
 .playing .pass { width: min(100%, 121svh); touch-action: manipulation; cursor: pointer }
 #game { margin: auto; width: min(100%,46rem) }
 .actions { justify-content: center; gap: .75rem }

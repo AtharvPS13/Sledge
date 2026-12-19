@@ -99,7 +99,7 @@ export function Poster({ theme }: { theme: string }) {
   )
 }
 
-function MountainPost() {
+export function MountainPost() {
   return <svg className="mountain-post" viewBox="0 0 740 278" aria-hidden="true">
     <defs>
       <path id="pine-cut" d="M0 0v-10h-18l10-18-6 2 9-19-5 3L0-75l11 34-6-4 10 20-7-3 11 18H2V0Z"/>
@@ -157,13 +157,13 @@ export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void 
         <div>
           <p className="rail-sign">Winter collection</p>
           <h1>Discover</h1>
-          <p>Choose a theme for your private exchange. These examples have no live seats.</p>
+          <p>Browse sample exchanges. Pick a theme and set your own dates.</p>
         </div>
         <MountainPost/>
       </div>
       <div className="theme-filters">
         <label>Find a theme
-          <input type="search" name="theme" autoComplete="off" value={query} onChange={e => search(e.target.value)}/>
+          <input type="search" name="theme" placeholder="Books, tea…" autoComplete="off" value={query} onChange={e => search(e.target.value)}/>
         </label>
         <Dropdown label="Interest" value={category} onChange={value => filter(value as FestivalThemeFilter)}
           options={[['all', 'All themes'], ['books', 'Books'], ['indie', 'Indie'], ['handmade', 'Handmade']]}/>
@@ -183,7 +183,7 @@ export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void 
               {draft ? <>
                 <p>Review the new dates in your draft before creating the room.</p>
                 <button onClick={() => draft(theme)}>Use this theme</button>
-              </> : <p>Sign in, then choose this theme in Discover to start a private draft.</p>}
+              </> : <p>Sign in and pick this theme in Discover to start your own exchange.</p>}
             </details>
           </article>
         ))}

@@ -29,15 +29,14 @@
 .letter-list li small { display: block; font-size: .95rem }
 .rail .letter-list .booking-page:focus-visible { outline: 3px solid #3767ad; outline-offset: -.5rem }
 .letter-list li svg { width: 3.5rem; flex: none }
-.rail .letter-list + a { color: var(--brass); padding-top: 1rem; min-height: 48px }
-.rail .letter-list + a:focus-visible { outline-color: var(--brass) }
+.rail .letter-list + a { color: var(--night); display: inline-block; padding-top: 1rem; min-height: 48px }
+.rail .letter-list + a:focus-visible { outline-color: var(--night) }
 .rail .letter-room {
   grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
   --red: #ad293d;
   --ink: #132d59;
 }
 .letter-page, .letter-parcel { padding: clamp(1.55rem,3vw,2.55rem); min-width: 0 }
-.letter-page { outline: 1px solid var(--rule); outline-offset: -.52rem }
 .letter-page .rail-sign { color: var(--red); font-size: 1rem; align-items: center; flex-wrap: wrap; gap: .3rem }
 .letter-page h1 {
   margin: .28em 0 .18em;
@@ -135,8 +134,7 @@
   grid-template-rows: 1fr auto;
   background: var(--panel);
   color: var(--ivory);
-  outline: 1px solid var(--rule);
-  outline-offset: -.52rem;
+  border-inline-start: 1px dashed var(--ivory);
 }
 .letter-room .letter-parcel h2 { color: var(--ivory); font-size: clamp(1.8rem,2.7vw,2.5rem) }
 .letter-parcel > div:last-child:not(.sorting-office) { padding-top: 1.25rem; border-top: 1px solid var(--rule) }
@@ -151,7 +149,7 @@
   grid-template-columns: minmax(0,1fr) clamp(2.8rem,5vw,4rem);
   height: 15.75rem;
   background: #f7fbff;
-  box-shadow: 0 3px #a47948, 0 7px 18px #683e1e33;
+  box-shadow: 0 2px 4px #132d5926, 0 8px 20px #132d5914;
 }
 .ticket-stub {
   display: grid;
@@ -205,6 +203,18 @@
 .ticket-cover strong { font: clamp(2rem,3vw,2.9rem)/1 var(--display); letter-spacing: -.025em; text-wrap: balance }
 .ticket-cover span { text-wrap: balance }
 .ticket-cover svg { width: clamp(4.5rem,8vw,7rem); color: var(--brass) }
+@media (forced-colors: none) {
+  .ticket-stub::after {
+    background: var(--foil);
+    background-size: 220% 100%;
+    border-color: var(--brass);
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .ticket-stub::after { transition: background-position .7s ease }
+  .gift-ticket:hover .ticket-stub::after,
+  .gift-ticket:has(+ .ticket-controls button:focus-visible) .ticket-stub::after { background-position: 100% 0 }
+}
 .ticket-message {
   overflow-y: auto;
   scrollbar-color: #89603e #f1e1c4;
@@ -252,8 +262,6 @@
   min-height: 100%;
   aspect-ratio: 400/460;
   width: 100%;
-  outline: 1px solid var(--brass);
-  outline-offset: -.5rem;
 }
 @media (max-width: 56rem) {
   .rail .letter-room, .rail .end-of-line { grid-template-columns: minmax(0,1fr) }
@@ -262,6 +270,7 @@
   .end-of-line .sorting-office { margin: 0 auto; max-width: 13rem }
   .letter-page { padding: clamp(1.25rem,5.5vw,2rem) }
   .letter-room .letter-parcel {
+    border-inline-start: 0;
     grid-template-rows: auto;
     grid-template-columns: minmax(0, 30%) minmax(0,1fr);
     align-items: center;

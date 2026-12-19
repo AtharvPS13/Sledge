@@ -90,8 +90,7 @@ function Liveries() {
   return (
     <fieldset ref={choices} className="liveries" aria-describedby="livery-help">
       <legend>Station colours</legend>
-      <p id="livery-help">Only you see these colours. Reloading or signing out restores First Light.
-        Your exchange theme stays the same.</p>
+      <p id="livery-help">These colours are yours alone. Reload or sign out to return to First Light.</p>
       <div className="livery-options">
         {liveries.map(([id, name]) => (
           <label key={id}>
@@ -146,7 +145,7 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
       <div className="booking-plate">
         <div className="rail-sign">Alpine Express <span>№ 024</span></div>
         <Luggage/>
-        <p>Your pass stays in this tab. Each room keeps its own guest list.</p>
+        <p>Your pass stays in this tab. Friends see the name you use in their room.</p>
       </div>
       <div className="booking-page">
         <h1>Profile</h1>

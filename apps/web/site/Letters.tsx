@@ -40,8 +40,8 @@ export function LetterList({ entry, select, resume }: {
         <div className="sorting-office" aria-hidden="true">
           <div className="airmail"><Envelope/></div>
         </div>
-        <p>{letters?.length ? 'The night post is in. Find a quiet spot to read your letter.' :
-          'Our elves are sorting the night post.'}</p>
+        <p>{letters?.length ? 'The night post is in. Find a quiet spot to open it.' :
+          'A letter for your eyes only. Open it away from curious friends.'}</p>
       </div>
       <div className="booking-page" ref={list} tabIndex={-1}>
         <h1>Letters</h1>
@@ -49,7 +49,7 @@ export function LetterList({ entry, select, resume }: {
           !entry.busy && !letters?.length && entry.nextCursor ? <p>No draws on this page. Check your other rooms.</p> :
           !entry.busy && letters?.length === 0 ? <>
             <h2>No private letters yet.</h2>
-            <p>Once your host draws names, your room will appear here.</p>
+            <p>Your envelope will appear here when your host draws names.</p>
           </> : !entry.busy && <p>Choose a room to check the latest draw. Your letter stays sealed until you open it.</p>}
         {!!letters?.length && <ul aria-label="Private letters">
           {letters.map(({id, title, phase, activeVersion, closeReason}) =>

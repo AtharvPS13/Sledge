@@ -5,8 +5,8 @@ import { Snow, SleighSpinner } from './Scenery.tsx'
 
 const scenes = [
   ['A little more sky', 'Mira’s little brother had never ridden a train. So every Friday, she drew the view on the back of her ticket and posted it home.'],
-  ['Where do the stars go?', 'That was all his letter said. Mira turned over her ticket. The mountains went right to the edge. There was no room for the sky.'],
-  ['Seat 24', 'In the carriage Secret Santa, Mira had wished for “a little more sky”. On Christmas Eve, a parcel was waiting on her seat.'],
+  ['Where do the stars go?', 'That was his whole letter. Mira turned over her ticket. She’d drawn the mountains right up to the edge.'],
+  ['Seat 24', 'For Secret Santa, Mira had asked for “a little more sky”. On Christmas Eve, a parcel waited on her seat.'],
   ['For the sky.', 'Three words in red ink, on the first page of a sketchbook. Mira drew the two of them, side by side, under a hundred stars.'],
 ]
 const layers = ['mira-seat', 'wrapped-gift', 'sketchbook']
@@ -216,7 +216,7 @@ export function Story({ signIn }: { signIn: () => void }) {
             <Wish/>
             <div className="join-story">
               <h2>Be someone’s Secret Santa</h2>
-              <p>Gather your friends, draw names in secret and make a wish come true.</p>
+              <p>Invite your friends. Each of you gets a private letter with one name inside.</p>
               <div className="row">
                 <button onClick={signIn}>Sign up or sign in</button>
                 <button className="story-link" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>

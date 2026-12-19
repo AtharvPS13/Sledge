@@ -140,7 +140,7 @@ export function Departures({ entry, select, resume, create, children }: {
         ) : rooms && !entry.nextCursor ? (
           <>
             <h2>No exchanges yet</h2>
-            <p>{create ? 'Start a Secret Santa exchange or use a private invitation.' :
+            <p>{create ? 'Start a Secret Santa with friends, or join with the link your host sent you.' :
               'Open your private invitation to join an exchange.'}</p>
           </>
         ) : null}

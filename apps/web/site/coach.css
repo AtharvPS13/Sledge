@@ -9,14 +9,14 @@
   grid-template-columns: 44% minmax(0,1fr);
   background: var(--panel);
   color: var(--ivory);
-  border-bottom: 4px double var(--brass);
+  border-bottom: 1px solid var(--rule);
 }
 .coach-heading > div:first-child {
   padding: clamp(1.5rem,3vw,2.55rem) 0 clamp(1.5rem,3vw,2.55rem) clamp(1.5rem,3vw,2.55rem);
   align-self: center;
 }
-.coach-heading p { margin: 0 }
-.coach-heading .rail-sign { color: var(--brass); border: 0; padding: 0; font-size: 1rem }
+.coach-heading p { margin: 0; text-wrap: pretty }
+.coach-heading .rail-sign { color: var(--brass); border: 0; padding: 0; font-size: 1rem; letter-spacing: .13em }
 .coach-heading h1 {
   font: clamp(2.7rem,4.8vw,4.35rem)/.98 var(--display);
   letter-spacing: -.03em;
@@ -77,13 +77,19 @@
   min-height: 44px;
   border-radius: 0;
   background: none;
-  border-bottom: 1px solid #b98c555e;
+  border-bottom: 1px solid #c7d8ec;
 }
-.ledger li span { font-size: .92rem; color: #724021; flex: none }
-.ledger li .stamped { font-weight: 700; color: #132d59 }
+.ledger li span { font-size: .92rem; color: #415779; flex: none }
+.ledger li .stamped {
+  font: 700 1rem/1.25 'Barlow Condensed', sans-serif;
+  color: var(--seal);
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
 .ledger li .stamped::before { content: '✓ '; font-weight: 700 }
 .ledger p { margin: .9rem 0 .2rem }
-.ledger .check-in { font-variant-numeric: tabular-nums; font-size: .95rem }
+.ledger .check-in { font-variant-numeric: tabular-nums; font-size: .95rem; text-wrap: pretty }
+.ledger .check-in time { display: inline-block }
 .check-in strong { display: block; margin-top: .35rem }
 .ledger :focus-visible, .coach .room-safety :focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
 .rail .coach .invitation-desk { background: transparent; border: 0; padding: 0; margin: 0 0 1rem; outline: 0 }

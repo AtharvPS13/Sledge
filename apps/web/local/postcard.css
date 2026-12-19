@@ -1,5 +1,5 @@
 .rail:has(.directory) {
-  background: var(--night);
+  background: var(--snowfield);
   min-height: 100svh;
   padding-bottom: 3.5rem;
 }
@@ -12,7 +12,7 @@
   gap: 0;
   align-items: stretch;
   margin: clamp(.75rem, 3vh, 2rem) auto 0;
-  box-shadow: 0 6px var(--rule), 0 16px 40px #031822;
+  box-shadow: var(--paper-shadow);
   color: var(--night);
 }
 .directory .paper, .rail .directory .side {
@@ -25,13 +25,18 @@
 }
 .rail .directory .side {
   background: #ecf5ff;
-  border-left: 1px dashed #839bc0;
+  border-left: 1px dashed var(--rule);
   display: grid;
   align-content: start;
   gap: 1rem;
   justify-items: start;
 }
 .directory .side .post-office { margin: 0 }
+.mail-empty { width: 100% }
+.mail-empty .mountain-post { max-width: 34rem; margin: clamp(1rem,4vw,3.5rem) auto 0 }
+@media (max-width: 54rem) {
+  .mail-empty .mountain-post { max-width: 20rem }
+}
 .rail .directory h1, .rail .directory h2, .rail .directory h3 {
   font: 400 clamp(2.25rem, 3.5vw, 3.25rem)/1.05 var(--display);
   letter-spacing: -.035em;

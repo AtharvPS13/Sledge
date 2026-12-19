@@ -22,7 +22,10 @@
 .rail {
   --night: #132d59;
   --panel: #1d3e78;
-  --ivory: #fffaff;
+  --ivory: #fff;
+  --snowfield: #e4eef9;
+  --foil: linear-gradient(115deg, #efb459 8%, #fff2b7 29%, #bdefff 38%, #fff 42%, #f1b969 55%, #fff0bd 74%, #acdfee 92%);
+  --paper-shadow: 0 2px 3px #132d5914, 0 14px 38px #132d5912;
   --brass: #ffe1a3;
   --rule: #839bc0;
   --seal: #ad293d;
@@ -47,7 +50,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 5%;
+  padding: .9rem 5%;
   background: var(--night);
   color: var(--ivory);
 }
@@ -114,7 +117,7 @@
 }
 .at-station .rail-header {
   background: linear-gradient(var(--night), #132d59d9 60%, transparent);
-  padding-block: 1.75rem;
+  padding-block: 1.35rem;
 }
 .at-station main {
   width: min(46%, 40rem);
@@ -124,10 +127,9 @@
 .at-station main:focus-visible { outline-offset: -3px }
 .departures {
   background: var(--board, var(--panel));
-  padding: clamp(1.5rem, 3.3vw, 3.5rem);
-  box-shadow: 0 12px 30px #061d2955;
-  outline: 1px solid var(--rule);
-  outline-offset: -11px;
+  --inset: clamp(1.5rem, 3vw, 3rem);
+  padding: var(--inset);
+  box-shadow: 0 12px 30px #061d2938;
 }
 .rail-sign {
   display: flex;
@@ -151,14 +153,32 @@
 }
 .departures :focus-visible { outline-color: var(--brass) }
 .departures .rail-sign { border: none; padding: 0 }
+:is(.departures, .pass-print, .booking-plate) .rail-sign {
+  align-items: center;
+  gap: .8rem;
+  font-size: 1rem;
+  border: none;
+  padding: 0;
+}
+:is(.departures, .pass-print, .booking-plate) .rail-sign::before {
+  content: '';
+  flex: 1;
+  order: 1;
+  border-top: 1px solid;
+  opacity: .45;
+}
+:is(.departures, .pass-print, .booking-plate) .rail-sign span {
+  order: 2;
+  font: 600 .94rem/1.3 ui-monospace, monospace;
+  letter-spacing: .035em;
+}
 .departures h1 {
   font: clamp(2.65rem, 5vw, 5rem)/1.12 var(--display);
   letter-spacing: -.035em;
   margin: .28em 0 .36em;
 }
 .rail-list {
-  border-block: 1px solid var(--rule);
-  padding-block: 1rem;
+  padding-block: .5rem 1rem;
   min-height: 7rem;
 }
 .rail-list h2, .rail-list strong {
@@ -174,7 +194,7 @@
 .rail-list [role="alert"] { color: var(--board-alert, #ffd3b8) }
 .rail-list ul {
   display: block;
-  margin: -1rem 0;
+  margin: -.5rem 0 -1rem;
   padding: 0;
   list-style: none;
 }
@@ -209,13 +229,21 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  margin-top: 1.35rem;
+  gap: .5rem 1rem;
+  margin: .65rem calc(-1 * var(--inset)) calc(-1 * var(--inset));
+  padding: 1.25rem var(--inset);
+  border-top: 1px dashed var(--rule);
+}
+@media (forced-colors: none) {
+  .rail-actions {
+    background: #f7fbff;
+  }
+  .rail[data-livery] .rail-actions { background: var(--night) }
 }
 .rail-actions :is(button, a) {
   background: var(--brass);
   color: var(--action-ink, var(--night));
-  padding: .75rem 1.2rem;
+  padding: .75rem 1.1rem;
   border-radius: 4px;
 }
 .rail-actions :is(button, a):is(:hover,:focus-visible) { background: var(--board-hover, var(--ivory)) }
@@ -227,10 +255,11 @@
   background: var(--night);
   font-size: .9rem;
   padding: .75rem 1rem;
+  text-wrap: pretty;
 }
-main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto }
-.collection { display: grid; grid-template-columns: 35% 65%; align-items: center }
-.collection p { margin: .9rem 0 0; max-width: 35ch; text-wrap: pretty }
+main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) auto 4rem }
+.collection { display: grid; grid-template-columns: 40% 60%; align-items: center }
+.collection p { margin: .9rem 0 0; max-width: 39ch; text-wrap: pretty }
 .rail .discover .rail-sign { color: #b82540; padding: 0; border: none; margin: 0; gap: .65rem; justify-content: flex-start; align-items: center }
 .discover .rail-sign::before { content: ''; background: currentColor; width: 1.7rem; height: 2px }
 .mountain-post { display: block; width: 100% }
@@ -243,14 +272,31 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
 .theme-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  align-items: end;
-  padding: 1.5rem 0 2.5rem;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1.35rem 0 2rem;
 }
 .theme-filters > :is(label,.dropdown) {
   margin: 0;
-  flex: 1 1 10rem;
+  flex: 1 1 14rem;
+  display: flex;
+  gap: .75rem;
+  align-items: center;
+  border-bottom: 1px solid #607895;
 }
+.theme-filters > .dropdown { flex: 0 1 18rem }
+.rail .theme-filters .dropdown-trigger, .theme-filters input[type=search] {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: .5rem .25rem;
+  color: var(--night);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
+}
+.theme-filters label { font-weight: 700 }
 .theme-filters > button {
   margin: 0;
   min-height: 48px;
@@ -260,15 +306,12 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
   text-decoration: underline;
   text-underline-offset: .25em;
 }
-.theme-filters input[type=search] {
-  margin-top: .3rem;
-  min-height: 48px;
-  padding: .5rem .7rem;
-  border: 1px solid #1d3e78;
-  background: #f7fbff;
-  color: #132d59;
-  border-radius: 2px;
-}
+.theme-filters input::placeholder { color: #53637d }
+.discover details[open] > p { text-wrap: pretty; margin-block: .65rem }
+.discover details[open] > strong { display: block; margin-top: 1.25rem }
+.discover details[open] > button { background: var(--seal); border: 0; border-radius: 4px; min-height: 48px; padding-inline: 1.25rem }
+.discover details[open] > button:hover { background: var(--night) }
+.discover details[open] > button:focus-visible { outline-color: var(--night) }
 .theme-filters :focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
 .discover article { min-width: 0 }
 .discover .poster { grid-column: 1 / -1; max-width: none }
@@ -300,11 +343,11 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
 .poster { width: 100%; max-width: 22rem; height: auto; display: block }
 @media (max-width: 52rem) {
   .collection { grid-template-columns: 1fr }
-  .mountain-post { width: min(100%, 31rem); margin: .8rem auto 0 }
+  .mountain-post { width: min(98%, 27rem); margin: .65rem auto 0 }
   .prints { grid-template-columns: 1fr; gap: 2rem }
   .theme-filters { gap: .6rem; padding: .75rem 0 1.6rem }
   .theme-filters > label:first-child { flex-basis: 100% }
-  .theme-filters > .dropdown { flex-basis: 8rem }
+  .theme-filters > .dropdown { flex: 1 1 11rem }
   .theme-filters > button { padding-inline: .1rem }
   .discover .poster { max-width: 30rem; justify-self: center }
 }
@@ -374,7 +417,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
   padding: .5rem .7rem;
   background: #f7fbff;
   color: #132d59;
-  border: 1px solid #1d3e78;
+  border: 1px solid #607895;
   border-radius: 2px;
   font: 500 1rem/1.35 'DM Sans', sans-serif;
   cursor: pointer;
@@ -452,10 +495,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
   .dropdown-menu [data-active=true] { outline: 2px solid Highlight; outline-offset: -3px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .rail-header :is(a, button), .rail-actions :is(a, button),
-  .rail-list li button > span:last-child { transition: transform 160ms ease-out }
   .rail-header :is(a, button):active, .rail-actions :is(a, button):active { transform: translateY(2px) }
-  .rail-list button:is(:hover, :focus-visible) > span:last-child { transform: translateX(.3rem) }
 }
 @media (forced-colors: active) {
   .at-station main { padding-top: 1rem }
