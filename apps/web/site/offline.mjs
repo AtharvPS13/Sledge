@@ -2,6 +2,7 @@ import { chromium } from 'playwright'
 import { build } from 'esbuild'
 import AxeBuilder from '@axe-core/playwright'
 import { choose, evidence } from './evidence.mjs'
+import { testRecoveryPages } from './lost.test.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
@@ -505,6 +506,8 @@ async function stationJourney() {
   await click(p, 'Home')
   await p.getByRole('alert').waitFor()
   assert.equal(await board.count(), 0)
+  assert.equal(await p.locator('#parcel-run').count(), 0)
+  await evidence(p, 'retry-list')
   failure = 'delay'
   await click(p, 'Retry')
   await see(p, 'Loading exchanges…')
@@ -514,6 +517,8 @@ async function stationJourney() {
   await board.getByRole('button').first().click()
   await see(p, 'This exchange is unavailable. Refresh your list to check access.')
   assert.equal(await board.count(), 0)
+  assert.equal(await p.locator('#parcel-run').count(), 0)
+  await evidence(p, 'access-unavailable')
   await click(p, 'Profile')
   await click(p, 'Make a passenger pass')
   await p.getByLabel('Passenger name').fill('Station inspector')
@@ -525,6 +530,9 @@ async function stationJourney() {
   await see(p, 'Session expired. Sign in again.')
   assert.equal(await p.getByText(/Alpine club/).count(), 0)
   assert.equal(await p.getByText('Station inspector').count(), 0)
+  await p.getByRole('button', { name: 'Sign in', exact: true }).waitFor()
+  assert.equal(await p.locator('#parcel-run').count(), 0)
+  await evidence(p, 'session-expired')
   await p.context().close()
 
   // Sign out with a page request in flight. Its late response must never restore the list.
@@ -1153,6 +1161,7 @@ async function stationLayout(p) {
   await p.setViewportSize(original)
 }
 try {
+  await testRecoveryPages(browser, local, files, settings)
   await legacyClosure()
   await recoveryJourney()
   await receiptJourney()

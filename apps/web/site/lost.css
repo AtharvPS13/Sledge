@@ -1,0 +1,124 @@
+@font-face { font-family: Caslon; src: url('/libre-caslon.woff2') format('woff2'); font-display: swap }
+@font-face { font-family: DM; src: url('/dm-sans.woff2') format('woff2'); font-weight: 500; font-display: swap }
+@font-face { font-family: Barlow; src: url('/barlow.woff2') format('woff2'); font-weight: 700; font-display: swap }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body {
+  margin: 0 auto;
+  width: min(90%, 82rem);
+  background: #061e2a;
+  color: #fff2d4;
+  font: 500 1rem/1.5 DM, sans-serif;
+  overflow-wrap: anywhere;
+}
+header, header span, .sign, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+header { margin: clamp(.6rem, 3vh, 2rem) 0 }
+header span { font: clamp(2rem, 3.7vw, 3.5rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em }
+header svg { width: 1.3em; color: #f5cf91 }
+header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  padding: .6rem 1rem;
+  color: #061e2a;
+  background: #f5cf91;
+  text-decoration: none;
+  border-radius: 3px;
+}
+header a:hover { background: #fff2d4 }
+header a:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
+main {
+  margin: clamp(2rem, 9vh, 8rem) auto 3rem;
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  grid-template-rows: 1fr 1fr;
+  align-items: center;
+  background: #fff2d4;
+  box-shadow: 0 6px #c49558, 0 24px 42px #001622;
+  color: #061e2a;
+  --inset: clamp(1.75rem, 3.4vw, 3.25rem);
+}
+#directions, #parcel-run { margin-inline: var(--inset) }
+#directions { align-self: end; padding: var(--inset) 0 1.35rem }
+main:has(#parcel-run[hidden]) #directions { align-self: center; grid-row: 1/-1 }
+.sign, .markers { font: 700 1.1rem/1.2 Barlow, sans-serif }
+.markers { font-size: 30px; font-variant-numeric: tabular-nums }
+.sign {
+  border-bottom: 1px solid #b58a55;
+  color: #8e2d21;
+  padding-bottom: .7rem;
+  margin: 0;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+h1, h2 { font: normal clamp(3rem, 5.1vw, 5rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em; text-wrap: balance }
+h1 { margin: .4em 0 .2em }
+h2 { font-size: clamp(2rem, 3vw, 3rem); margin: 0; color: #842f23 }
+p { text-wrap: pretty; margin: .7rem 0 }
+.pass { grid-row: 1/-1; grid-column: 2; width: 100%; display: block; align-self: center; background: #103942 }
+#parcel-run { border-top: 1px dashed #9e6833; padding: 1.6rem 0 var(--inset); align-self: start }
+button {
+  background: transparent;
+  color: #103e43;
+  border: 1px solid #16464b;
+  font: inherit;
+  border-radius: 3px;
+  min-height: 48px;
+  cursor: pointer;
+  padding: .65rem 1rem;
+  touch-action: manipulation;
+}
+.wax { background: #922d21; color: #fff; border-color: #922d21; margin-top: .5rem }
+button:enabled:hover, button:active { background: #16464b; color: white }
+button:focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+button:disabled { border-style: dashed; background: #efe1c4; cursor: default }
+main.playing { margin-top: clamp(1.25rem, 5vh, 4rem); grid-template-rows: auto 1fr }
+.playing #directions { padding-bottom: .7rem }
+.playing #directions > p:last-child, .playing .sign { display: none }
+.playing h1 { font: 700 1.125rem/1.25 Barlow, sans-serif; letter-spacing: .095em; text-transform: uppercase; margin: 0 }
+.playing #parcel-run { padding-top: 1rem }
+[role=status] {
+  font-variant-numeric: tabular-nums;
+  border-block: 1px solid #b58a55;
+  padding-block: .8rem;
+  margin-block: 1rem;
+  display: grid;
+  gap: .2rem;
+}
+[role=status] strong { color: #842f23; font-size: 1.2rem }
+#controls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .65rem }
+#controls button { padding-inline: .25rem }
+.actions { justify-content: flex-start; margin-top: .65rem; gap: 0 1.25rem }
+.actions button { border: none; text-decoration: underline; text-underline-offset: .25em; padding-inline: .1rem }
+.actions button:hover { color: #842f23; background: transparent; text-decoration-thickness: 2px }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .playing:not(.paused) #sledge, .playing:not(.paused) #car { transition: transform .24s ease-out }
+  .playing:not(.paused) #drop.falling { transition: transform .2s ease-in }
+  .playing:not(.paused) #drop:not(.falling) { animation: arrive .28s ease-out }
+  @keyframes arrive { from { opacity: 0 } }
+  button:enabled:active { transform: translateY(2px) }
+}
+@media (forced-colors: active) {
+  header a, .actions button { border: 1px solid currentColor }
+  .pass { forced-color-adjust: none }
+}
+@media (max-width: 58rem) {
+  body { width: min(92%, 38rem) }
+  main, main.playing { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; margin: 1.25rem 0 2rem; --inset: clamp(1rem,5vw,1.75rem) }
+  #directions { padding-bottom: .55rem }
+  #directions h1 { margin-top: .25em }
+  .pass { grid-area: auto; max-height: 45svh }
+  #parcel-run { border: 0; padding-top: 1.2rem }
+  .playing #directions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
+  .playing #parcel-run { padding-block: .8rem }
+  .playing h2 { font-size: 1.9rem }
+  .playing p { margin-block: .5rem }
+  [role=status] { margin: .5rem 0 .7rem; padding-block: .4rem; gap: 0 }
+  .actions { margin-top: .3rem }
+}

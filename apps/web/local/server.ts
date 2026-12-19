@@ -8,6 +8,14 @@ import { createTransport } from '../../../services/api/rooms/transport.ts'
 import { createRepairService } from '../../../services/api/rooms/repair.ts'
 import { email, names, origin, pilotNames } from './shared.ts'
 
+const lostAssets = new Map([
+  ['/lost.js', ['lost.mjs', 'text/javascript']],
+  ['/lost.css', ['lost.css', 'text/css']],
+  ['/libre-caslon.woff2', ['libre-caslon.woff2', 'font/woff2']],
+  ['/barlow.woff2', ['barlow.woff2', 'font/woff2']],
+  ['/dm-sans.woff2', ['dm-sans.woff2', 'font/woff2']],
+])
+
 export async function start(port: number, options?: { reviewers?: string[] }) {
   const store = localStore({ ...process.env, FIXTURE_NAMESPACE: 'walk-' + randomUUID().slice(0, 12) })
   await init(store)
@@ -106,12 +114,33 @@ export async function start(port: number, options?: { reviewers?: string[] }) {
           return
         }
       }
+      const lostAsset = lostAssets.get(path)
+      if (req.method === 'GET' && lostAsset) {
+        const content = await readFile(new URL('../site/' + lostAsset[0], import.meta.url))
+        res.writeHead(200, { 'Content-Type': lostAsset[1] }).end(content)
+        return
+      }
       const asset = /^\/assets\/[\w-]+\.(js|css|svg|woff2)$/.exec(path)
       if (req.method !== 'GET' || (!asset && !/^\/play\/\d+\?discover$/.test(path) && !/^\/(play\/\d+(\/rooms\/[\w-]+)?)?$/.test(path))) {
+        const route = path.split('?')[0]
+        if (req.method === 'GET' && req.headers.accept?.includes('text/html') &&
+            /^\/[\w-][\w/-]*(?:\.html?)?$/i.test(route) &&
+            !/^\/(?:play|rooms|callback|session|settings|assets|api|v1)(?:\/|$)/i.test(route)) {
+          const page = await readFile(new URL('../site/404.html', import.meta.url))
+          res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' }).end(page)
+          return
+        }
         res.writeHead(404).end()
         return
       }
-      const file = await readFile(new URL('./dist' + (asset ? path : '/index.html'), import.meta.url))
+      const file = await readFile(new URL('./dist' + (asset ? path : '/index.html'), import.meta.url)).catch(error => {
+        if (asset && error.code === 'ENOENT') return null
+        throw error
+      })
+      if (!file) {
+        res.writeHead(404).end()
+        return
+      }
       res.setHeader(
         'Content-Type',
         asset ? ({ js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }[asset[1]]!) : 'text/html',

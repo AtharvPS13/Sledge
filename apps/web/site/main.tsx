@@ -34,21 +34,13 @@ async function resilientFetch(input: Request | string, options?: RequestInit) {
   }
 }
 
-async function boot() {
-  const callback = location.pathname === '/callback' ? new URL(location.href) : undefined
-  const invited = location.pathname.startsWith('/rooms/')
-  const welcome = location.pathname === '/' && !location.search && !location.hash
-  replace('/')
-  // The entry module loads first. Do not start styling, font or art requests on an invitation URL.
-  const style = document.createElement('link')
-  style.rel = 'stylesheet'
-  style.href = '/site.css'
-  document.head.append(style)
+async function settings() {
   const response = await resilientFetch('/settings.json', {
     redirect: 'error',
     cache: 'no-store',
     credentials: 'omit',
-  })
+  }).catch(() => null)
+  if (!response) return null
   if (!response.ok || location.protocol !== 'https:') throw Error()
   const { apiOrigin, userPoolId, clientId, hostedOrigin } = await response.json()
   if (
@@ -71,6 +63,38 @@ async function boot() {
       ...options, body: body instanceof Uint8Array ? new Uint8Array(body) : body,
     }),
   )
+  return { auth, apiOrigin }
+}
+
+async function boot() {
+  const callback = location.pathname === '/callback' ? new URL(location.href) : undefined
+  const invited = location.pathname.startsWith('/rooms/')
+  const welcome = location.pathname === '/' && !location.search && !location.hash
+  replace('/')
+  // Scrub invitations and sign-in codes before loading any styles or illustrations.
+  if (!document.querySelector('link[href="/site.css"]')) {
+    const style = document.createElement('link')
+    style.rel = 'stylesheet'
+    style.href = '/site.css'
+    style.onerror = () => style.remove()
+    document.head.append(style)
+  }
+  const station = await settings().catch(() => undefined)
+  if (!station) {
+    const offline = station === null
+    return root.render(<TicketOffice message={offline ? 'Check your connection' : 'Station settings unavailable'}>
+      <p role="alert">{offline
+        ? 'We couldn’t reach Sledge. Reconnect to the internet, then try again.'
+        : 'Sledge couldn’t open sign-in safely. Try again later. If this continues, contact the site owner.'}</p>
+      {(callback || invited) && <p>Start a new sign-in. If you have an invitation, use the original link after signing in.</p>}
+      <button onClick={() => {
+        root.render(<TicketOffice message="Checking station settings…"/>)
+        // A retry starts from the clean URL. Never replay a callback or invitation.
+        start()
+      }}>Try again</button>
+    </TicketOffice>)
+  }
+  const { auth, apiOrigin } = station
   let signingIn = false
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) location.reload()
@@ -426,4 +450,10 @@ async function boot() {
     paint()
   }
 }
-boot().catch(() => root.render(<p role="alert">Sledge could not start. Check the site configuration.</p>))
+function start() {
+  boot().catch(() => root.render(<TicketOffice message="Sledge couldn’t open">
+    <p role="alert">Return Home and sign in again to check your exchanges.</p>
+    <a href="/">Back to Home</a>
+  </TicketOffice>))
+}
+start()

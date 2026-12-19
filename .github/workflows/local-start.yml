@@ -40,7 +40,7 @@ jobs:
       - run: npm run check
       - name: Verify documented release outputs
         run: |
-          for file in site/index.html site/site.js site/site.css web/controller.js web/entry.js web/public-preview.js web/auth.js web/ui.js api/handler.js; do
+          for file in site/index.html site/site.js site/site.css site/404.html site/lost.js site/lost.css web/controller.js web/entry.js web/public-preview.js web/auth.js web/ui.js api/handler.js; do
             test -s "dist/release/$file"
           done
       - run: npm run build:gallery

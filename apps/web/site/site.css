@@ -193,6 +193,13 @@ fieldset fieldset,
   width: min(92%, 34rem);
 }
 .ticket-office [role="status"] { font-weight: bold }
+.ticket-office [role="alert"] {
+  border-left: 4px solid #912f23;
+  color: #6f291f;
+  padding-inline-start: .9rem;
+}
+.ticket-office main a { color: #16464b; text-underline-offset: .25em }
+.ticket-office main a:hover { color: #8b2920 }
 .wish-slip {
   background: #fff0d1;
   color: var(--night);

@@ -102,6 +102,12 @@ or real capacity is used. All sizes, dates and terms are examples, not availabil
 Production bundle: `dist/release/web/public-preview.js`. The same example catalog powers
 the gallery without importing gallery fixtures into production.
 
+## Missing pages and recovery
+
+`npm run build` includes an independent `site/404.html` with local fonts, `lost.css` and `lost.js`. The page needs no account, settings or storage. Home works without JavaScript. Parcel run is optional: move left, stay (↓) or move right three times per drop. Escape or leaving the tab pauses play. The score disappears on exit.
+
+With `npm run dev`, visit `/cold-pass` on the loopback origin for an HTTP 404. Only missing HTML documents use the illustrated page. API, session, invitation, callback and asset paths keep separate responses. The release rehearsal checks these boundaries and simulates an HTTP 404; deployment routing is unchanged. Configuration, network and session failures stay in the ticket office. Starting over uses a clean URL and discards any sign-in code or invitation.
+
 ## Checks
 
 Run in `apps/web` with Node 24.

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
   ['site/site.js','apps/web/site/main.tsx','browser'],
+  ['site/lost.js','apps/web/site/lost.mjs','browser'],
   ['web/entry.js', 'apps/web/entry.ts', 'browser'],
   ['web/public-preview.js', 'apps/web/public-preview.ts', 'browser'],
   ['web/controller.js', 'apps/web/controller.ts', 'browser'],
@@ -90,7 +91,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
     checkReleaseGraph(result.metafile);
     results.push(...result.outputFiles);
   }
-  if (!lambdaOnly) for (const name of ['index.html','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
+  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'letters.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
