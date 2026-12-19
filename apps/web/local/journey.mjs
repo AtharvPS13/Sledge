@@ -1,6 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
+import { connect } from 'node:net'
 import { start } from './server.ts'
 import { names } from './shared.ts'
 import { choose, evidence } from '../site/evidence.mjs'
@@ -245,7 +246,10 @@ try {
   }
   async function holdScenario(kind) {
     const isolated = await start(0)
+    // Chromium can open a connection without ever sending an HTTP request.
+    const preconnect = connect(isolated.address().port, '127.0.0.1')
     try {
+      await once(preconnect, 'connect')
       await solo.goto('http://127.0.0.1:' + isolated.address().port)
       await solo.getByRole('link', { name: 'Create', exact: true }).click()
       await click(solo, 'Review terms')
@@ -314,8 +318,10 @@ try {
       await see(solo, 'Exchange closed early')
       assert.equal(await solo.locator('.christmas-morning').count(), 0)
     } finally {
+      const closed = once(isolated, 'close', { signal: AbortSignal.timeout(5000) })
       isolated.close()
-      await once(isolated, 'close')
+      isolated.closeAllConnections()
+      await assert.doesNotReject(closed.finally(() => preconnect.destroy()), `Closing the ${kind} fixture`)
     }
   }
   await solo.goto(base)
