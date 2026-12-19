@@ -16,7 +16,7 @@ export async function testLiveries(session) {
   const page = await session(9, undefined, undefined, 'skip', provider)
   const button = name => page.getByRole('button', { name, exact: true })
   const choice = name => page.getByRole('radio', { name, exact: true })
-  const original = choice('Alpine Express')
+  const original = choice('First Light')
   const morning = choice('Snowlight')
   const evening = choice('Pine and cranberry')
   const reset = button('Reset colours')
@@ -24,6 +24,12 @@ export async function testLiveries(session) {
   const header = () => page.locator('.rail-header').evaluate(el => getComputedStyle(el).backgroundColor)
   const requests = []
   const track = req => requests.push(req.method())
+  const board = () => page.locator('.departures').evaluate(el => {
+    const style = getComputedStyle(el)
+    return [style.backgroundColor, style.color]
+  })
+  const firstLight = ['rgb(236, 245, 255)', 'rgb(20, 46, 89)']
+  assert.deepEqual(await board(), firstLight)
   await button('Profile').click()
   await page.getByRole('group', { name: 'Station colours' }).waitFor()
   const initial = await paper()
@@ -34,7 +40,7 @@ export async function testLiveries(session) {
   assert.ok(await reset.isDisabled())
   assert.equal(await page.locator('.liveries svg').count(), 3)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await evidence(page, 'livery-alpine')
+  await evidence(page, 'livery-first-light')
   await checkForcedColours(page, reset)
 
   for (const [radio, name] of [[morning, 'snowlight'], [evening, 'pine']]) {
@@ -93,5 +99,7 @@ export async function testLiveries(session) {
   await button('Profile').click()
   assert.ok(await original.isChecked())
   assert.equal(await header(), base)
+  await button('Home').click()
+  assert.deepEqual(await board(), firstLight)
   await page.context().close()
 }

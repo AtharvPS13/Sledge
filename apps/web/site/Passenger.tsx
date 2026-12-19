@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { lookAhead, lookAt } from './Scenery.tsx'
 
 const portraits = ['Pine conductor', 'Holly reader', 'Snowy owl', 'Fox in a scarf', 'Winter elf'] as const
-const scarves = { Cranberry: '#af3025', Spruce: '#145451', Marigold: '#d7821e' }
+const scarves = { Cranberry: '#ad293d', Spruce: '#145451', Marigold: '#d7821e' }
 const suggestions = ['Juniper Finch', 'Winter Wren', 'Cedar Bell', 'Maple Nightjar', 'Holly Post', 'Pepper Quill']
 const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
@@ -19,11 +19,11 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
   return (
     <svg className="portrait" viewBox="0 0 100 100" role={preview ? 'img' : undefined} aria-hidden={!preview}
       aria-label={preview ? `${portrait} with a ${scarf.toLowerCase()} scarf` : undefined}>
-      <circle cx="50" cy="50" r="50" fill={owl ? '#183849' : fox || reader ? '#9dc5c0' : '#efc480'}/>
+      <circle cx="50" cy="50" r="50" fill={owl ? '#1d3e78' : fox || reader ? '#cfe8ff' : '#efc480'}/>
       <path fill="#fff5d3" d="m11 33 1 5 4 1-4 1-1 5-1-5-4-1 4-1zm76-8 1 4 4 1-4 1-1 4-1-4-4-1 4-1z"/>
-      <path fill={reader || elf ? '#81262a' : '#183c4b'} d="M6 104q9-34 44-34t44 34"/>
+      <path fill={reader || elf ? '#81262a' : '#1d3e78'} d="M6 104q9-34 44-34t44 34"/>
       <path fill="#fff4d1" opacity=".52" d="m0 65 16-17 12 9 38-26 34 25v37H0z"/>
-      <path fill="#1b5051" opacity=".63" d="m0 90 9-21H6l8-17 8 17h-3l9 21zm72 4 10-23h-3l7-18 8 18h-3l9 23z"/>
+      <path fill="#3767ad" opacity=".63" d="m0 90 9-21H6l8-17 8 17h-3l9 21zm72 4 10-23h-3l7-18 8 18h-3l9 23z"/>
       {owl ? <g>
         <path fill="#fff0c9" d="M19 88 14 20l23 11q13-6 26 0l23-11-5 68z"/>
         <path fill="#b88149" d="m17 32 33 10 33-10-33 35z"/>
@@ -66,10 +66,10 @@ export function Portrait({ pass, preview = false }: { pass: Pass, preview?: bool
           <path d="M47 56h6m-22-1h-8m46 0h7"/><circle cx="39" cy="56" r="8"/><circle cx="61" cy="56" r="8"/>
         </g>}
         {reader || elf ? <g>
-          <path fill={elf ? '#245c48' : '#b23926'} d={elf ? 'M17 36Q31-9 81 14q-14 0 0 22Z' : 'M18 36Q17 9 45 11q28-6 38 25Z'}/>
+          <path fill={elf ? '#3767ad' : '#b23926'} d={elf ? 'M17 36Q31-9 81 14q-14 0 0 22Z' : 'M18 36Q17 9 45 11q28-6 38 25Z'}/>
           <path d="M18 36q32-9 64 0" stroke="#ffefcd" fill="none" strokeWidth="9" strokeLinecap="round"/>
           <circle cx={elf ? 81 : 55} cy={elf ? 14 : 11} r="7" fill="#ffefcd"/>
-          <path fill="#195848" d="m69 33-10-7 5-1-2-6 9 5 5-7 1 8 7-1-7 10Z"/>
+          <path fill="#1d3e78" d="m69 33-10-7 5-1-2-6 9 5 5-7 1 8 7-1-7 10Z"/>
           <circle cx="69" cy="32" r="3.6" fill="#a5241e"/><circle cx="75" cy="34" r="3" fill="#e74324"/>
         </g> : <g>
           <path fill="#173948" d="M21 41Q-7 21 50 12q59 9 28 29Z"/>
@@ -138,7 +138,7 @@ export function PassengerPass({ saved, welcome, close }: {
               <path d="M31 71h-8l5-11h-3l6-14 6 14h-3l5 11h-6v6h-2zm178 0h-9l6-14h-3l7-17 7 17h-3l6 14h-9v6h-2zM67 61h67v16H67zM138 76V55h17v6h15V50h8v11q7 0 8 15z"/>
               <path d="M168 45q-28-10-39 0 22-4 39 0M132 54h28v-4h-28z"/>
               {[73,83,93,106,116,126,145,158,177].map(x => <circle key={x} cx={x} cy="79" r="3.5"/>)}
-              {[71,81,91,104,114,124,143].map(x => <rect key={x} x={x} y={x === 143 ? 58 : 64} width="6" height="8" fill="#103b40"/>)}
+              {[71,81,91,104,114,124,143].map(x => <rect key={x} x={x} y={x === 143 ? 58 : 64} width="6" height="8" fill="#1d3e78"/>)}
             </g>
           </svg>
         </div>

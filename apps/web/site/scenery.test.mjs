@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { evidence } from './evidence.mjs'
 
-const clock = p => p.getByRole('button', { name: /Station clock/ })
+const clock = p => p.locator('.station-print').getByRole('time')
 const effects = p => p.getByRole('button', { name: 'Snow effects' })
 const nav = (p, name) => p.getByRole('navigation', { name: 'Main' }).getByRole('button', { name })
 const movingSnow = p => p.locator('.snow:not([hidden])')
@@ -13,7 +13,7 @@ async function aligned(p, width, height) {
   await p.evaluate(() => document.fonts.ready)
   const print = await p.locator('.station-print').boundingBox()
   const b = await clock(p).boundingBox()
-  assert.ok(b && b.width >= 48 && b.height >= 48, `clock hit area at ${width}`)
+  assert.ok(b && b.width >= 48 && b.height >= 48, `clock diameter at ${width}`)
   assert.ok(Math.abs(b.x + b.width / 2 - print.x - print.width * 1176 / 1600) < 1)
   assert.ok(Math.abs(b.y + b.height / 2 - print.y - print.height * 474 / 1000) < 1)
   assert.ok(await clock(p).evaluate(el => {
@@ -27,8 +27,10 @@ async function performance(p, touch) {
   const cdp = await p.context().newCDPSession(p)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
   if (touch) await clock(p).tap()
-  else await clock(p).press('Enter')
-  await p.locator('.santa-express').waitFor()
+  else await clock(p).click()
+  assert.equal(await clock(p).evaluate(el => el.tabIndex), -1)
+  assert.equal(await p.locator('.station-print .santa-express').count(), 0)
+  assert.equal(await p.locator('.station-print').evaluate(el => el.getAnimations({ subtree: true }).length), 0)
   const sample = await p.evaluate(async () => {
     const times = [], positions = new Set()
     const clock = document.querySelector('.station-clock')
@@ -50,12 +52,9 @@ async function performance(p, touch) {
 export async function touchClock(p) {
   await aligned(p, 390, 844)
   await performance(p, true)
-  assert.equal(await clock(p).getAttribute('aria-pressed'), 'true')
   assert.equal(await effects(p).count(), 0)
   await p.mouse.move(100, 245)
   assert.equal(await movingSnow(p).count(), 0)
-  await clock(p).tap()
-  assert.equal(await p.locator('.santa-express').count(), 0)
 }
 
 async function localTime(p) {
@@ -64,10 +63,14 @@ async function localTime(p) {
   await p.clock.pauseAt(new Date('2025-12-24T18:14:59Z'))
   await p.evaluate(() => window.dispatchEvent(new Event('focus')))
   async function check(value, hour, minute) {
-    await p.locator(`.station-clock time[datetime="${value}"]`).waitFor({ state: 'attached' })
+    await p.locator(`.station-clock[datetime="${value}"]`).waitFor({ state: 'attached' })
     assert.equal(await p.locator('.hour-hand').getAttribute('transform'), `rotate(${hour})`)
     assert.equal(await p.locator('.minute-hand').getAttribute('transform'), `rotate(${minute})`)
-    assert.ok((await clock(p).getAttribute('aria-label')).includes(await clock(p).locator('time').textContent()))
+    const local = await p.evaluate(value => {
+      const [hour, minute] = value.split(':').map(Number)
+      return new Date(2025, 11, 25, hour, minute).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+    }, value)
+    assert.equal(await clock(p).textContent(), `Station clock, ${local} local time`)
   }
   await check('23:59', 359.5, 354)
   await p.clock.fastForward(1010)
@@ -87,7 +90,7 @@ async function localTime(p) {
 
 export async function stationDetails(session) {
   const p = await session(6, undefined, undefined, 'skip', { timezoneId: 'Asia/Kathmandu' })
-  assert.ok(await clock(p).isVisible(), 'The station clock should be reachable with the keyboard')
+  assert.ok(await clock(p).isVisible(), 'The station clock should be visible')
   const calls = []
   p.on('request', req => { if (req.url().includes('/v1/')) calls.push(req.method()) })
   for (const [w, h] of [[320, 620], [390, 844], [768, 1024], [900, 1366], [1920, 720], [1440, 860]])
@@ -102,18 +105,12 @@ export async function stationDetails(session) {
   await p.waitForFunction(image => document.querySelector('.snow').toDataURL() !== image, still)
   assert.equal(await effects(p).innerText(), '')
   await clock(p).hover()
-  assert.equal(await clock(p).innerText(), '')
+  assert.equal((await clock(p).locator('span').boundingBox()).width, 1)
   await performance(p, false)
-  assert.equal(await clock(p).innerText(), '')
-  assert.ok(await clock(p).evaluate(el => el.matches(':focus-visible')))
-  await p.getByText(/Santa and the elves/).waitFor({ state: 'attached' })
-  await evidence(p, 'station-surprise')
-  for (const name of ['platform', 'santa-express']) {
-    const svg = await p.locator('svg.' + name).evaluate(el => new XMLSerializer().serializeToString(el))
-    await writeFile(`test-results/alpine/${name}.svg`, svg)
-  }
-  for (const key of ['Space', 'Enter', 'Enter']) await clock(p).press(key)
-  assert.equal(await p.locator('.santa-express').count(), 0)
+  assert.equal((await clock(p).locator('span').boundingBox()).width, 1)
+  await evidence(p, 'station-clock')
+  const svg = await p.locator('svg.platform').evaluate(el => new XMLSerializer().serializeToString(el))
+  await writeFile('test-results/alpine/platform.svg', svg)
   const colour = (el) => [getComputedStyle(el).color, getComputedStyle(el).textDecorationLine]
   const link = nav(p, 'Create')
   await link.hover()
@@ -154,7 +151,6 @@ export async function stationDetails(session) {
   await p.evaluate(() => window.dispatchEvent(new Event('blur')))
   assert.equal(await movingSnow(p).count(), 0)
   await p.emulateMedia({ reducedMotion: 'reduce' })
-  await clock(p).press('Enter')
   assert.equal(await effects(p).count(), 0)
   assert.equal(await p.locator('.station-scene').evaluate(el => el.getAnimations({ subtree: true }).length), 0)
   await p.mouse.move(1310, 320)
@@ -164,7 +160,7 @@ export async function stationDetails(session) {
   await p.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' })
   assert.equal(await bars(), 'auto')
   assert.ok(await clock(p).isVisible())
-  await clock(p).press('Space')
+  assert.ok((await clock(p).locator('span').boundingBox()).width > 1)
   await p.mouse.move(1210, 290)
   assert.equal(await movingSnow(p).count(), 0)
   await p.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })

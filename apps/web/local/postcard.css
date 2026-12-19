@@ -4,8 +4,8 @@
   padding-bottom: 3.5rem;
 }
 .rail .directory {
-  --ink: #16464b;
-  --wax: #912f23;
+  --ink: var(--night);
+  --wax: var(--seal);
   display: grid;
   width: min(94%, 68rem);
   grid-template-columns: minmax(0, 1fr) 30%;
@@ -24,8 +24,8 @@
   padding: clamp(1.2rem, 3vw, 2.5rem);
 }
 .rail .directory .side {
-  background: #f6e3bb;
-  border-left: 1px dashed #8d6135;
+  background: #ecf5ff;
+  border-left: 1px dashed #839bc0;
   display: grid;
   align-content: start;
   gap: 1rem;
@@ -106,7 +106,7 @@
   border: 1px dashed #845a3c;
   cursor: not-allowed;
 }
-.rail .directory :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.rail .directory :focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
 .rail .directory .ticket {
   width: 100%;
   display: grid;
@@ -160,7 +160,7 @@
 .mail-exclusions label { display: flex; gap: .5rem; min-height: 48px; align-items: center }
 .mail-exclusions input { flex: none }
 .mail-note {
-  background: #f6e3bb;
+  background: #ecf5ff;
   border-left: 4px solid var(--ink);
   display: block;
   padding: 1.1rem 1.25rem;
@@ -169,17 +169,17 @@
 .mail-note h3 + p { padding-top: .5rem }
 .directory .ticket.mail-envelope {
   padding: 1.4rem;
-  background: #fffbef;
+  background: #f7fbff;
   box-shadow: 0 2px 0 #c9a370;
   border-top: 5px solid transparent;
-  border-image: repeating-linear-gradient(115deg,#a53021 0 16px,transparent 16px 26px,#1d525d 26px 42px,transparent 42px 52px) 5;
+  border-image: repeating-linear-gradient(115deg,#a53021 0 16px,transparent 16px 26px,#1d3e78 26px 42px,transparent 42px 52px) 5;
 }
 .mail-envelope .robin-stamp { width: min(26%, 8rem); justify-self: end; grid-area: 1/1/3/2 }
 .mail-envelope .kicker { grid-area: 1/1/2/2; max-width: 70% }
 .directory [data-postcard] {
   width: min(100%, 36rem);
   justify-self: center;
-  background: #fffaf0;
+  background: #f7fbff;
   border: 1px solid #bc9459;
   box-shadow: 0 3px #c09963, 0 9px 16px #54341721;
   padding: clamp(.4rem, 1vw, .8rem);
@@ -197,7 +197,7 @@
 }
 .directory figcaption svg { width: 24%; flex: none }
 .rail .directory.steward-desk .side {
-  background: #113c42;
+  background: #132d59;
   color: var(--ivory);
   border: 0;
   outline: 1px solid var(--rule);
@@ -221,7 +221,7 @@
 }
 .directory .case-file {
   padding: clamp(1rem, 3vw, 1.8rem);
-  background: #fffaf0;
+  background: #f7fbff;
   border-inline-start: 4px solid var(--ink);
 }
 .case-file > .mail-heading {
@@ -256,7 +256,7 @@
 .postcard-help .rail-confirm [role=status] { color: var(--ink); font-weight: 700 }
 @media (max-width: 54rem) {
   .rail .directory { grid-template-columns: minmax(0,1fr) }
-  .rail .directory .side { display: block; border: 0; border-top: 1px dashed #8d6135 }
+  .rail .directory .side { display: block; border: 0; border-top: 1px dashed #839bc0 }
   .directory .side h2 { font-size: 1.8rem }
   .directory .side .post-office { float: right; width: min(38%, 10rem); margin: 0 0 .45rem 1rem }
   .steward-lantern { float: right; width: min(32%, 9rem); margin: 0 0 .4rem 1rem }

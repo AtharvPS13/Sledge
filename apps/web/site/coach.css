@@ -7,7 +7,7 @@
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: 44% minmax(0,1fr);
-  background: var(--pine);
+  background: var(--panel);
   color: var(--ivory);
   border-bottom: 4px double var(--brass);
 }
@@ -33,7 +33,7 @@
   padding: clamp(1.4rem,3vw,2.55rem);
   align-self: stretch;
 }
-.ledger { background: #f8e6bf; border-right: 1px dashed #986b3e }
+.ledger { background: #ecf5ff; border-right: 1px dashed #839bc0 }
 .ledger details, .wishes details {
   margin: .8rem 0 0;
   border-top: 1px solid var(--rule);
@@ -43,7 +43,7 @@
   min-height: 48px;
   cursor: pointer;
   padding: .75rem 0;
-  color: #154747;
+  color: #132d59;
   font-weight: 700;
   text-decoration: none;
 }
@@ -64,7 +64,7 @@
   text-decoration: underline;
   text-underline-offset: .24rem;
 }
-.rail .coach .room-safety > button, .rail .coach .report-desk > button { color: #842f23 }
+.rail .coach .room-safety > button, .rail .coach .report-desk > button { color: #ad293d }
 .ledger ul {
   display: block;
   padding: 0;
@@ -80,14 +80,14 @@
   border-bottom: 1px solid #b98c555e;
 }
 .ledger li span { font-size: .92rem; color: #724021; flex: none }
-.ledger li .stamped { font-weight: 700; color: #125246 }
+.ledger li .stamped { font-weight: 700; color: #132d59 }
 .ledger li .stamped::before { content: '✓ '; font-weight: 700 }
 .ledger p { margin: .9rem 0 .2rem }
 .ledger .check-in { font-variant-numeric: tabular-nums; font-size: .95rem }
 .check-in strong { display: block; margin-top: .35rem }
-.ledger :focus-visible, .coach .room-safety :focus-visible { outline: 3px solid #156274; outline-offset: 3px }
+.ledger :focus-visible, .coach .room-safety :focus-visible { outline: 3px solid #3767ad; outline-offset: 3px }
 .rail .coach .invitation-desk { background: transparent; border: 0; padding: 0; margin: 0 0 1rem; outline: 0 }
-.rail .coach .share-invite button { color: #16464b; background: transparent }
+.rail .coach .share-invite button { color: #132d59; background: transparent }
 .coach-work :is(.draw-ready, .saved-wishes) {
   margin: 1.3rem 0 .8rem;
   border-top: 1px dashed var(--rule);
@@ -98,7 +98,7 @@
   padding: .3rem 0;
   margin: 1rem 0;
 }
-.saved-wishes p:not(:last-child) { font: 1.7rem/1.25 var(--display); color: #842f23 }
+.saved-wishes p:not(:last-child) { font: 1.7rem/1.25 var(--display); color: #ad293d }
 .wishes details { margin-bottom: 1rem; border-bottom: 1px solid var(--rule) }
 .wishes details .tick { margin: 0 }
 .wishes .tick:last-child { margin-bottom: .45rem }
@@ -125,7 +125,7 @@
 }
 @media (max-width: 56rem) {
   .rail .coach { grid-template-columns: minmax(0,1fr) }
-  .ledger { border-right: 0; border-bottom: 1px dashed #986b3e }
+  .ledger { border-right: 0; border-bottom: 1px dashed #839bc0 }
   .ledger, .coach-work { padding: clamp(1.1rem, 4.5vw, 2rem) }
   .ledger { padding-block: 1rem .4rem }
   .ledger h2 { font-size: 1.8rem }
@@ -161,12 +161,12 @@
   border-radius: 1rem;
   overflow: hidden;
   appearance: none;
-  background: #cbad78;
-  color: #155349;
+  background: #839bc0;
+  color: #1d3e78;
 }
-.ledger progress::-webkit-progress-bar { background: #cbad78 }
-.ledger progress::-webkit-progress-value { background: repeating-linear-gradient(115deg,#155349 0 8px,#297164 8px 12px) }
-.ledger progress::-moz-progress-bar { background: repeating-linear-gradient(115deg,#155349 0 8px,#297164 8px 12px) }
+.ledger progress::-webkit-progress-bar { background: #839bc0 }
+.ledger progress::-webkit-progress-value { background: repeating-linear-gradient(115deg,#1d3e78 0 8px,#3767ad 8px 12px) }
+.ledger progress::-moz-progress-bar { background: repeating-linear-gradient(115deg,#1d3e78 0 8px,#3767ad 8px 12px) }
 @media (prefers-reduced-motion: no-preference) {
   .ledger progress::-webkit-progress-value { transition: width .4s ease-out }
 }

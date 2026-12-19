@@ -29,11 +29,11 @@
   width: 100%;
   display: grid;
   grid-template-columns: 36% minmax(0, 1fr);
-  box-shadow: 0 8px #b68d55, 0 22px 34px #001622;
+  box-shadow: 0 8px #839bc0, 0 22px 34px #001622;
 }
 .booking-plate {
-  background: #103b40;
-  color: #fff2d4;
+  background: var(--panel);
+  color: var(--ivory);
   display: grid;
   grid-template-rows: auto 1fr auto;
   padding: clamp(1.6rem, 3vw, 2.5rem);
@@ -69,7 +69,7 @@
   min-width: 0;
   margin-block: 1.1rem .75rem;
 }
-.booking-page legend { color: #842f23; font-weight: 700; font-size: 1rem; padding-right: .6rem }
+.booking-page legend { color: #ad293d; font-weight: 700; font-size: 1rem; padding-right: .6rem }
 .booking-fields { display: flex; flex-wrap: wrap; gap: 0 1rem }
 .booking-fields > :is(label,.dropdown) { flex: 1 1 9.2rem; min-width: 0 }
 .booking-page label, .invitation-desk label, .booking-fields .dropdown {
@@ -86,15 +86,15 @@
   font-weight: 500;
   cursor: pointer;
 }
-.booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #16464b }
+.booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #132d59 }
 .booking-page input:not([type=checkbox]), .invitation-desk input:not([type=checkbox]) {
   display: block;
   min-width: 0;
   width: 100%;
-  border: 1px solid #867557;
+  border: 1px solid #1d3e78;
   border-radius: 2px;
-  background: #fffaf0;
-  color: #0a2a38;
+  background: #f7fbff;
+  color: #132d59;
   min-height: 48px;
   font: 500 1rem/1.25 'DM Sans', sans-serif;
   padding: .6rem;
@@ -103,14 +103,14 @@
 }
 .booking-page input[aria-invalid=true] { border-color: #932034; box-shadow: inset 0 -2px #932034 }
 .booking-page :focus-visible, .rail-confirm :focus-visible, .invitation-desk :focus-visible {
-  outline: 3px solid #156274;
+  outline: 3px solid #3767ad;
   outline-offset: 3px;
 }
 .booking-review {
   border-block: 1px dashed var(--rule);
   padding: 1rem 0 .6rem;
 }
-.rail .booking-review h2 { color: #8b3024 }
+.rail .booking-review h2 { color: #ad293d }
 .timetable { margin: 1rem 0; font-variant-numeric: tabular-nums }
 .timetable div {
   display: flex;
@@ -124,9 +124,9 @@
 .timetable dt { font-weight: 700 }
 .timetable dd { margin: 0 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)) {
-  border: 1px solid #16464b;
+  border: 1px solid #132d59;
   border-radius: 4px;
-  color: #16464b;
+  color: #132d59;
   background: transparent;
   font: inherit;
   padding: .65rem 1rem;
@@ -137,21 +137,21 @@
 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button.wax {
   color: white;
-  background: #912f23;
-  border-color: #912f23;
+  background: var(--seal);
+  border-color: var(--seal);
 }
 .rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)):enabled:hover {
   color: white;
-  background: #16464b;
+  background: #132d59;
 }
 .rail .invitation-desk, .booking-retry {
   display: block;
   padding: clamp(1rem,3vw,2rem);
   margin: 1.2rem 0;
-  background: #fff1cf;
-  color: #0a2a38;
-  border: 1px solid #bc905a;
-  outline: 1px solid #bc905a;
+  background: #ecf5ff;
+  color: #132d59;
+  border: 1px solid #839bc0;
+  outline: 1px solid #839bc0;
   outline-offset: -6px;
 }
 .invite-title { display: flex; gap: .75rem; align-items: center; justify-content: space-between }
@@ -166,7 +166,7 @@
   padding: .65rem 0;
 }
 .share-invite > div { width: 100% }
-.rail .share-invite button { color: white; background: #16464b }
+.rail .share-invite button { color: white; background: #132d59 }
 .rail .share-invite button:hover { text-decoration: underline; text-underline-offset:.25em }
 .rail .invitation-desk button.revoke {
   display: block;
@@ -178,8 +178,8 @@
   text-underline-offset: .2em;
 }
 .rail-confirm {
-  background: #fff2d4;
-  color: #061e2a;
+  background: #fffaff;
+  color: #132d59;
   width: min(92%, 30rem);
   margin: auto;
   border: 1px solid var(--rule);
@@ -231,7 +231,7 @@
   font-weight: 500;
 }
 .rail .purchase-question input[type=radio], .rail .delete-consent input {
-  accent-color: #16464b;
+  accent-color: #132d59;
   width: 22px;
   min-height: 22px;
   height: 22px;
@@ -241,13 +241,12 @@
 }
 .rail .delete-consent { margin-bottom: 1rem }
 .rail .luggage { width: 100%; height: auto; align-self: center }
-.rail .account-page .booking-plate { background: #123e47 }
 .account-page .profile-pass { margin: 0 0 1.4rem }
 
 /* Change the station and stationery together. Keep warning and error colours independent. */
 .rail[data-livery=snow] {
   --night: #103753;
-  --pine: #1b4861;
+  --panel: #1b4861;
   --ivory: #f1f9ff;
   --brass: #b7ebff;
   --rule: #698fa4;
@@ -255,19 +254,11 @@
 }
 .rail[data-livery=pine] {
   --night: #0b2f28;
-  --pine: #154539;
+  --panel: #154539;
   --ivory: #fff1e8;
   --brass: #ffc3b8;
   --rule: #ba806b;
   --seal: #8f2044;
-}
-.rail[data-livery] .booking-plate {
-  background: var(--pine);
-  color: var(--ivory);
-}
-.rail[data-livery] :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button.wax:not(:hover) {
-  background: var(--seal);
-  border-color: var(--seal);
 }
 .rail .liveries { margin-block: 1.5rem; padding-block: .35rem 1rem }
 .liveries legend { color: var(--night); font: 1.9rem/1.1 var(--display) }
@@ -293,9 +284,9 @@
 .livery-options label:has(:checked) { outline: 2px solid var(--night) }
 .livery-options label:hover { text-decoration: underline; text-underline-offset: .2em }
 .livery-options svg { grid-column: 1 / -1; width: 100%; border-radius: .15rem }
-[data-sample=alpine] {
-  --sky: #061e2a; --sun: #f5cf91; --ridge: #46747e;
-  --snow: #fff2d4; --wood: #112e36; --train: #b23520;
+[data-sample=first-light] {
+  --sky: #78afea; --sun: #fff8dc; --ridge: #3767ad;
+  --snow: #ecf5ff; --wood: #132d59; --train: #b82540;
 }
 [data-sample=snow] {
   --sky: #b7ebff; --sun: #ffbb48; --ridge: #779fb9;
@@ -311,7 +302,7 @@
   width: 1.2rem;
   height: 1.2rem;
   min-height: 0;
-  accent-color: var(--seal, #16464b);
+  accent-color: var(--seal);
 }
 .rail .liveries button:disabled { opacity: 1; border-style: dashed; color: #4c585c; cursor: default }
 @media (max-width: 38rem) {
@@ -337,7 +328,7 @@
 .account-help summary, .ticket-office summary {
   display: list-item;
   padding: .85rem 0;
-  color: #16464b;
+  color: #132d59;
   text-decoration: none;
   font-weight: 700;
   cursor: pointer;
@@ -347,7 +338,7 @@
 .rail .account-page button.delete-link, .report-desk > button {
   background: transparent;
   border: 0;
-  color: #842f23;
+  color: #ad293d;
   padding: .45rem 0;
   text-decoration: underline;
   text-underline-offset: .22rem;
@@ -363,10 +354,10 @@
   text-decoration-thickness: 2px;
 }
 .report-desk { margin-top: 1.25rem; border-top: 1px solid var(--rule); width: 100% }
-.report-desk .rail-confirm::backdrop { background: #061e2af2; backdrop-filter: blur(10px) }
+.report-desk .rail-confirm::backdrop { background: #132d59f2; backdrop-filter: blur(10px) }
 .report-receipt {
-  background: #16464b;
-  color: #fff2d4;
+  background: #132d59;
+  color: #fffaff;
   padding: 1.25rem;
   border-left: 5px solid var(--brass);
   width: 100%;

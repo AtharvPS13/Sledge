@@ -16,7 +16,7 @@ export function RobinStamp() {
   return (
     <svg className="robin-stamp" viewBox="0 0 156 96" aria-hidden="true">
       <g transform="rotate(8 111 47)">
-        <path fill="#1b4946" stroke="#fff6dc" strokeWidth="7" strokeDasharray="5 3" d="M74 9h73v76H74z"/>
+        <path fill="#1d3e78" stroke="#fff6dc" strokeWidth="7" strokeDasharray="5 3" d="M74 9h73v76H74z"/>
         <path stroke="#d9b877" fill="none" d="M80 15h61v64H80z"/>
         <path fill="#fbd18d" d="m90 19 2 6 5 1-5 2-2 6-2-6-5-2 5-1zm41 20 1 5 4 1-4 1-1 4-2-4-4-1 4-1z"/>
         <path fill="#fff3d2" d="M80 67q22-7 61-2v14H80z"/>

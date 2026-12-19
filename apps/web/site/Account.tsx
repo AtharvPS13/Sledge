@@ -14,7 +14,7 @@ function Luggage() {
         <circle cx="25" cy="119" r="2.4"/><circle cx="72" cy="42" r="2"/>
         <circle cx="304" cy="77" r="2.5"/><circle cx="223" cy="19" r="2"/>
       </g>
-      <ellipse cx="171" cy="218" rx="146" ry="12" fill="#092934"/>
+      <ellipse cx="171" cy="218" rx="146" ry="12" fill="#132d59"/>
       <g fill="none" strokeLinecap="round">
         <path d="m84 96-9-31c-8-29 34-38 38-10" stroke="#fff0c9" strokeWidth="14"/>
         <path d="m84 96-9-31c-8-29 34-38 38-10" stroke="#c83e29" strokeWidth="14" strokeDasharray="7 8" strokeLinecap="butt"/>
@@ -23,7 +23,7 @@ function Luggage() {
       </g>
       <g>
         <rect x="41" y="82" width="258" height="136" rx="14" fill="#6c2928"/>
-        <rect x="41" y="76" width="258" height="132" rx="14" fill="#af3827"/>
+        <rect x="41" y="76" width="258" height="132" rx="14" fill="#b82540"/>
         <path fill="#d95b34" d="M41 121V90q0-14 14-14h230q14 0 14 14v31z"/>
         <path d="M41 122h258" stroke="#6d2828" strokeWidth="5"/>
         <rect x="49" y="84" width="242" height="116" rx="8" fill="none" stroke="#f7bd75" strokeWidth="1.5" strokeDasharray="5 4"/>
@@ -43,11 +43,11 @@ function Luggage() {
         <path stroke="#fbd891" strokeWidth="3" fill="none" d="M207 59q28-21 36 24"/>
         <path d="m227 90 15-13 15 13v41h-30z" fill="#fff1cb"/>
         <circle cx="242" cy="87" r="3" fill="#653430"/>
-        <path fill="#17494a" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
+        <path fill="#132d59" d="m242 96 3 10 9 3-9 2-3 11-3-11-9-2 9-3z"/>
       </g>
       <g transform="translate(257 163) rotate(-10)">
         <ellipse cx="18" cy="17" rx="38" ry="22" fill="#ffdfa1"/>
-        <ellipse cx="18" cy="17" rx="34" ry="18" fill="#17474c"/>
+        <ellipse cx="18" cy="17" rx="34" ry="18" fill="#132d59"/>
         <path fill="#ffeab9" d="m17 2 4 11 11 4-11 3-4 12-3-12-12-3 12-4zm-28 11h16l-4 3h-9zm39 0h16l-3 3h-9z"/>
       </g>
     </svg>
@@ -65,7 +65,7 @@ export function PurchaseQuestion() {
 }
 
 const liveries = [
-  ['alpine', 'Alpine Express'],
+  ['first-light', 'First Light'],
   ['snow', 'Snowlight'],
   ['pine', 'Pine and cranberry'],
 ] as const
@@ -74,21 +74,21 @@ const liveries = [
 // preserves it, while a new document or a new account gets the default.
 function Liveries() {
   const choices = useRef<HTMLFieldSetElement>(null)
-  const [selected, select] = useState('alpine')
+  const [selected, select] = useState('first-light')
   useLayoutEffect(() => {
-    select(choices.current?.closest<HTMLElement>('.rail')?.dataset.livery ?? 'alpine')
+    select(choices.current?.closest<HTMLElement>('.rail')?.dataset.livery ?? 'first-light')
   }, [])
   function apply(value: string) {
     const shell = choices.current?.closest<HTMLElement>('.rail')
     if (!shell) return
-    if (value === 'alpine') delete shell.dataset.livery
+    if (value === 'first-light') delete shell.dataset.livery
     else shell.dataset.livery = value
     select(value)
   }
   return (
     <fieldset ref={choices} className="liveries" aria-describedby="livery-help">
       <legend>Station colours</legend>
-      <p id="livery-help">Only you see these colours. Reloading or signing out restores Alpine Express.
+      <p id="livery-help">Only you see these colours. Reloading or signing out restores First Light.
         Your exchange theme stays the same.</p>
       <div className="livery-options">
         {liveries.map(([id, name]) => (
@@ -110,8 +110,8 @@ function Liveries() {
           </label>
         ))}
       </div>
-      <button type="button" disabled={selected === 'alpine'} onClick={() => {
-        apply('alpine')
+      <button type="button" disabled={selected === 'first-light'} onClick={() => {
+        apply('first-light')
         choices.current?.querySelector('input')?.focus()
       }}>Reset colours</button>
     </fieldset>

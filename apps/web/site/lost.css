@@ -6,8 +6,8 @@
 body {
   margin: 0 auto;
   width: min(90%, 82rem);
-  background: #061e2a;
-  color: #fff2d4;
+  background: #132d59;
+  color: #fffaff;
   font: 500 1rem/1.5 DM, sans-serif;
   overflow-wrap: anywhere;
 }
@@ -20,35 +20,35 @@ header, header span, .actions {
 }
 header { margin: clamp(.6rem, 3vh, 2rem) 0 }
 header span { font: clamp(2rem, 3vw, 2.75rem)/1 Caslon, Georgia, serif; letter-spacing: -.03em }
-header svg { width: 1.22em; color: #f5cf91 }
+header svg { width: 1.22em; color: #ffe1a3 }
 header a {
   display: inline-flex;
   align-items: center;
   min-height: 48px;
   padding: .6rem 1rem;
-  color: #061e2a;
-  background: #f5cf91;
+  color: #132d59;
+  background: #ffe1a3;
   text-decoration: none;
   border-radius: 3px;
 }
-header a:hover { background: #fff2d4 }
+header a:hover { background: #fffaff }
 header a:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
 main { text-align: center; margin: 3vh auto }
-.sign { display: block; font: 700 1.1rem Barlow, sans-serif; letter-spacing: .18em; color: #f5cf91; text-transform: uppercase }
+.sign { display: block; font: 700 1.1rem Barlow, sans-serif; letter-spacing: .18em; color: #ffe1a3; text-transform: uppercase }
 h1 { margin: .15em 0; font: normal clamp(3rem, 6vw, 6rem)/1 Caslon, Georgia, serif; letter-spacing: -.035em }
 p { text-wrap: balance; margin: .75rem 0 }
 button {
-  color: #fff2d4;
-  border: 1px solid #9ab1af;
+  color: #fffaff;
+  border: 1px solid #839bc0;
   border-radius: 4px;
-  background: #092638;
+  background: #132d59;
   min-height: 48px;
   font: inherit;
   padding: .62rem 1rem;
   cursor: pointer;
   touch-action: manipulation;
 }
-#start, #jump { color: #fff; border-color: #fa9366; background: #a9301f }
+#start, #jump { color: #fff; border-color: #fa9366; background: #ad293d }
 button:enabled:hover { border-color: #ffd391; box-shadow: inset 0 0 0 1px #ffd391 }
 button:focus-visible { outline: 3px solid #ffcf82; outline-offset: 4px }
 button:disabled { cursor: default; opacity: .65 }
@@ -57,8 +57,8 @@ button:disabled { cursor: default; opacity: .65 }
 #game { margin: auto; width: min(100%,46rem) }
 .actions { justify-content: center; gap: .75rem }
 .tally { display: flex; align-items: center; gap: 1.25rem; font-variant-numeric: tabular-nums; color: #ffda94 }
-progress { flex: 1; min-width: 0; appearance: none; border: none; background: #476670; height: 6px; border-radius: 5px; overflow: hidden }
-progress::-webkit-progress-bar { background: #476670 }
+progress { flex: 1; min-width: 0; appearance: none; border: none; background: #4068a6; height: 6px; border-radius: 5px; overflow: hidden }
+progress::-webkit-progress-bar { background: #4068a6 }
 progress::-webkit-progress-value { background: #ffce7f }
 progress::-moz-progress-bar { background: #ffce7f }
 @media (max-width: 42rem) {
