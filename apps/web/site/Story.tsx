@@ -42,7 +42,7 @@ function AccountHelp() {
   return (
     <details className="account-recovery">
       <summary>Can’t get into your account?</summary>
-      <p>Choose Sign in, then “Forgot your password?” Use the email you joined with and check that inbox for a reset code.</p>
+      <p>Choose Sign in and enter the email you joined with. Select “Forgot your password?” and check that inbox for a reset code.</p>
     </details>
   )
 }
@@ -56,7 +56,7 @@ export function TicketOffice({ message, signIn, children }: { message: string, s
         {signIn ? <>
           <h1>Come aboard</h1>
           <p role="status">{message}</p>
-          <p>New to Sledge? Choose <strong>Sign up</strong> on the next screen and verify your email.
+          <p>On the next screen, sign in or choose <strong>Create an account</strong> and verify your email.
             If you have an invitation, use the address your host invited.</p>
           <button onClick={signIn}>Sign in</button>
           <p className="invite-note">We clear private links from the address bar. After signing in, open
@@ -224,7 +224,7 @@ export function Story({ signIn }: { signIn: () => void }) {
             <Wish/>
             <div className="join-story">
               <h2>Be someone’s Secret Santa</h2>
-              <p>Everyone gets a private letter with one name inside. New here? Choose <strong>Sign up</strong> on the next screen and verify your email.</p>
+              <p>Everyone gets a private letter with one name inside. New here? Choose <strong>Create an account</strong> on the next screen and verify your email.</p>
               <div className="row">
                 <button onClick={signIn}>Sign up or sign in</button>
                 <button className="story-link" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>
