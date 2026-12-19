@@ -1,4 +1,4 @@
-import type { NoticeTone } from '../components/Notice';
+import type { NoticeTone } from '../components/Notice.tsx';
 
 export type PromptPolicyVersion = 1;
 export type PromptId = 'BooksOrCocoa';

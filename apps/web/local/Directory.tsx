@@ -2,12 +2,16 @@ import { useEffect, useState, useRef } from 'react'
 import { flushSync } from 'react-dom'
 import { StationShell } from '../site/Station.tsx'
 import { Poster } from '../site/Discover.tsx'
-import { Confirm, PostOffice } from '../site/Booking.tsx'
+import { Confirm, PostOffice, RailDialog } from '../site/Booking.tsx'
 import { RobinStamp } from '../site/Story.tsx'
 import { designs, greetings, Postcard } from './Postcard.tsx'
 import { Safety, StewardLantern, type StewardCase } from './PostcardSafety.tsx'
 import { Dropdown } from '../site/Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
+import { PromptBoard } from '../../../packages/ui/src/components/PromptBoard.tsx'
+import type {
+  LocalPromptIntent, PromptBoardEntry, PromptBoardState, PromptReportCategory,
+} from '../../../packages/ui/src/contracts/localPrompt.ts'
 import { pilotNames as names } from './shared.ts'
 import { names as players } from './shared.ts'
 
@@ -16,6 +20,9 @@ const titles = {
   Indie: 'A Very Indie Christmas',
   Handmade: 'Christmas Without Money',
 }
+type PromptApiItem =
+  | { contentId: string; hidden: true }
+  | { contentId: string; promptId: 'BooksOrCocoa'; choice: 'Books' | 'Cocoa'; alias: string }
 export type Card = {
   id: string
   theme: keyof typeof titles
@@ -42,6 +49,7 @@ export type Card = {
   peers?: { alias: string; hidden: boolean; reported: boolean }[]
   appeals?: string[]
   cases?: StewardCase[] | null
+  prompts?: PromptApiItem[]
 }
 const motifs = Object.keys(designs)
 function Compose({ r, send, hide }: { r: Card; send: (art: string, greeting: string) => void; hide: () => void }) {
@@ -198,8 +206,106 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
     </div>
   )
 }
+type PromptAction = Extract<LocalPromptIntent, { type: 'promptConsent' | 'prompt' | 'hidePrompt' | 'reportPrompt' }>
+type PromptNotice = 'stale' | 'cooldown' | 'limit' | 'denied' | 'offline'
+type Report = { contentId: string; sent?: boolean }
+
+function ReportAnswer({ report, close, submit }: {
+  report: Report
+  close: () => void
+  submit: (action: PromptAction) => void
+}) {
+  const [category, choose] = useState<PromptReportCategory>()
+  const [invalid, warn] = useState(false)
+  const first = useRef<HTMLInputElement>(null)
+  return <RailDialog sensitive title={report.sent ? 'Private report received' : 'Report this answer'} cancel={close}>
+    {report.sent ? <>
+      <p role="status">Only independent stewards can review your report. Your identity stays private.</p>
+      <button onClick={close}>Done</button>
+    </> : <form onSubmit={e => {
+      e.preventDefault()
+      if (!category) {
+        warn(true)
+        first.current?.focus()
+        return
+      }
+      submit({ type: 'reportPrompt', contentId: report.contentId, category })
+    }}>
+      <p>Only independent stewards see reports. They won’t see your identity.</p>
+      <fieldset>
+        <legend>Choose a category</legend>
+        {(['Harassment', 'Privacy', 'Other'] as const).map((value, i) =>
+          <label key={value}>
+            <input type="radio" name="category" ref={i === 0 ? first : undefined}
+              checked={category === value} onChange={() => { choose(value); warn(false) }}/> {value}
+          </label>)}
+        {invalid && <p role="alert">Choose a category before sending.</p>}
+      </fieldset>
+      <div className="row">
+        <button type="button" onClick={close}>Cancel</button>
+        <button className="wax">Send private report</button>
+      </div>
+    </form>}
+  </RailDialog>
+}
+
+function Prompts({ r, notice, reported, hidden, onIntent }: {
+  r: Card
+  notice?: PromptNotice
+  reported: string[]
+  hidden: boolean
+  onIntent: (intent: LocalPromptIntent) => void
+}) {
+  if (!r.alias || r.state !== 'Approved') return null
+  if (r.status === 'Paused' || r.status === 'Hold')
+    return <p role="status">Board paused</p>
+  if (!['Open', 'Full', 'Confirming'].includes(r.status)) return null
+  if (hidden) return <button onClick={() => onIntent({ type: 'refresh' })}>Show prompts</button>
+  const prompts: PromptBoardEntry[] = (r.prompts ?? []).map(item => {
+    const canReport = !reported.includes(item.contentId)
+    if ('hidden' in item) return { kind: 'hidden', contentId: item.contentId, canReport }
+    const other = item.alias !== r.alias
+    return { kind: 'visible', contentId: item.contentId, choice: item.choice, promptId: item.promptId,
+      alias: item.alias, canHide: other, canReport: other && canReport }
+  })
+  const accepted = r.prompts !== undefined
+  const postsUsed = notice === 'limit' ? 3 : prompts.filter(p => p.alias === r.alias).length
+  const stale = notice === 'stale' || notice === 'denied' || notice === 'offline'
+  let board: PromptBoardState
+  if (stale) {
+    board = { kind: 'stale-revision', headline: 'Refresh the room', canRefresh: true, prompts: [],
+      explanation: notice === 'denied' ? 'This action is unavailable for this seat or answer.' :
+        notice === 'offline' ? 'Could not confirm the update. Check the room before trying again.' :
+        'The room changed or the report was already received.' }
+  } else if (notice === 'cooldown') {
+    board = { kind: 'cooldown', headline: 'Please wait before posting again', retryAfterSeconds: 60,
+      explanation: 'Refresh the room after the cooldown.', prompts }
+  } else if (postsUsed >= 3) {
+    board = { kind: 'limit-reached', headline: 'Room limit reached', explanation: 'You’ve used all three posts.',
+      postsUsed, maxPosts: 3, prompts }
+  } else if (!accepted) {
+    board = { kind: 'missing-board', headline: 'Prompt board unavailable',
+      explanation: 'Opt in separately to see or post preset answers.' }
+  } else if (r.peers?.some(p => p.hidden)) {
+    board = { kind: 'blocked', headline: 'Personal block active', explanation: 'Your answers are hidden from each other.',
+      hideBeforeBlockNote: 'You can still report an answer you hid before blocking.', prompts }
+  } else if (!prompts.length) {
+    board = { kind: 'empty', headline: 'No preset answers yet', explanation: 'Choose Books or Cocoa to go first.', prompts: [] }
+  } else {
+    board = { kind: 'active', headline: 'Preset prompt board', explanation: 'You can report an answer even after hiding it.', prompts }
+  }
+  return <PromptBoard className="prompt-board" viewerAlias={r.alias} revision={r.revision} canRefresh={false}
+    consent={{ policyVersion: 1, accepted, canToggleConsent: !stale }}
+    composer={{ promptId: 'BooksOrCocoa', selectedChoice: '', postsUsed, maxPosts: 3,
+      canPostPrompt: accepted && !notice && postsUsed < 3 }}
+    board={board} onIntent={onIntent}/>
+}
+
 const sealed = ({ recipient, style, postcard, ...other }: Card) => other
-const restricted = (r: Card) => r.cases ? { ...sealed(r), cases: null } : sealed(r)
+function restricted(r: Card) {
+  const { prompts, ...rest } = sealed(r)
+  return r.cases ? { ...rest, cases: null } : rest
+}
 
 export function Directory({ token, profile }: { token: string; profile: string }) {
   const generation = useRef(0)
@@ -212,20 +318,35 @@ export function Directory({ token, profile }: { token: string; profile: string }
   const [appealed, setAppealed] = useState(false)
   const [filter, setFilter] = useState('All')
   const [detail, select] = useState(location.hash.slice(1))
+  const [notice, setNotice] = useState<PromptNotice>()
+  const [report, setReport] = useState<Report>()
+  const [reported, setReported] = useState<string[]>([])
+  const [hiddenBoard, hideBoard] = useState(false)
+  function clearPrompts() {
+    setNotice(undefined)
+    setReport(undefined)
+    setReported([])
+    hideBoard(true)
+  }
   function hide() {
     reveal.current = false
     setCards(current => current.map(sealed))
   }
   function conceal() {
+    // A reply already in flight must never repopulate a concealed view.
+    generation.current++
     reveal.current = false
     reviewRoom.current = ''
     flushSync(() => {
+      clearPrompts()
+      setBusy(false)
       setCards(current => current.map(restricted))
       setAppealed(false)
     })
   }
   useEffect(() => {
     const changed = () => {
+      clearPrompts()
       select(location.hash.slice(1))
       void update(undefined, reviewRoom.current === location.hash.slice(1))
       heading.current?.focus()
@@ -250,17 +371,29 @@ export function Directory({ token, profile }: { token: string; profile: string }
       window.removeEventListener('hashchange', changed)
     }
   }, [])
-  async function update(body?: object, deliberate = true) {
+  function promptIntent(r: Card, intent: LocalPromptIntent) {
+    switch (intent.type) {
+      case 'refresh': return void update()
+      case 'openReportPrompt': return setReport({ contentId: intent.contentId })
+      case 'closeReportPrompt': return setReport(undefined)
+      case 'reviewDecision': return
+      default: return void update({ ...intent, id: r.id, revision: r.revision }, true, intent)
+    }
+  }
+  async function update(body?: object, deliberate = true, prompt?: PromptAction) {
     const request = ++generation.current
-    setCards(current => current.map(restricted))
+    const room = location.hash.slice(1)
+    const current = () => request === generation.current && room === location.hash.slice(1) && !document.hidden
+    if (!prompt) setCards(cards => cards.map(restricted))
+    setNotice(undefined)
     setAppealed(false)
-    reviewRoom.current = deliberate ? location.hash.slice(1) : ''
+    reviewRoom.current = deliberate ? room : ''
     reveal.current = !!body && 'type' in body && (body.type === 'reveal' || body.type === 'inbox')
     setBusy(true)
     setError('')
     try {
-      const res = await fetch('/v1/postcards', {
-        method: body ? 'POST' : 'GET',
+      const send = (command?: object) => fetch('/v1/postcards', {
+        method: command ? 'POST' : 'GET',
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
         headers: {
@@ -268,11 +401,26 @@ export function Directory({ token, profile }: { token: string; profile: string }
           'x-sledge-local': '1',
           'content-type': 'application/json',
         },
-        body: JSON.stringify(body),
+        body: JSON.stringify(command),
       })
+      let res = await send(body)
+      let result = await res.json()
+      if (!current()) return
+      // A paused write may mean missing coverage, a draw or the lifetime posting cap.
+      const paused = prompt && res.status === 409 && result.error?.code === 'PAUSED'
+      if (paused) {
+        res = await send()
+        result = await res.json()
+        if (!current()) return
+      }
       if (!res.ok) {
-        const problem = await res.json()
-        if (request !== generation.current) return
+        const problem = result
+        if (prompt) {
+          setReport(undefined)
+          setNotice(res.status === 429 ? 'cooldown' : res.status === 403 ? 'denied' :
+            problem.error?.code === 'STALE' ? 'stale' : 'offline')
+          return
+        }
         setError(
           problem.error?.code === 'INFEASIBLE'
             ? 'The draw cannot protect everyone. Review preferences or exclusions before trying again.'
@@ -281,14 +429,29 @@ export function Directory({ token, profile }: { token: string; profile: string }
         setCards([])
         return
       }
-      const data: Card[] = await res.json()
-      if (request !== generation.current) return
-      // Never retain case evidence for another room, or reopen it after a lost focus.
-      const selected = !document.hidden && reviewRoom.current === location.hash.slice(1) && reviewRoom.current
-      setCards(data.map(r => r.id !== selected ? restricted(r) : reveal.current ? r : sealed(r)))
-      if (selected && body && 'type' in body && body.type === 'appeal') setAppealed(true)
+      const data: Card[] = result
+      // Keep only this room’s prompts. Case evidence requires explicit review.
+      setCards(data.map(r => {
+        if (r.id !== room) return restricted(r)
+        if (r.cases && reviewRoom.current !== room) return restricted(r)
+        return reveal.current ? r : sealed(r)
+      }))
+      hideBoard(false)
+      if (paused) {
+        setReport(undefined)
+        if (prompt?.type === 'prompt' && data.find(r => r.id === room)?.prompts) setNotice('limit')
+      } else if (prompt?.type === 'reportPrompt') {
+        setReported(ids => [...ids, prompt.contentId])
+        setReport(open => open && { ...open, sent: true })
+      } else if (prompt?.type === 'promptConsent' && !prompt.accepted) setReported([])
+      if (body && 'type' in body && body.type === 'appeal') setAppealed(true)
     } catch {
-      if (request !== generation.current) return
+      if (!current()) return
+      if (prompt) {
+        setReport(undefined)
+        setNotice('offline')
+        return
+      }
       setCards([])
       setError('Could not reach the exchange. Please retry.')
     } finally {
@@ -362,6 +525,10 @@ export function Directory({ token, profile }: { token: string; profile: string }
               {detail && !inbox && (
                 <>
                   <Play key={r.revision} r={r} update={update} hide={hide} />
+                  <Prompts r={r} notice={notice} reported={reported} hidden={hiddenBoard}
+                    onIntent={intent => promptIntent(r, intent)}/>
+                  {report && <ReportAnswer report={report} close={() => setReport(undefined)}
+                    submit={action => promptIntent(r, action)}/>}
                   <Safety r={r} update={update} conceal={conceal} appealed={appealed}/>
                   {r.alias && <p>Your room alias · {r.alias}</p>}
                   {r.state && <strong role="status">{r.state}</strong>}

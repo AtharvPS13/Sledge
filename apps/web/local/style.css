@@ -143,3 +143,50 @@ li {
   outline: 3px solid #a72338;
   outline-offset: 3px;
 }
+
+/* Keep the shared preset controls independent of the pilot's full-width text fields. */
+.directory .prompt-board {
+  min-width: 0;
+  width: 100%;
+  border-top: 1px dashed var(--rule);
+  padding-top: 1rem;
+}
+.directory .prompt-board section {
+  display: flex;
+  padding: clamp(.75rem, 3vw, 1.5rem);
+}
+.directory .prompt-board ul {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+.directory .prompt-board label {
+  display: flex;
+  align-items: start;
+  gap: .6rem;
+  min-width: 0;
+}
+.directory .prompt-board h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+}
+.directory .prompt-board input[type='radio'],
+.directory .rail-confirm input[type='radio'] {
+  display: inline-block;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  margin: .2rem 0 0;
+  accent-color: var(--ink);
+}
+.directory .rail-confirm label:has(input[type='radio']) {
+  display: flex;
+  gap: .6rem;
+  min-height: 48px;
+  align-items: center;
+  cursor: pointer;
+}
+/* Switch text and surface together so the busy state never fades through low contrast. */
+.directory .prompt-board button {
+  transition-property: transform;
+}
