@@ -1,6 +1,7 @@
 import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { privateScreens } from '../site/private.tsx'
+import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
 import { useState } from 'react'
 import { Departures, StationShell } from '../site/Station.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
@@ -15,10 +16,11 @@ const [, profile = '0', id] = /^\/play\/(\d+)(?:\/rooms\/([\w-]+))?$/.exec(locat
 const me = names[+profile]
 const host = profile === '0'
 const path = (player: string, room = id) => '/play/' + player + (room ? '/rooms/' + room : '')
-const screen = location.hash.slice(1)
+const screen = id ? '' : location.hash.slice(1)
 const discover = location.search === '?discover'
 if (!discover) window.addEventListener('hashchange', () => location.reload())
-let invite = location.hash.startsWith('#token=') ? location.hash : ''
+const invited = location.hash.startsWith('#token=')
+let invite = invited ? location.hash : ''
 if (!discover && (location.hash || location.search)) history.replaceState(null, '', location.pathname)
 const local = { 'x-sledge-local': '1' }
 async function send(req: Request) {
@@ -116,7 +118,7 @@ function follow() {
 let pendingLink: { friend: string; url: string } | undefined
 function Invitations() {
   const [choice, choose] = useState(pendingLink?.friend ?? '')
-  const [feedback, message] = useState('')
+  const [revoke, confirm] = useState<string>()
   const r = view.room!
   const joined = r.role === 'participant' ? [] : (r.readiness?.map((p) => p.display) ?? [])
   const available = names.filter((n) => n !== names[0] && !joined.includes(n))
@@ -125,7 +127,8 @@ function Invitations() {
   const link = pendingLink?.friend === friend ? pendingLink.url : undefined
   if (!friend) return null
   return (
-    <section>
+    <section className="invitation-desk">
+      <h2>Invite your friends</h2>
       <label>
         Invite a friend
         <select
@@ -133,7 +136,6 @@ function Invitations() {
           onChange={(e) => {
             choose(names[+e.target.value])
             pendingLink = undefined
-            message('')
           }}
         >
           {available.map((n) => (
@@ -146,7 +148,6 @@ function Invitations() {
       <Button
         onClick={async () => {
           pendingLink = undefined
-          message('')
           await desk.select(id)
           if (!entry.room) return
           const result = await desk.createInvite(email(friend))
@@ -165,21 +166,8 @@ function Invitations() {
           </p>
           <div className="row">
             <Button onClick={() => location.assign(link)}>Review as {friend}</Button>
-            <Button
-              variant="secondary"
-              onClick={async () => {
-                try {
-                  await navigator.clipboard.writeText(link)
-                  message('Copied')
-                } catch {
-                  message('Clipboard unavailable. Use Review instead.')
-                }
-              }}
-            >
-              Copy invitation
-            </Button>
+            <CopyInvitation link={link}/>
           </div>
-          <p role="status">{feedback}</p>
         </div>
       )}
       {r.role !== 'participant' &&
@@ -187,27 +175,31 @@ function Invitations() {
           <Button
             variant="secondary"
             key={inv.id}
-            onClick={async () => {
-              pendingLink = undefined
-              await desk.select(id)
-              if (entry.room) await desk.revokeInvite(inv.id)
-              await room.refresh()
-            }}
+            onClick={() => confirm(inv.id)}
           >
             Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString()}
           </Button>
         ))}
+      {revoke && <Confirm title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
+        cancel={() => confirm(undefined)} accept={async () => {
+          confirm(undefined)
+          pendingLink = undefined
+          await desk.select(id)
+          if (entry.room) await desk.revokeInvite(revoke)
+          await room.refresh()
+        }}>
+        <p>The unused link will stop working. Anyone who already joined keeps their seat.</p>
+      </Confirm>}
     </section>
   )
 }
 
-const { Create, Room, Letters, Profile, Withdrawal } = privateScreens({
+const { Room, Letters, Profile, Withdrawal } = privateScreens({
   desk,
   room,
   read: () => view,
   isHost: () => host,
   Invitations,
-  follow,
   clearInvite: () => {
     pendingLink = undefined
   },
@@ -231,7 +223,7 @@ function App() {
   const current = id ? undefined : tab ? screen : 'home'
   const busy = !!(entry.busy || view.busy)
   return (
-    <StationShell routes={routes} current={current} busy={busy}
+    <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
       account={
         <label>
           Playing as{' '}
@@ -257,7 +249,11 @@ function App() {
 function Exchange({ busy }: { busy: boolean }) {
   const r = view.room,
     offer = entry.offer
-  const terms = r ?? offer
+  const terms = r
+  const back = () => {
+    desk.reset()
+    location.replace('/play/' + profile)
+  }
   const error = view.error ?? entry.error?.code
   const messages: Record<string, string> = {
     STALE: 'The room changed. Review the latest details and try again.',
@@ -273,22 +269,13 @@ function Exchange({ busy }: { busy: boolean }) {
     <div className="exchange-layout">
       <div className="paper">
         {view.caseId && <p role="status">Report received · {view.caseId}</p>}
-        {error && (
+        {error && !invited && !entry.retryPending && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
-        {error && id && !offer && !r && !entry.retryPending && (
+        {error && !invited && id && !offer && !r && !entry.retryPending && (
           <Button onClick={() => location.reload()}>Reload room</Button>
         )}
-        {entry.retryPending && (
-          <Button
-            onClick={async () => {
-              await desk.retry()
-              follow()
-            }}
-          >
-            Retry
-          </Button>
-        )}
+        {entry.retryPending && <RetryRequest entry={entry} retry={async () => { await desk.retry(); follow() }}/>}
         <fieldset disabled={busy || entry.retryPending} aria-busy={busy}>
           {!id &&
             (screen === 'letters' ? (
@@ -303,29 +290,11 @@ function Exchange({ busy }: { busy: boolean }) {
                 }
               />
             ) : (
-              <Create />
+              <Create desk={desk} follow={follow}/>
             ))}
-          {offer && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault()
-                await desk.accept(me, true)
-                follow()
-              }}
-            >
-              <p className="kicker">Invitation for {me}</p>
-              <h1>{offer.title}</h1>
-              <p>
-                Gift type · {offer.giftMode}. Stay within ₹{offer.budgetINR}, including shipping. Check the
-                schedule before joining.
-              </p>
-              <label>
-                <input type="checkbox" required /> I agree to the room terms and budget.
-              </label>
-              <Button type="submit">Join room</Button>
-              <a href={'/play/' + profile}>Decline invitation</a>
-            </form>
-          )}
+          {offer && <Invitation offer={offer} desk={desk} account={`Invitation for ${me}`} alias={me}
+            follow={follow} decline={back}/>}
+          {invited && !offer && entry.error && <InvitationProblem error={entry.error} desk={desk} back={back}/>}
           {r && <Room />}
           {view.withdrawn && (
             <>

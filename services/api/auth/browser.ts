@@ -26,7 +26,7 @@ export function createBrowserAuth(settings: Settings, storage: Pick<Storage, 'ge
   }, settings.clientId, { id_token_signed_response_alg: 'RS256' }, oidc.None());
   oidc.enableNonRepudiationChecks(config);
   if (transport) config[oidc.customFetch] = transport;
-  let session: { access: string; refresh?: string; until: number } | undefined;
+  let session: { access: string; refresh?: string; until: number; inbox?: string } | undefined;
   let generation = 0;
   return {
     async start(fresh = false) {
@@ -62,15 +62,24 @@ export function createBrowserAuth(settings: Settings, storage: Pick<Storage, 'ge
         const tokens = await oidc.authorizationCodeGrant(config, callback, {
           expectedState: p.state, expectedNonce: p.nonce, pkceCodeVerifier: p.verifier, idTokenExpected: true,
         });
-        if (tokens.claims()?.token_use !== 'id') throw Error();
+        const claims = tokens.claims();
+        if (claims?.token_use !== 'id') throw Error();
         const scopes = (tokens.scope ?? 'openid email').split(' ');
         if (tokens.token_type.toLowerCase() !== 'bearer' || !scopes.includes('openid') ||
             !scopes.includes('email') || !tokens.expires_in || tokens.expires_in > 600 || attempt !== generation) throw Error();
-        session = { access: tokens.access_token, refresh: tokens.refresh_token, until: Date.now() + tokens.expires_in * 1000 };
+        // Display only. The API checks the verified inbox independently on every redemption.
+        const email = claims.email;
+        const inbox = claims.email_verified === true && typeof email === 'string' &&
+          email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)
+            ? email.replace(/^(.)([^@]*)@/u, '$1•••@') : undefined;
+        session = { access: tokens.access_token, refresh: tokens.refresh_token, until: Date.now() + tokens.expires_in * 1000, inbox };
       } catch { throw Error('Sign in again'); }
     },
     accessToken() {
       return session && session.until > Date.now() ? session.access : undefined;
+    },
+    inboxHint() {
+      return session && session.until > Date.now() ? session.inbox : undefined;
     },
     async signOut() {
       ++generation;

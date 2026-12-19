@@ -2,11 +2,14 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { start } from './server.ts'
+import { names } from './shared.ts'
 
 const server = await start(0)
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
 const errors = []
+let fullRoom = false
+let capacity
 const button = (page, name) => page.getByRole('button', { name, exact: true })
 const click = (page, name) => button(page, name).click()
 const see = (page, text) => page.getByText(text, { exact: true }).first().waitFor()
@@ -18,7 +21,8 @@ try {
     page.on('pageerror', (e) => errors.push(e.name))
     page.on('console', (m) => {
       if (m.type() === 'error') {
-        if (!errors.length) console.log(m.text().slice(0, 250))
+        if (fullRoom && m.location().url.endsWith('/join') &&
+            m.text().startsWith('Failed to load resource: the server responded with a status of 404')) return
         errors.push(m.type())
       }
     })
@@ -54,8 +58,9 @@ try {
   await host.keyboard.press('Tab')
   assert.ok(await host.locator(':focus').count())
   await host.getByLabel('Room name').fill('Winter club')
+  await click(host, 'Review terms')
   await click(host, 'Create room')
-  await see(host, 'Winter club')
+  await see(host, '1 player')
   for (const [i, guest] of guests.entries()) {
     await host.getByLabel('Invite a friend').selectOption(String(i + 1))
     await click(host, 'Create invitation')
@@ -126,8 +131,9 @@ try {
   assert.equal(await solo.getByText('Winter club').count(), 0)
   await solo.getByLabel('Playing as').selectOption('0')
   await solo.getByRole('link', { name: 'Create', exact: true }).click()
+  await click(solo, 'Review terms')
   await click(solo, 'Create room')
-  await see(solo, 'Winter gift club')
+  await see(solo, '1 player')
   for (const name of ['Asha', 'Dev', 'Ira']) {
     await click(solo, 'Create invitation')
     await click(solo, 'Review as ' + name)
@@ -157,10 +163,38 @@ try {
   await see(solo, 'You left the room')
   await play(0)
   await see(solo, 'Shopping paused. A safe repair isn’t available.')
+  // The twelfth invitation has no seat when the host also plays.
+  // Each independent trip needs its own store: preview and join share a five-attempt limit.
+  capacity = await start(0)
+  await solo.goto('http://127.0.0.1:' + capacity.address().port)
+  await solo.getByRole('link', { name: 'Create', exact: true }).click()
+  await click(solo, 'Review terms')
+  await click(solo, 'Create room')
+  await see(solo, '1 player')
+  for (const [i, name] of names.slice(1).entries()) {
+    await click(solo, 'Create invitation')
+    await click(solo, `Review as ${name}`)
+    assert.equal(await solo.getByLabel('Display name').inputValue(), name)
+    await solo.getByRole('checkbox').check()
+    if (i === 11) {
+      fullRoom = true
+      const unavailable = solo.waitForResponse(r => r.url().endsWith('/join') && !r.ok())
+      await click(solo, 'Join room')
+      const status = (await unavailable).status()
+      await see(solo, 'Invitation unavailable')
+      assert.equal(await solo.getByLabel('Display name').count(), 0)
+      assert.equal(status, 404)
+    } else {
+      await click(solo, 'Join room')
+      await see(solo, 'Waiting for the host')
+      await play(0)
+    }
+  }
   assert.deepEqual(errors, [])
   console.log('Five isolated players, repair, delivery and close passed')
 } finally {
   await browser.close()
+  capacity?.close()
   server.close()
   await once(server, 'close')
 }

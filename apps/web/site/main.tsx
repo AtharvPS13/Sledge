@@ -4,10 +4,11 @@ import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
-import { Departures, StationShell } from './Station.tsx'
+import { Departures, StationShell, type Destination } from './Station.tsx'
 import { Discover } from './Discover.tsx'
-import { Story, TicketOffice } from './Story.tsx'
+import { RobinStamp, Story, TicketOffice } from './Story.tsx'
 import { PassengerPass, Portrait, type Pass } from './Passenger.tsx'
+import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from './Booking.tsx'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
 const root = createRoot(document.getElementById('app')!)
@@ -18,6 +19,11 @@ async function boot() {
   const invited = location.pathname.startsWith('/rooms/')
   const welcome = location.pathname === '/' && !location.search && !location.hash
   replace('/')
+  // The entry module loads first. Do not start styling, font or art requests on an invitation URL.
+  const style = document.createElement('link')
+  style.rel = 'stylesheet'
+  style.href = '/site.css'
+  document.head.append(style)
   const response = await fetch('/settings.json', {
     redirect: 'error',
     cache: 'no-store',
@@ -102,6 +108,7 @@ async function boot() {
     editor = undefined
   }
   function editPass() {
+    clearInvite()
     if (view.letter) room.hide()
     editor = 'edit'
     paint()
@@ -132,7 +139,10 @@ async function boot() {
   })
   document.addEventListener('visibilitychange', () => {
     if (!auth.accessToken()) expire()
-    else if (document.hidden && active) room.suspend()
+    else if (document.hidden && active) {
+      clearInvite()
+      room.suspend()
+    }
     else if (active) void room.resume()
   })
   const timer = setInterval(() => {
@@ -148,9 +158,16 @@ async function boot() {
     if (view.cleanupPending) clearPass()
     root.render(<App />)
   }
-  let screen: 'home' | 'letters' | 'profile' | 'create' | 'discover' = 'home'
+  let screen: Destination | 'invitation' = 'home'
   let template: ThemePreviewCard | undefined
-  async function home(next: typeof screen = 'home', theme?: ThemePreviewCard) {
+  let dirty = false
+  let leaving: Destination | undefined
+  async function home(next: Destination = 'home', theme?: ThemePreviewCard) {
+    if (!active && screen === 'create' && next === 'create') return
+    if (dirty) {
+      leaving = next
+      return paint()
+    }
     screen = next
     template = theme
     clearInvite()
@@ -162,6 +179,7 @@ async function boot() {
   async function follow() {
     const r = entry.room
     if (!r) return
+    dirty = false
     active = true
     host = r.role !== 'participant'
     room.suspend()
@@ -179,11 +197,15 @@ async function boot() {
     await follow()
   }
   function Invitations() {
-    const [note, message] = useState('')
+    const [revoke, confirm] = useState<string>()
     const r = view.room!
     if (r.role === 'participant') return null
+    const unused = r.unusedInvites ?? []
     return (
-      <section>
+      <section className="invitation-desk">
+        <div className="invite-title"><h2>Invite your friends</h2><RobinStamp/></div>
+        <p>One private link per verified inbox. Share it yourself. A fresh link replaces any unused one for that address.</p>
+        {entry.reissue && <p role="status">The link can’t be recovered. Reissue it for the same inbox.</p>}
         <form
           onSubmit={async (e) => {
             e.preventDefault()
@@ -197,49 +219,42 @@ async function boot() {
         >
           <label>
             Verified email
-            <input type="email" name="email" required autoComplete="off" />
+            <input type="email" name="email" maxLength={254} required autoComplete="off" spellCheck={false}
+              onChange={() => { if (link) { clearInvite(); paint() } }} />
           </label>
-          <button>Create invitation</button>
+          <div className="row">
+            {!entry.reissue && <button className="wax">Create invitation</button>}
+            {(unused.length > 0 || entry.reissue) && <button>Reissue invitation</button>}
+          </div>
         </form>
-        {link && (
-          <button
-            type="button"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(link)
-                message('Copied. Share only with the invited person.')
-              } catch {
-                message('Clipboard unavailable. Allow copying and try again.')
-              }
-            }}
-          >
-            Copy invitation
-          </button>
-        )}
-        <p role="status">{note}</p>
-        {r.unusedInvites?.map((inv, i) => (
-          <button
-            key={inv.id}
-            onClick={async () => {
-              clearInvite()
-              await desk.select(r.id)
-              await desk.revokeInvite(inv.id)
-              await room.refresh()
-            }}
-          >
-            Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString()}
+        {link && unused.length > 0 && <div className="share-invite"><CopyInvitation link={link}/></div>}
+        {unused.map((inv, i) => (
+          <button className="revoke" key={inv.id} onClick={() => confirm(inv.id)}>
+            Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString('en-IN', {
+              timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
+            })} IST
           </button>
         ))}
+        {revoke && <Confirm title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
+          cancel={() => confirm(undefined)} accept={async () => {
+            confirm(undefined)
+            clearInvite()
+            await desk.select(r.id)
+            if (!entry.room || stopped) return
+            await desk.revokeInvite(revoke)
+            await room.refresh()
+          }}>
+          <p>The unused link will stop working. Anyone who already joined keeps their seat.</p>
+        </Confirm>}
       </section>
     )
   }
-  const { Create, Room, Profile, Letters, Withdrawal } = privateScreens({
+  const { Room, Profile, Letters, Withdrawal } = privateScreens({
     desk,
     room,
     read: () => view,
     isHost: () => host,
     Invitations,
-    follow,
     clearInvite,
   })
   function App() {
@@ -253,13 +268,15 @@ async function boot() {
     const offer = entry.offer
     const problem = view.error ?? entry.error?.code
     const busy = !!entry.busy || !!view.busy
-    const current = active || offer ? undefined : screen
+    const current = active ? undefined : screen
+    const inbox = auth.inboxHint()
+    const account = inbox ? `Signed in as ${inbox}` : 'Signed in with verified email'
     const routes = {
       home: () => home(), discover: () => home('discover'), create: () => home('create'),
       letters: () => home('letters'), profile: () => home('profile'),
     }
     return (
-      <StationShell routes={routes} current={current} busy={busy}
+      <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
         account={<>
           {passenger && <button className="pass-badge" disabled={busy || entry.retryPending} onClick={editPass}
             aria-label={`Passenger pass: ${passenger.name}`}>
@@ -272,23 +289,27 @@ async function boot() {
           if (pass) passenger = pass
           paint()
         }}/>}
+        {leaving && <Confirm title="Leave this draft?" cancelLabel="Keep editing" acceptLabel="Discard draft"
+          cancel={() => { leaving = undefined; paint() }} accept={() => {
+            const next = leaving
+            leaving = undefined
+            dirty = false
+            void home(next)
+          }}>
+          <p>These terms haven’t been submitted. Leaving will discard your changes.</p>
+        </Confirm>}
         {view.caseId && <p role="status">Report received · {view.caseId}</p>}
-        {problem && current !== 'home' && (
-          <p role="alert">Action unavailable ({problem}). Review the current details before retrying.</p>
+        {problem && !entry.retryPending && current !== 'home' && current !== 'invitation' && (
+          <p role="alert">{problem === 'INVALID' ? 'Check your entry and try again.' :
+            'Action unavailable. Review the current details before retrying.'}</p>
         )}
-        {entry.retryPending && (
-          <button
-            onClick={async () => {
-              const replay = await desk.retry()
-              if (active) {
-                link = replay ?? ''
-                await room.refresh()
-              } else await follow()
-            }}
-          >
-            Retry
-          </button>
-        )}
+        {entry.retryPending && <RetryRequest entry={entry} retry={async () => {
+          const replay = await desk.retry()
+          if (active) {
+            link = replay ?? ''
+            await room.refresh()
+          } else await follow()
+        }}/>}
         <fieldset disabled={busy || entry.retryPending}>
           {busy && current !== 'home' && <p role="status">Updating…</p>}
           {active ? (
@@ -307,7 +328,7 @@ async function boot() {
               </p>
             ) : null
           ) : screen === 'profile' ? (
-            <Profile identity="Signed in with verified email">
+            <Profile identity={account}>
               <div className="profile-pass">
                 {passenger && <><Portrait pass={passenger} preview/><bdi>{passenger.name}</bdi></>}
                 <button onClick={editPass}>{passenger ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
@@ -318,37 +339,11 @@ async function boot() {
           ) : screen === 'discover' ? (
             <Discover draft={theme => home('create', theme)} />
           ) : screen === 'create' ? (
-            <Create key={template?.id} template={template} />
-          ) : offer ? (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault()
-                const data = new FormData(e.currentTarget)
-                await desk.accept(String(data.get('alias')), data.has('agree'))
-                await follow()
-              }}
-            >
-              <h1>{offer.title}</h1>
-              <p>
-                ₹{offer.budgetINR} including shipping · {offer.giftMode} · {offer.mode}
-              </p>
-              <p>
-                Join by {new Date(offer.joinBy).toLocaleString()}. Send by{' '}
-                {new Date(offer.sendBy).toLocaleString()}. Open gifts{' '}
-                {new Date(offer.openAt).toLocaleString()}.
-              </p>
-              <label>
-                Display name
-                <input name="alias" maxLength={32} required />
-              </label>
-              <label>
-                <input type="checkbox" required name="agree" /> I accept these terms.
-              </label>
-              <button>Join room</button>
-              <button type="button" onClick={() => home()}>
-                Decline invitation
-              </button>
-            </form>
+            <Create key={template?.id} desk={desk} follow={follow} template={template} dirty={() => { dirty = true }}/>
+          ) : screen === 'invitation' ? (
+            offer ? <Invitation key={offer.revision} offer={offer} desk={desk} account={account} follow={follow}
+              decline={() => home()}/> : entry.error ?
+              <InvitationProblem error={entry.error} desk={desk} back={() => home()}/> : null
           ) : (
             <Departures entry={entry} select={select} resume={desk.resume} create={routes.create}>
               <details>
@@ -358,6 +353,7 @@ async function boot() {
                     e.preventDefault()
                     const raw = String(new FormData(e.currentTarget).get('invite'))
                     e.currentTarget.reset()
+                    screen = 'invitation'
                     if (desk.captureInvite(new URL(raw, location.origin), () => replace('/')))
                       await desk.preview()
                   }}

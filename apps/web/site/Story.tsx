@@ -11,7 +11,7 @@ const scenes = [
 const layers = ['mira-seat', 'wrapped-gift', 'sketchbook']
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
 
-function RobinStamp() {
+export function RobinStamp() {
   return (
     <svg className="robin-stamp" viewBox="0 0 156 96" aria-hidden="true">
       <g transform="rotate(8 111 47)">

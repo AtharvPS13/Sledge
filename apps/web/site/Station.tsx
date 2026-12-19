@@ -24,7 +24,7 @@ function Route({ action, current, children, disabled }: {
 }) {
   const page = current ? 'page' : undefined
   return typeof action === 'string'
-    ? <a href={action} aria-current={page}>{children}</a>
+    ? <a href={disabled ? undefined : action} aria-disabled={disabled} aria-current={page}>{children}</a>
     : <button type="button" onClick={action} disabled={disabled} aria-current={page}>{children}</button>
 }
 

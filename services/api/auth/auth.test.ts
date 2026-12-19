@@ -118,6 +118,16 @@ test('browser PKCE sign-in, memory-only bearer, callback scrub, logout and repla
   await f.auth.complete(await f.start());
   assert.ok(f.auth.accessToken());
 });
+test('show only a masked and verified inbox hint during an active session', async () => {
+  for (const verified of [true, false]) {
+    const f = browserFixture({ email: 'lark@example.test', email_verified: verified });
+    await f.auth.complete(await f.start());
+    assert.equal(f.auth.inboxHint(), verified ? 'l•••@example.test' : undefined);
+    assert.equal(f.data.size, 0);
+    await f.auth.signOut();
+    assert.equal(f.auth.inboxHint(), undefined);
+  }
+});
 test('callback state rejected before exchange; wrong verifier rejected by provider', async () => {
   const f = browserFixture();
   const cb = await f.start();

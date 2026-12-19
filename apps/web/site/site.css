@@ -10,7 +10,7 @@ body {
   overflow-wrap: anywhere;
 }
 #app > main,
-.rail:not(.at-station, .story, .ticket-office) main {
+.rail:not(.at-station, .story, .ticket-office) main:not(:has(.booking)) {
   margin: clamp(12px, 4vw, 44px) auto;
   width: min(92%, 52rem);
   padding: clamp(16px, 4vw, 38px);

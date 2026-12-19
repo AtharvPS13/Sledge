@@ -39,6 +39,12 @@ body {
 .directory .paper {
   border-top-color: #962e20;
 }
+/* Keep button text legible through the transition from loading to ready. */
+.directory button:disabled {
+  opacity: 1;
+  border-style: dashed;
+  cursor: not-allowed;
+}
 .directory h1, .directory h2 {
   font: 2.4rem/1.1 var(--display);
 }

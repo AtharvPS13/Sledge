@@ -10,7 +10,9 @@ export async function evidence(page, name) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} at ${width}`)
     if (width === 390 || width === 1440) {
       const report = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()
-      assert.deepEqual(report.violations.map(v => [v.id, v.nodes.map(n => n.target)]), [], `${name} at ${width}`)
+      assert.deepEqual(report.violations.map(v => [v.id, v.nodes.map(n => [
+        n.target, ...n.any.filter(check => check.id === 'color-contrast').map(check => check.data?.contrastRatio),
+      ])]), [], `${name} at ${width}`)
       await page.screenshot({ path: `test-results/alpine/${name}-${width}.png`, fullPage: true, animations: 'disabled' })
     }
   }

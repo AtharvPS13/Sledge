@@ -5,8 +5,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createHash, generateKeyPairSync, sign } from 'node:crypto'
 import { start } from '../local/server.ts'
+import { names, email } from '../local/shared.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css', 'station.css'])
+for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
 for (const name of ['station.svg', 'carriage.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
@@ -28,6 +29,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
+const loseReply = new WeakSet()
 async function session(index, intercept, beforeLogin, pass = 'skip') {
   const context = await browser.newContext({ hasTouch: index === 8, viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
@@ -45,6 +47,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
     Object.defineProperty(navigator, 'clipboard', {
       value: {
         writeText: async (link) => {
+          if (window.denyCopy) throw Error()
           window.link = link
         },
       },
@@ -105,6 +108,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
         encode({
           iss: issuer,
           sub: 'player' + index,
+          email: email(names[index]), email_verified: true,
           iat: now,
           exp: now + 600,
           aud: settings.clientId,
@@ -136,6 +140,9 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
         method: req.method(),
         body: req.postData() ?? undefined,
       })
+      if (res.ok && req.method() !== 'GET' && loseReply.delete(p)) return reply({})
+      if ((res.status === 404 && path.endsWith('/preview')) || (res.status === 409 && path.endsWith('/join')))
+        expectedErrors.set(req.url(), res.status)
       return route.fulfill({
         status: res.status,
         headers,
@@ -217,8 +224,16 @@ async function story(p) {
   const resources = []
   const record = req => resources.push(req.url(), req.postData() ?? '')
   p.on('request', record)
+  await p.addInitScript(() => {
+    window.firstSheet = 'missing'
+    new MutationObserver(() => {
+      if (window.firstSheet === 'missing' && document.querySelector('link[rel=stylesheet]'))
+        window.firstSheet = location.hash ? 'before scrub' : 'clean'
+    }).observe(document, { childList: true, subtree: true })
+  })
   await p.goto(site + '/rooms/room#token=private')
   await see(p, 'Invitation protected. Sign in to continue.')
+  assert.equal(await p.evaluate(() => window.firstSheet), 'clean')
   assert.equal(p.url(), site + '/')
   assert.ok(!resources.some(item => /station\.svg|carriage\.svg|token=private/.test(item)))
   await p.goto(site + '/callback?error=access_denied&state=cancel')
@@ -323,14 +338,55 @@ async function stationJourney() {
   assert.equal(await p.getByLabel('Gift type').inputValue(), 'handmade')
   assert.equal(await p.getByLabel(/Gift budget/).inputValue(), '0')
   assert.equal(await p.getByLabel('Room name').inputValue(), 'Handmade Post & Tea Craft')
+  await p.getByLabel('Join by').fill(await p.getByLabel('Send by').inputValue())
+  await click(p, 'Review terms')
+  await see(p, 'Choose a send date after joining closes.')
+  assert.equal(await p.locator(':focus').getAttribute('name'), 'send')
+  await p.getByLabel('Send by').fill(await p.getByLabel('Open gifts').inputValue())
+  await click(p, 'Review terms')
+  await see(p, '₹0 including shipping')
+  await see(p, 'Host and player')
+  assert.equal(await p.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true }))), false)
+  await click(p, 'Create')
+  await see(p, 'Review your exchange')
+  await click(p, 'Edit terms')
+  assert.equal(await p.getByLabel('Gift type').inputValue(), 'handmade')
+  await click(p, 'Home')
+  await click(p, 'Keep editing')
+  assert.equal(await p.getByLabel(/Gift budget/).inputValue(), '0')
+  await click(p, 'Home')
+  await click(p, 'Discard draft')
+  await see(p, 'No exchanges yet')
+  assert.deepEqual(requests, ['/v1/me/rooms'])
+  requests.length = 0
+  await click(p, 'Create')
+  await p.getByLabel(/Gift budget/).fill('100001')
+  await click(p, 'Review terms')
+  await see(p, 'Enter a whole amount from ₹0 to ₹1,00,000.')
+  await p.getByLabel(/Gift budget/).fill('0')
+  await p.getByLabel('Gift type').selectOption('digital')
+  await evidence(p, 'create')
   assert.deepEqual(requests, [])
 
   // Cross the API's 25-room page boundary using real signed writes.
   for (let i = 1; i <= 26; i++) {
-    await click(p, 'Create')
+    if (i > 1) await click(p, 'Create')
     await p.getByLabel('Room name').fill(`Alpine club ${i}`)
+    await click(p, 'Review terms')
+    if (i === 1) {
+      await p.locator('.booking-review').getByText('Digital', { exact: true }).waitFor()
+      await see(p, '₹0 including shipping')
+      await evidence(p, 'terms')
+      loseReply.add(p)
+    }
     await click(p, 'Create room')
-    await see(p, `Alpine club ${i}`)
+    if (i === 1) {
+      await see(p, 'The result is uncertain. Retry the same request to check it.')
+      assert.ok(await nav.getByRole('button', { name: 'Home' }).isDisabled())
+      await click(p, 'Retry')
+    }
+    await p.getByRole('heading', { name: `Alpine club ${i}`, exact: true }).waitFor()
+    await p.getByLabel('Verified email').waitFor()
   }
   await click(p, 'Home')
   await board.waitFor()
@@ -405,6 +461,87 @@ async function stationJourney() {
   await signedOut.context().close()
 }
 
+async function preview(p, link) {
+  await p.getByText('Join by invitation', { exact: true }).click()
+  await p.getByLabel('Private invitation').fill(link)
+  await click(p, 'Review invitation')
+}
+async function join(p, alias) {
+  await p.getByLabel('Display name').fill(alias)
+  await p.getByRole('checkbox').first().check()
+  await click(p, 'Join room')
+}
+
+async function inviteFirst(host) {
+  await host.getByLabel('Verified email').fill('asha@example.test')
+  loseReply.add(host)
+  await click(host, 'Create invitation')
+  await click(host, 'Retry')
+  await see(host, 'The link can’t be recovered. Reissue it for the same inbox.')
+  await host.getByLabel('Verified email').fill('asha@example.test')
+  await click(host, 'Reissue invitation')
+  await host.evaluate(() => { window.denyCopy = true })
+  await click(host, 'Copy invitation')
+  const manual = host.getByLabel('Copy this private link')
+  const old = await manual.inputValue()
+  assert.ok(await manual.evaluate(el => el.readOnly && el.selectionEnd === el.value.length))
+  await click(host, 'Hide link')
+  assert.equal(await manual.count(), 0)
+  await host.evaluate(() => { window.denyCopy = false })
+  await host.getByLabel('Verified email').fill('asha@example.test')
+  await click(host, 'Reissue invitation')
+  await click(host, 'Copy invitation')
+  const link = await host.evaluate(() => window.link)
+  assert.ok(old !== link)
+  await evidence(host, 'invitations')
+  await click(host, 'Refresh')
+  await host.getByLabel('Verified email').waitFor()
+  assert.equal(await host.getByRole('button', { name: 'Copy invitation' }).count(), 0)
+  let limited = true
+  const other = await session(4, async (url, reply) => {
+    if (!limited || !url.pathname.endsWith('/preview')) return
+    limited = false
+    await reply({ error: { code: 'RATE_LIMITED', action: 'retry', retryAfterMs: 800 }, requestId: 'limit' }, 429)
+    return true
+  })
+  await preview(other, link)
+  await see(other, 'Too many attempts. Wait before checking again.')
+  assert.ok(await other.getByRole('button', { name: 'Review latest terms' }).isDisabled())
+  await click(other, 'Review latest terms')
+  await see(other, 'Invitation unavailable')
+  assert.equal(await other.getByText('Winter gift club').count(), 0)
+  await other.context().close()
+  const guest = await session(1, undefined, async page => {
+    await page.goto(link)
+    await see(page, 'Invitation protected. Sign in to continue.')
+    assert.ok(page.url() === site + '/')
+    assert.ok(await page.evaluate(() => !localStorage.length && !sessionStorage.length))
+  })
+  await preview(guest, old)
+  await see(guest, 'Invitation unavailable')
+  await click(guest, 'Back to departures')
+  await preview(guest, link)
+  await see(guest, 'Signed in as a•••@example.test')
+  await guest.getByLabel('Display name').fill('Asha')
+  await evidence(guest, 'invitation')
+  await click(guest, 'Join room')
+  assert.ok(await guest.getByRole('checkbox').evaluate(el => !el.validity.valid))
+  // Advance the room revision before joining, then explicitly accept the new offer.
+  await host.getByLabel('Verified email').fill('kabir@example.test')
+  await click(host, 'Create invitation')
+  await host.getByRole('button', { name: /Revoke invitation 2/ }).waitFor()
+  await join(guest, 'Asha')
+  await see(guest, 'The room changed')
+  assert.equal(await guest.getByRole('checkbox').count(), 0)
+  await click(guest, 'Review latest terms')
+  assert.ok(!await guest.getByRole('checkbox').isChecked())
+  await guest.getByLabel('Display name').fill('asha@example.test')
+  await guest.getByRole('checkbox').check()
+  await click(guest, 'Join room')
+  await see(guest, 'Use a name without links or contact details.')
+  return guest
+}
+
 async function stationLayout(p) {
   const original = p.viewportSize()
   for (const width of [320, 390, 768, 1440]) {
@@ -450,24 +587,32 @@ try {
   await see(host, 'No private letters yet.')
   await click(host, 'Create')
   const players = [host]
+  await click(host, 'Review terms')
   await click(host, 'Create room')
-  await see(host, 'Winter gift club')
+  await see(host, '1 player')
   for (const [i, name] of ['Asha', 'Dev', 'Ira'].entries()) {
-    const guest = await session(i + 1)
+    const guest = i === 0 ? await inviteFirst(host) : await session(i + 1)
     players.push(guest)
-    await host.getByLabel('Verified email').fill(name.toLowerCase() + '@example.test')
-    await click(host, 'Create invitation')
-    await click(host, 'Copy invitation')
-    const link = await host.evaluate(() => window.link)
-    await guest.getByText('Join by invitation', { exact: true }).click()
-    await guest.getByLabel('Private invitation').fill(link)
-    await click(guest, 'Review invitation')
-    assert.equal(await guest.getByLabel('Display name').inputValue(), '')
+    if (i) {
+      await host.getByLabel('Verified email').fill(name.toLowerCase() + '@example.test')
+      await click(host, 'Create invitation')
+      await click(host, 'Copy invitation')
+      const link = await host.evaluate(() => window.link)
+      await preview(guest, link)
+      if (i === 1) {
+        await click(guest, 'Decline invitation')
+        await see(guest, 'No exchanges yet')
+        assert.equal(await guest.getByText('Winter gift club').count(), 0)
+        await preview(guest, link)
+      }
+      assert.equal(await guest.getByLabel('Display name').inputValue(), '')
+    }
     assert.equal(await guest.getByText(passenger).count(), 0)
-    await guest.getByLabel('Display name').fill(name)
-    await guest.getByRole('checkbox').first().check()
-    await click(guest, 'Join room')
+    if (!i) loseReply.add(guest)
+    await join(guest, name)
+    if (!i) await click(guest, 'Retry')
     await see(guest, 'Waiting for the host')
+    assert.ok(await guest.evaluate(() => !location.hash && !sessionStorage.length && !localStorage.length))
     await click(host, 'Refresh')
     await see(host, i + 2 + ' players')
   }
@@ -511,11 +656,16 @@ try {
   await host.getByLabel('Organise without taking part').check()
   await host.getByLabel('Gift type').selectOption('handmade')
   await host.getByLabel('Room name').fill('Craft night')
+  await click(host, 'Review terms')
+  await see(host, 'Organiser only')
   await click(host, 'Create room')
   await see(host, '0 players')
   await host.getByLabel('Verified email').fill('ira@example.test')
   await click(host, 'Create invitation')
   await host.getByRole('button', { name: /Revoke invitation/ }).click()
+  await host.keyboard.press('Escape')
+  await host.getByRole('button', { name: /Revoke invitation/ }).press('Enter')
+  await click(host, 'Confirm revocation')
   await host.getByRole('button', { name: /Revoke invitation/ }).waitFor({ state: 'hidden' })
   await click(host, 'Sign out')
   await see(host, 'Sign in')
@@ -527,7 +677,8 @@ try {
   await click(players[1], 'Save pass')
   await players[1].reload()
   await click(players[1], 'Sign in')
-  await see(players[1], 'Departures')
+  await see(players[1], 'Winter gift club')
+  assert.equal(await players[1].getByRole('listitem').count(), 1)
   assert.equal(await players[1].getByText('Fresh snow').count(), 0)
   assert.deepEqual(errors, [])
   console.log('Offline managed login and four signed room sessions passed')

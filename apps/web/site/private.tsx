@@ -2,14 +2,13 @@ import { useEffect, useState, type FormEvent, type ComponentType, type ReactNode
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
-import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
+import { Timetable } from './Booking.tsx'
 export function privateScreens({
   desk,
   room,
   read,
   isHost,
   Invitations,
-  follow,
   clearInvite,
 }: {
   desk: ReturnType<typeof createEntryController>
@@ -17,10 +16,8 @@ export function privateScreens({
   read: () => View
   isHost: () => boolean
   Invitations: ComponentType
-  follow: () => void
   clearInvite: () => void
 }) {
-  const day = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10)
   function form(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     return new FormData(e.currentTarget)
@@ -117,78 +114,6 @@ export function privateScreens({
             ? 'Shopping is paused for the group.'
             : 'Your room access has ended.'}
       </p>
-    )
-  }
-
-  function Create({ template }: { template?: ThemePreviewCard }) {
-    return (
-      <form
-        onSubmit={async (e) => {
-          const data = form(e)
-          const date = (name: string) => new Date(data.get(name) + 'T18:00:00+05:30').toISOString()
-          await desk.create({
-            title: String(data.get('title')),
-            budgetINR: Number(data.get('budget')),
-            plays: !data.has('organise'),
-            settlement: 'server-only',
-            giftMode:
-              data.get('mode') === 'handmade'
-                ? 'handmade'
-                : data.get('mode') === 'digital'
-                  ? 'digital'
-                  : data.get('mode') === 'either'
-                    ? 'either'
-                    : 'bought',
-            joinBy: date('join'),
-            sendBy: date('send'),
-            openAt: date('open'),
-          })
-          follow()
-        }}
-      >
-        <p className="kicker">Secret gift exchange · 4–12 players</p>
-        <h1>Start a gift exchange</h1>
-        <p>Gather at least four players, collect their wishes and draw names in private.</p>
-        <label>
-          Room name
-          <input name="title" required maxLength={60} defaultValue={template?.title ?? 'Winter gift club'} />
-        </label>
-        <label>
-          Gift budget including shipping (₹)
-          <input type="number" name="budget" min="0" max="100000" required defaultValue={template?.sampleTerms.budgetInr ?? 700} />
-        </label>
-        <label>
-          Gift type
-          <select name="mode" defaultValue={template?.sampleTerms.giftMode}>
-            <option value="bought">Purchased</option>
-            <option value="handmade">Handmade</option>
-            <option value="digital">Digital</option>
-            <option value="either">Flexible</option>
-          </select>
-        </label>
-        <label>
-          <input type="checkbox" name="organise" /> Organise without taking part in the draw
-        </label>
-        <fieldset>
-          <legend>Schedule · 6 pm IST</legend>
-          <div className="row">
-            {['join', 'send', 'open'].map((name, i) => (
-              <label key={name}>
-                {['Join by', 'Send by', 'Open gifts'][i]}
-                <input
-                  type="date"
-                  name={name}
-                  required
-                  min={day(1)}
-                  max={day(29)}
-                  defaultValue={day([2, 7, 10][i])}
-                />
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Button type="submit">Create room</Button>
-      </form>
     )
   }
 
@@ -349,10 +274,7 @@ export function privateScreens({
         </p>
         <details>
           <summary>Schedule and draw details</summary>
-          <p>
-            Join by {new Date(r.joinBy).toLocaleString()}. Send by {new Date(r.sendBy).toLocaleString()}. Open
-            gifts {new Date(r.openAt).toLocaleString()}.
-          </p>
+          <Timetable terms={r}/>
           <p>Room terms are fixed. Everyone confirms after the guest list locks.</p>
         </details>
         <p>
@@ -365,9 +287,9 @@ export function privateScreens({
           <p role="status">Your recipient stayed the same after the repair.</p>
         )}
         <div className="row">
-          <strong>{active} players</strong>
+          <strong>{active} {active === 1 ? 'player' : 'players'}</strong>
           {confirm && <strong>{ready} ready</strong>}
-          <Button variant="secondary" onClick={room.refresh}>
+          <Button variant="secondary" onClick={() => { clearInvite(); void room.refresh() }}>
             Refresh
           </Button>
         </div>
@@ -544,5 +466,5 @@ export function privateScreens({
     )
   }
 
-  return { Create, Room, Letters, Profile, Withdrawal }
+  return { Room, Letters, Profile, Withdrawal }
 }
