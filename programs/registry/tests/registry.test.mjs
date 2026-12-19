@@ -24,7 +24,7 @@ const derive = (...seeds) => getProgramDerivedAddress({ programAddress, seeds })
 const [head, headBump] = await derive('sledge', bytes(publisher), handle)
 const revision = (v, address = head) => derive('revision', bytes(address), u32(v))
 const [first, firstBump] = await revision(1)
-const [second] = await revision(2)
+const [second, secondBump] = await revision(2)
 
 function sandbox() {
   // Unsigned local fixtures. Preserve Solana signer flags, but never request wallet signatures.
@@ -45,9 +45,12 @@ function message(instructions) {
   return appendTransactionMessageInstructions(instructions, base)
 }
 
+function transaction(svm, ix) {
+  return compileTransaction(svm.setTransactionMessageLifetimeUsingLatestBlockhash(message([ix])))
+}
+
 function invoke(svm, ix) {
-  const tx = compileTransaction(svm.setTransactionMessageLifetimeUsingLatestBlockhash(message([ix])))
-  return svm.sendTransaction(tx)
+  return svm.sendTransaction(transaction(svm, ix))
 }
 
 function initIx({ authority = publisher, signed = true, h = head, record = first, root = root1 } = {}) {
@@ -161,4 +164,153 @@ test('V12 on the local validator accepts only canonical initialization', async (
   const replay = await simulate([initIx(), initIx()], [head, first])
   assert.ok(replay.accounts?.every(account => account === null))
   assert.equal(replay.err?.InstructionError?.[0], 1, JSON.stringify(replay.logs))
+})
+
+const root2 = Buffer.from('e3cae0b8f97b67be3f6cef79e2cfb1fe3615993195a55009708e391f17f1c1b0', 'hex')
+const alternative = Buffer.alloc(32, 7)
+const [third, thirdBump] = await revision(3)
+
+function writer({ authority = publisher, signed = true, h = head } = {}) {
+  return [
+    { address: authority, role: signed ? role.READONLY_SIGNER : role.READONLY },
+    { address: h, role: role.WRITABLE },
+  ]
+}
+
+function advance(options = {}) {
+  const { version = 1, previous = root1, root = root2, record = second } = options
+  return instruction('advance', [u32(version), previous, root], [
+    { address: payer, role: role.WRITABLE_SIGNER }, ...writer(options),
+    { address: record, role: role.WRITABLE }, { address: system, role: role.READONLY },
+  ])
+}
+
+function finalize(options = {}) {
+  const { version = 2, root = root2 } = options
+  return instruction('finalize', [u32(version), root], writer(options))
+}
+
+function initialized() {
+  const svm = sandbox()
+  success(initialize(svm))
+  return svm
+}
+
+function expectSecond(svm, root = root2) {
+  account(svm, second, Buffer.concat([disc('account:Record'), Buffer.of(secondBump), bytes(head),
+    u32(2), root1, root]))
+}
+
+test('V13 two competing writers both preflight at v1, only the first commits in either order', () => {
+  for (const [winner, loser] of [[root2, alternative], [alternative, root2]]) {
+    const svm = initialized()
+    const contenders = [winner, loser].map(root => transaction(svm, advance({ root })))
+    for (const tx of contenders) success(svm.simulateTransaction(tx))
+    success(svm.sendTransaction(contenders[0]))
+    failure(svm.sendTransaction(contenders[1]), 'Advance')
+    failure(svm.sendTransaction(contenders[0]), 'Advance')
+    expectHead(svm, 2, winner)
+    expectFirst(svm)
+    expectSecond(svm, winner)
+    assert.equal(svm.getProgramAccounts(programAddress).length, 3)
+  }
+})
+
+test('V13 advances again using the current predecessor and a fresh record', () => {
+  const svm = initialized()
+  success(invoke(svm, advance()))
+  success(invoke(svm, advance({ version: 2, previous: root2, root: alternative, record: third })))
+  expectHead(svm, 3, alternative)
+  expectFirst(svm)
+  expectSecond(svm)
+  account(svm, third, Buffer.concat([disc('account:Record'), Buffer.of(thirdBump), bytes(head),
+    u32(3), root2, alternative]))
+})
+
+const invalidWriter = [
+  ['wrong signer', { authority: payer }],
+  ['unsigned publisher', { signed: false }],
+  ['substituted head', { h: otherHead }],
+]
+for (const [label, change] of [
+  ...invalidWriter,
+  ['skipped version with the matching future address', { version: 2, record: third }],
+  ['wrong predecessor', { previous: alternative }],
+  ['unchanged root', { root: root1 }],
+  ['zero root', { root: zero }],
+  ['wrong revision address', { record: third }],
+]) {
+  test('V13 rejects ' + label + ' without moving the head or leaving a record', () => {
+    const svm = initialized()
+    failure(invoke(svm, advance(change)), 'Advance')
+    expectHead(svm, 1, root1)
+    expectFirst(svm)
+    assert.equal(svm.getProgramAccounts(programAddress).length, 2)
+  })
+}
+
+test('V13 rejects corrupt schema, bump, seed handle or stored authority on both writes', () => {
+  for (const offset of [8, 9, 10, 26]) {
+    const svm = initialized()
+    const value = svm.getAccount(head)
+    const data = Buffer.from(value.data)
+    data[offset] ^= 1
+    svm.setAccount({ ...value, data })
+    failure(invoke(svm, advance()), 'Advance')
+    failure(invoke(svm, finalize({ version: 1, root: root1 })), 'Finalize')
+    account(svm, head, data)
+    expectFirst(svm)
+    assert.equal(svm.getAccount(second).exists, false)
+  }
+})
+
+test('V13 refuses u32 overflow before it can allocate a wrapped record', async () => {
+  const svm = initialized()
+  const value = svm.getAccount(head)
+  const version = 0xffffffff
+  const data = Buffer.from(value.data)
+  data.writeUInt32LE(version, 8 + 1 + 1 + 16 + 32)
+  svm.setAccount({ ...value, data })
+  const [record] = await revision(0)
+  const result = invoke(svm, advance({ version, record }))
+  failure(result, 'Advance')
+  assert.match(result.meta().logs().join('\n'), /VersionOverflow/)
+  expectHead(svm, version, root1)
+  assert.equal(svm.getAccount(record).exists, false)
+})
+
+test('V13 finalization requires a signed, exact current head and permanently freezes history', () => {
+  const svm = initialized()
+  success(invoke(svm, advance()))
+  for (const [, change] of [...invalidWriter, ['stale', { version: 1 }], ['mismatch', { root: root1 }]]) {
+    failure(invoke(svm, finalize(change)), 'Finalize')
+    expectHead(svm, 2, root2)
+  }
+  success(invoke(svm, finalize()))
+  failure(invoke(svm, finalize()), 'Finalize')
+  failure(invoke(svm, advance({ version: 2, previous: root2, root: alternative, record: third })), 'Advance')
+  failure(invoke(svm, advance()), 'Advance')
+  failure(initialize(svm), 'Initialize')
+  assert.ok(invoke(svm, instruction('reset', [], writer())) instanceof FailedTransactionMetadata)
+  expectHead(svm, 2, root2, 1)
+  expectFirst(svm)
+  expectSecond(svm)
+  assert.equal(svm.getProgramAccounts(programAddress).length, 3)
+})
+
+test('V13 local validator simulates the full sequence and rejects a subsequent write', async () => {
+  const sequence = [initIx(), advance(), finalize()]
+  const addresses = [head, first, second]
+  const result = await simulate(sequence, addresses)
+  assert.equal(result.err, null, JSON.stringify(result.logs))
+  const svm = initialized()
+  success(invoke(svm, advance()))
+  success(invoke(svm, finalize()))
+  for (const [index, address] of addresses.entries()) {
+    assert.deepEqual(Buffer.from(result.accounts[index].data[0], 'base64'), Buffer.from(svm.getAccount(address).data))
+  }
+  const late = advance({ version: 2, previous: root2, root: alternative, record: third })
+  const rejected = await simulate([...sequence, late], addresses)
+  assert.equal(rejected.err?.InstructionError?.[0], 3, JSON.stringify(rejected.logs))
+  assert.ok(rejected.accounts.every(account => account === null))
 })
