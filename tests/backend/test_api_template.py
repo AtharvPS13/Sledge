@@ -53,7 +53,8 @@ class ApiAssembly(unittest.TestCase):
         maintenance = resources["MaintenanceFunction"]["Properties"]
         self.assertEqual(maintenance["ReservedConcurrentExecutions"], 1)
         minute = maintenance["Events"]["Minute"]["Properties"]
-        self.assertEqual(minute["Enabled"], {"If": ["MaintenanceEnabled", True, False]})
+        self.assertNotIn("Enabled", minute)
+        self.assertEqual(minute["State"], {"If": ["MaintenanceEnabled", "ENABLED", "DISABLED"]})
         self.assertEqual(template["Conditions"]["MaintenanceEnabled"], {"Equals": [{"Ref": "EnableMaintenance"}, "true"]})
         self.assertEqual(minute["Schedule"], "rate(1 minute)")
         self.assertEqual(minute["RetryPolicy"]["MaximumRetryAttempts"], 0)

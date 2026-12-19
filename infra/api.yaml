@@ -132,7 +132,7 @@ Resources:
           Type: Schedule
           Properties:
             Schedule: rate(1 minute)
-            Enabled: !If [MaintenanceEnabled, true, false]
+            State: !If [MaintenanceEnabled, ENABLED, DISABLED]
             Input: '{"kind":"maintenance"}'
             RetryPolicy:
               MaximumRetryAttempts: 0
