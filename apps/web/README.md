@@ -121,6 +121,8 @@ the gallery without importing gallery fixtures into production.
 
 `npm run build` includes an independent `site/404.html` with only `lost.css` and `lost.js`. The page needs no account, settings or storage. Home works without JavaScript. The race described above is optional. Its replay and best time disappear when the game closes.
 
+In the local app, open [Profile](http://127.0.0.1:5173/play/0#profile) and choose **Make a passenger pass** under **Your avatar**. Save a portrait, scarf and name. The portrait in the header reopens the editor. The pass stays in memory as you move between Home, Letters, Create and Profile. Reloading, visiting the separate postcard or room pages, or switching test players clears it. Your room alias stays separate.
+
 The opening story supports tapping the left or right side, swiping horizontally and holding to pause. The scene bars and arrow keys also navigate. On desktop, brush the falling snow aside with the mouse or use the snowflake button to stop it. Reduced motion disables snowfall. The analog clock follows local device time. First Light is the default palette. Profile offers two other colours for the current session.
 
 With `npm run dev`, visit `/cold-pass` on the loopback origin for an HTTP 404. Only missing HTML documents use the illustrated page. API, session, invitation, callback and asset paths keep separate responses. The release rehearsal checks these boundaries and simulates an HTTP 404; deployment routing is unchanged. Configuration, network and session failures stay in the ticket office. Starting over uses a clean URL and discards any sign-in code or invitation.

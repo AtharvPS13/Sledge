@@ -1,3 +1,4 @@
+import { followPointer } from './Scenery.tsx'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { privateLetter, type View, type createController } from '../controller.ts'
@@ -37,7 +38,7 @@ export function LetterList({ entry, select, resume }: {
     <div className="booking letter-list">
       <div className="booking-plate">
         <div className="rail-sign">Alpine Express <span>№ 024</span></div>
-        <div className="sorting-office" aria-hidden="true">
+        <div className="sorting-office" {...followPointer} aria-hidden="true">
           <div className="airmail"><Envelope/></div>
         </div>
         <p>{letters?.length ? 'The night post is in. Find a quiet spot to open it.' :

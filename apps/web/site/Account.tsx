@@ -1,3 +1,4 @@
+import { followPointer } from './Scenery.tsx'
 import { Play } from './Play.tsx'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { createController, View } from '../controller.ts'
@@ -9,7 +10,7 @@ type Room = ReturnType<typeof createController>
 // A leather case from the luggage rack, with a brass clasp and the station's winged star.
 function Luggage() {
   return (
-    <svg className="luggage" viewBox="0 0 340 244" aria-hidden="true">
+    <svg className="luggage" {...followPointer} viewBox="0 0 340 244" aria-hidden="true">
       <g fill="#f7d294">
         <path d="M46 56l3 10 8 3-8 2-3 10-3-10-8-2 8-3zm247-36 2 8 7 2-7 2-2 8-2-8-7-2 7-2zm-42 27 1 5 5 1-5 1-1 6-1-6-5-1 5-1zM107 9l2 6 5 2-5 1-2 7-1-7-6-1 6-2z"/>
         <circle cx="25" cy="119" r="2.4"/><circle cx="72" cy="42" r="2"/>

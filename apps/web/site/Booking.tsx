@@ -1,3 +1,4 @@
+import { followPointer } from './Scenery.tsx'
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { inviteAlias, roomTitle, type CreateRoomTerms, type InviteOffer } from '../../../packages/contracts/index.ts'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
@@ -41,7 +42,7 @@ function Terms({ terms }: { terms: CreateRoomTerms | InviteOffer }) {
 // The gnome, lamp and post box share one printing plate on both sides of an invitation.
 export function PostOffice() {
   return (
-    <svg className="post-office" viewBox="0 0 340 285" aria-hidden="true">
+    <svg className="post-office" {...followPointer} viewBox="0 0 340 285" aria-hidden="true">
       <circle cx="174" cy="135" r="118" fill="#3767ad"/>
       <circle cx="214" cy="97" r="65" fill="#ffd99d"/>
       <path fill="#78afea" d="m53 159 69-78 16 20 47-49 50 69 24-20 43 74-129 56z"/>

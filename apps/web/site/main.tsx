@@ -11,7 +11,7 @@ import { Departures, StationShell, type Destination } from './Station.tsx'
 import { SleighSpinner } from './Scenery.tsx'
 import { Discover } from './Discover.tsx'
 import { RobinStamp, Story, TicketOffice } from './Story.tsx'
-import { PassengerPass, Portrait, type Pass } from './Passenger.tsx'
+import { PassengerPass, Portrait, ProfilePass, type Pass } from './Passenger.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from './Booking.tsx'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
@@ -414,10 +414,7 @@ async function boot() {
             ) : null
           ) : screen === 'profile' ? (
             <Profile identity={account} room={room} recentLogin={auth.recentLogin} switchAccount={() => endSession('switch')}>
-              <div className="profile-pass">
-                {passenger && <><Portrait pass={passenger} preview/><bdi>{passenger.name}</bdi></>}
-                <button onClick={editPass}>{passenger ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
-              </div>
+              <ProfilePass pass={passenger} edit={editPass}/>
             </Profile>
           ) : screen === 'letters' ? (
             <Letters entry={entry} select={select} />

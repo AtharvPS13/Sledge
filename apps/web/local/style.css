@@ -2,6 +2,16 @@
 @source "../../../packages/ui/src/components";
 @source "./app.tsx";
 @source "../site/private.tsx";
+.pass-dialog .pass-label label { width: auto }
+.pass-dialog form { gap: 0; justify-items: stretch }
+.pass-dialog .pass-options input[type=radio] { min-height: 0; padding: 0; margin: 0 }
+.pass-dialog .pass-fields legend { color: inherit; font: inherit; font-weight: bold; letter-spacing: normal }
+.pass-dialog .pass-fields input[aria-invalid=true] { border-color: var(--seal) }
+.pass-dialog .pass-fields [role=alert] { color: var(--seal) }
+.pass-dialog .pass-fields button { cursor: pointer }
+@media (max-width: 34rem) {
+  .rail-account:has(.pass-badge) .dropdown label { position: absolute; clip-path: inset(50%) }
+}
 /* Match the shared components used by the local pilot to the station. */
 :root {
   --color-paper: #f7fbff;

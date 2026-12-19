@@ -1,3 +1,4 @@
+import { followPointer } from './Scenery.tsx'
 import { useState } from 'react'
 import { Dropdown } from './Dropdown.tsx'
 import { publicThemeExamples } from '../../../packages/ui/src/contracts/themeExamples.ts'
@@ -100,7 +101,7 @@ export function Poster({ theme }: { theme: string }) {
 }
 
 export function MountainPost() {
-  return <svg className="mountain-post" viewBox="0 0 740 278" aria-hidden="true">
+  return <svg className="mountain-post" {...followPointer} viewBox="0 0 740 278" aria-hidden="true">
     <defs>
       <path id="pine-cut" d="M0 0v-10h-18l10-18-6 2 9-19-5 3L0-75l11 34-6-4 10 20-7-3 11 18H2V0Z"/>
       <g id="chalet-cut">
