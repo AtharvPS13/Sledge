@@ -53,6 +53,37 @@
   background: #fffaf0;
 }
 .letter-page > [role=alert] { color: var(--red) }
+.repair-notice {
+  background: #fff9e8;
+  border-inline-start: 4px solid var(--red);
+  margin-top: 1.25rem;
+  padding: .8rem 1rem;
+}
+.repair-notice strong { color: var(--red) }
+.signal-box .booking-plate { display: grid; place-items: center; grid-template-rows: 1fr; grid-template-columns: 1fr }
+.signal-box .rail-signal { width: 100%; aspect-ratio: 346/400; background: url('./signal.svg') center/contain no-repeat }
+.signal-box .rail-sign { display: block; color: #912f23; font-size: 1.1rem }
+.signal-box details { border-block: 1px dashed var(--rule); margin: 1.2rem 0 }
+.signal-box summary { color: #16464b; cursor: pointer; padding: .75rem 0; min-height: 48px }
+.signal-box summary:hover { text-decoration: underline; text-underline-offset: .25em }
+.signal-box .room-safety { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: 1.25rem; border-top: 1px solid var(--rule) }
+.signal-box .report-desk { margin: 0; width: auto; border: 0 }
+.rail .signal-box .room-safety > button, .rail .signal-box .report-desk > button {
+  border: 0;
+  color: #8e2d21;
+  text-decoration: underline;
+  text-underline-offset: .25em;
+  padding: .75rem .1rem;
+  margin: 0;
+}
+.rail .signal-box .room-safety > button:enabled:hover, .rail .signal-box .report-desk > button:enabled:hover {
+  background: transparent;
+  color: #681f17;
+  text-decoration-thickness: 2px;
+}
+@media (max-width: 56rem) {
+  .signal-box .rail-signal { width: min(100%,11rem) }
+}
 .letter-page .letter-mode { font-size: .94rem; margin: .85rem 0; color: var(--teal) }
 .letter-page .letter-tools, .letter-room .letter-safety {
   border: none;

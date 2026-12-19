@@ -120,6 +120,7 @@ async function boot() {
     send: resilientFetch,
     render: (next) => {
       view = next
+      if (view.withdrawn || view.exitUnconfirmed) return desk.reset()
       paint()
     },
   })
@@ -179,6 +180,7 @@ async function boot() {
   window.addEventListener('popstate', conceal)
   document.addEventListener('visibilitychange', () => {
     if (!auth.accessToken()) expire()
+    else if (view.withdrawn || view.exitUnconfirmed) return
     else if (document.hidden && active) {
       clearInvite()
       flushSync(room.suspend)
@@ -359,11 +361,8 @@ async function boot() {
           {active ? (
             view.room ? (
               <Room />
-            ) : view.withdrawn ? (
-              <>
-                <h1>You left the room</h1>
-                <Withdrawal />
-              </>
+            ) : view.withdrawn || view.exitUnconfirmed ? (
+              <Withdrawal />
             ) : !busy && view.error === 'RETRY' && !view.caseId ? (
               <div className="booking-retry">
                 <h1>We couldn’t verify the update</h1>

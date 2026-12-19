@@ -1,12 +1,11 @@
-import { useEffect, useState, type FormEvent, type ComponentType } from 'react'
-import { Button } from '../../../packages/ui/src/components/Button.tsx'
+import { useEffect, type ComponentType } from 'react'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
-import { Timetable } from './Booking.tsx'
 import { Report } from './Account.tsx'
 import { Carriage } from './Carriage.tsx'
 import { LetterRoom, LetterList } from './Letters.tsx'
 import { CloseExchange, Closure } from './Parcel.tsx'
+import { LeaveRoom, ExitReceipt, Recovery } from './Recovery.tsx'
 
 export function roomHandlesError({ error, room, failedAction }: View) {
   if (!error || !room) return false
@@ -34,73 +33,21 @@ export function privateScreens({
   home: () => void
   onWishEdit?: (changed: boolean) => void
 }) {
-  function form(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault()
-    return new FormData(e.currentTarget)
-  }
   function Letters({ entry, select }: { entry: EntryView; select: (id: string) => void }) {
     return <LetterList entry={entry} select={select} resume={desk.resume}/>
   }
 
   function Withdrawal() {
-    return (
-      <p role="status">
-        {read().withdrawn === 'pending'
-          ? 'The remaining draw is being repaired. Stop shopping.'
-          : read().withdrawn === 'hold'
-            ? 'Shopping is paused for the group.'
-            : 'Your room access has ended.'}
-      </p>
-    )
+    return <ExitReceipt view={read()} home={home}/>
   }
 
   function Safety() {
-    const [leaving, setLeaving] = useState(false)
-    const r = read().room!
-    const host = isHost()
-    const revision = r.revision
+    const view = read()
     return (
       <div className="room-safety">
-        <CloseExchange room={room} view={read()}/>
-        {!['closed', 'expired'].includes(r.phase) && r.can.some((x) => x === 'leave') && (
-          <>
-            {!leaving ? (
-              <Button variant="ghost" onClick={() => setLeaving(true)}>
-                Leave room
-              </Button>
-            ) : (
-              <form
-                onSubmit={(e) => {
-                  const data = form(e)
-                  void room.act({
-                    type: 'leave',
-                    revision,
-                    confirm: true,
-                    untrackedPurchase: data.has('ordered'),
-                  })
-                }}
-              >
-                <p>
-                  {host && (r.phase === 'open' || r.phase === 'confirming')
-                    ? 'Leaving as host closes this room for everyone and cancels invitations.'
-                    : 'Leaving ends your access and may pause everyone’s purchases.'}
-                </p>
-                <label>
-                  <input name="ordered" type="checkbox" /> I already placed an unrecorded order
-                </label>
-                <div className="row">
-                  <Button variant="wax" type="submit">
-                    Confirm withdrawal
-                  </Button>
-                  <Button variant="secondary" onClick={() => setLeaving(false)}>
-                    Stay
-                  </Button>
-                </div>
-              </form>
-            )}
-          </>
-        )}
-        {r.can.some(x => x === 'report') && <Report key={revision} room={room} view={read()}/>}
+        <CloseExchange room={room} view={view}/>
+        <LeaveRoom room={room} view={view} host={isHost()} clearInvite={clearInvite}/>
+        {view.room!.can.some(x => x === 'report') && <Report room={room} view={view}/>}
       </div>
     )
   }
@@ -120,38 +67,7 @@ export function privateScreens({
       return <LetterRoom room={room} view={read()} host={isHost()}><Safety key={r.revision}/></LetterRoom>
     if (r.phase === 'closed')
       return <Closure view={read()} home={home}><Safety key={r.revision}/></Closure>
-    const { active } = r.summary
-    return (
-      <>
-        <p className="kicker">{r.activeVersion ? 'Draw ' + r.activeVersion : 'Private exchange'}</p>
-        <h1>{r.title}</h1>
-        <p>
-          ₹{r.budgetINR} including shipping · {r.giftMode} ·{' '}
-          {r.role === 'non-playing-host' ? 'Organiser' : isHost() ? 'Host and player' : 'Player'}
-        </p>
-        <details>
-          <summary>Schedule and draw details</summary>
-          <Timetable terms={r}/>
-        </details>
-        <p>
-          {r.mode === 'server-only'
-            ? 'Server-only draw · no blockchain receipt'
-            : 'Devnet draw · check your letter before ordering'}
-        </p>
-        {read().verification && <p role="status">Receipt status · {read().verification}</p>}
-        {r.self.notice?.type === 'UNCHANGED' && (
-          <p role="status">Your recipient stayed the same after the repair.</p>
-        )}
-        <div className="row">
-          <strong>{active} {active === 1 ? 'player' : 'players'}</strong>
-          <Button variant="secondary" onClick={() => { clearInvite(); void room.refresh() }}>Refresh</Button>
-        </div>
-        {r.phase === 'hold' && <h2>Shopping paused. A safe repair isn’t available.</h2>}
-        {['repairing', 'pending'].includes(r.phase) && <h2>Updating the draw. Please wait before buying.</h2>}
-        <Safety key={r.revision}/>
-        {r.phase === 'expired' && <h2>Room expired</h2>}
-      </>
-    )
+    return <Recovery room={room} view={read()} home={home}><Safety key={r.revision}/></Recovery>
   }
 
   return { Room, Letters, Withdrawal }

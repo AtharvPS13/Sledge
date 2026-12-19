@@ -68,6 +68,7 @@ const room = createController({
   send,
   render: (next) => {
     view = next
+    if (view.withdrawn || view.exitUnconfirmed) return desk.reset()
     render()
   },
 })
@@ -241,7 +242,6 @@ function App() {
 function Exchange({ busy }: { busy: boolean }) {
   const r = view.room,
     offer = entry.offer
-  const terms = r
   const back = () => {
     desk.reset()
     location.replace('/play/' + profile)
@@ -290,33 +290,11 @@ function Exchange({ busy }: { busy: boolean }) {
             follow={follow} decline={back}/>}
           {invited && !offer && entry.error && <InvitationProblem error={entry.error} desk={desk} back={back}/>}
           {r && <Room />}
-          {view.withdrawn && (
-            <>
-              <h1>You left the room</h1>
-              <Withdrawal />
-            </>
-          )}
+          {(view.withdrawn || view.exitUnconfirmed) && <Withdrawal />}
           {busy && !privateLetter(view) && <p role="status">Updating…</p>}
         </fieldset>
       </div>
       <aside className="side">
-        {terms && !['open','confirming','active','closed'].includes(terms.phase) && (
-          <>
-            <h2>Room terms</h2>
-            <strong>₹{terms.budgetINR} including shipping</strong>
-            {[terms.joinBy, terms.sendBy, terms.openAt].map((d, i) => (
-              <p key={i}>
-                {['Join by', 'Send by', 'Open gifts'][i]} ·{' '}
-                {new Date(d).toLocaleDateString('en-IN', {
-                  timeZone: 'Asia/Kolkata',
-                  day: 'numeric',
-                  month: 'short',
-                })}
-                , 6 pm IST
-              </p>
-            ))}
-          </>
-        )}
         <h2>Local playthrough</h2>
         <p>
           Use test names and wishes only. Anyone on this device can switch players. No emails, payments or

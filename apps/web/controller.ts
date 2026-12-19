@@ -32,6 +32,7 @@ export type View = {
   delivery?: 'confirmed' | 'none'
   failedAction?: Command['type']
   withdrawn?: 'hold' | 'pending' | 'left'
+  exitUnconfirmed?: true
   caseId?: string
   cleanupPending?: true
   error?: Problem
@@ -88,7 +89,8 @@ function allowed(room: RoomVM, letter: View['letter'], action: Command, source?:
     return room.role === 'participant' && room.incoming?.version === action.version &&
       room.incoming.incomingRef === action.incomingRef
   }
-  if (action.type === 'leave') return action.confirm === true && typeof action.untrackedPurchase === 'boolean'
+  if (action.type === 'leave') return room.phase !== 'closed' && room.phase !== 'expired' &&
+    action.confirm === true && typeof action.untrackedPurchase === 'boolean'
   return true
 }
 
@@ -250,7 +252,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       const value = await response.json()
       guard()
       if (path === '/me/leave' && response.status === 202) {
-        pendingResponse.parse(value)
+        if (pendingResponse.parse(value).operationId !== headers.get('Idempotency-Key')) throw new Failure('INVALID')
         return 'pending'
       }
       if (response.status !== (path === '/reports' ? 201 : 200)) {
@@ -303,6 +305,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
           status.phase !== before.phase || status.epoch !== before.epoch || status.giftMode !== before.giftMode ||
           mayClose(status) !== member?.canClose ||
           (command?.type === 'received' && status.role === 'participant' && !allowed(status, undefined, command)) ||
+          (command?.type === 'leave' && !allowed(status, undefined, command)) ||
           (status.role === 'participant' && privateLetter(state) && !status.can.includes('open'))) {
         minimum = status.revision
         // Someone else checking in must not erase an in-progress wish. Keep the
@@ -371,6 +374,12 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       } catch (error) {
         guard()
         const code = error instanceof Failure ? error.code : 'RETRY'
+        if (command.type === 'leave' && (code === 'RETRY' || code === 'INVALID')) {
+          // Membership may already be gone. Check the user's own room list before any further action.
+          scope = undefined
+          member = undefined
+          return display({ exitUnconfirmed: true })
+        }
         // Reconcile an uncertain gift or closure with a read. Never replay or reopen it.
         if (['STALE', 'LOCKED', 'KEY_REUSED', 'PAUSED', 'INFEASIBLE'].includes(code) ||
             ((isProgress(command) || command.type === 'received' || command.type === 'close') &&
@@ -382,6 +391,7 @@ export function createController({ origin, accessToken, render, send = fetch, pr
       if (command.type === 'leave') {
         if (result !== 'pending' && result !== 'hold' && result !== 'left') throw new Failure('INVALID')
         scope = undefined
+        member = undefined
         return display({ withdrawn: result })
       }
       if (command.type === 'report') {

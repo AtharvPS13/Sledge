@@ -521,14 +521,83 @@ test('playing host explicitly requests their own incoming reference in player mo
   assert.equal(last().delivery, undefined)
 })
 
+test('withdrawal needs a purchase answer and consent, checks current permission and cannot run twice', async t => {
+  const leave = { type: 'leave', revision: 15, confirm: true, untrackedPurchase: false } as const
+  const { controller: c, replies, calls, last } = await privateView(t, reserved)
+  await c.act({ ...leave, confirm: false })
+  await c.act({ ...leave, untrackedPurchase: undefined! })
+  await c.act({ ...leave, revision: 14 })
+  assert.equal(calls.length, 4)
+  const denied = envelope({ ...current, can: ['report'] }, 15)
+  replies.push(denied, denied)
+  await c.act(leave)
+  assert.equal(last().error, 'STALE')
+  assert.ok(!last().letter && !last().canOrder)
+  assert.ok(!calls.some(r => r.url.endsWith('/me/leave')))
+  replies.push(at(15), at(15), { withdrawn: true, hold: false })
+  await c.refresh()
+  const writing = c.act(leave)
+  assert.equal(last().busy, 'leave')
+  assert.ok(!last().letter && !last().canOrder)
+  await c.act(leave)
+  await writing
+  assert.deepEqual(last(), { withdrawn: 'left' })
+  await c.act(leave)
+  await c.poll()
+  const exits = calls.filter(r => r.url.endsWith('/me/leave'))
+  assert.equal(exits.length, 1)
+  assert.deepEqual(await exits[0].json(), { confirm: true, untrackedPurchase: false })
+})
+
+test('lost or invalid leave replies remove the old room without claiming withdrawal or replaying it', async t => {
+  for (const response of [new Response('unreadable'), { withdrawn: true },
+    Response.json({ operationId: 'different', phase: 'repairing', pollAfterMs: 1000 }, { status: 202 }),
+    Response.json({ error: { code: 'RETRY', action: 'retry' }, requestId: 'x' }, { status: 503 })]) {
+    const { controller: c, replies, calls, last } = await privateView(t, reserved)
+    replies.push(at(15), response)
+    await c.act({ type: 'leave', revision: 15, confirm: true, untrackedPurchase: false })
+    assert.deepEqual(last(), { exitUnconfirmed: true })
+    await c.refresh()
+    await c.poll()
+    assert.equal(calls.length, 6)
+    assert.equal(calls.at(-1)?.url, base + '/me/leave')
+  }
+})
+
+test('a pending repair, hold or replacement draw hides the old recipient before fetching any details', async t => {
+  for (const phase of ['repairing','pending','hold','active']) {
+    const { controller: c, replies, calls, last } = await privateView(t, reserved)
+    const version = phase === 'active' ? 2 : 1
+    const replacement = envelope({ ...room, activeVersion: version, phase, revision: 16,
+      can: phase === 'active' ? ['open', 'report', 'leave'] : ['report', 'leave'] }, 16, version)
+    const gate = Promise.withResolvers<unknown>()
+    replies.push(replacement, gate.promise)
+    const checking = c.poll()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(last().busy, 'refresh')
+    assert.ok(!last().letter && !last().canOrder)
+    gate.resolve(replacement)
+    await checking
+    assert.equal(last().room?.phase, phase)
+    assert.ok(!last().letter && !last().canOrder)
+    await c.act({ type: 'bought', revision: 16, ...edge })
+    assert.equal(calls.length, 6)
+  }
+})
+
 for (const status of [200, 202]) {
   test('confirmed exit ' + status + ' removes room access even while repair is pending', async t => {
     const { controller: c, replies, calls, last } = await privateView(t, reserved)
     const action = { type: 'leave', confirm: true, untrackedPurchase: true, revision: 15 } as const
-    replies.push(at(15), status === 200 ? { withdrawn: true, hold: true } :
-      Response.json({ operationId: 'op', phase: 'repairing', pollAfterMs: 1000 }, { status }))
-    await c.act(action)
+    const reply = Promise.withResolvers<unknown>()
+    replies.push(at(15), reply.promise)
+    const leaving = c.act(action)
+    await new Promise(resolve => setImmediate(resolve))
     assert.equal(calls.at(-1)?.url, base + '/me/leave')
+    const operationId = calls.at(-1)!.headers.get('idempotency-key')
+    reply.resolve(status === 200 ? { withdrawn: true, hold: true } :
+      Response.json({ operationId, phase: 'repairing', pollAfterMs: 1000 }, { status }))
+    await leaving
     assert.deepEqual(await calls.at(-1)!.json(), { confirm: true, untrackedPurchase: true })
     assert.deepEqual(last(), { withdrawn: status === 200 ? 'hold' : 'pending' })
     await c.refresh()

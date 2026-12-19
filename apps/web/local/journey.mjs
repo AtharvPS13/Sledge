@@ -21,6 +21,56 @@ async function saveAndReview(p) {
   await click(p, 'Confirm I’m ready')
   await see(p, 'You’re ready')
 }
+
+async function leaveRoom(p, ordered, review = false) {
+  const writes = []
+  const record = r => {
+    if (r.url().endsWith('/me/leave') && r.method() === 'POST') writes.push(r.postDataJSON())
+  }
+  p.on('request', record)
+  const open = button(p, 'Leave room')
+  const dialog = p.getByRole('dialog', { name: 'Leave this room?' })
+  await open.press('Enter')
+  await dialog.waitFor()
+  await see(p, 'Your account and other exchanges will stay available.')
+  assert.equal(await p.locator('[data-recipient], .parcel-dispatch').count(), 0)
+  assert.equal(await dialog.locator(':checked').count(), 0)
+  if (review) {
+    await click(p, 'Confirm withdrawal')
+    assert.ok(await dialog.getByRole('radio').first().evaluate(el => el.matches(':invalid')))
+    await dialog.getByLabel('Yes, I have').check()
+    await p.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'detached' })
+    assert.equal(await p.locator(':focus').innerText(), 'Leave room')
+    await open.click()
+    assert.equal(await dialog.locator(':checked').count(), 0)
+    await dialog.getByLabel('Yes, I have').check()
+    await p.evaluate(() => window.dispatchEvent(new Event('blur')))
+    await dialog.waitFor({ state: 'detached' })
+    await open.click()
+    assert.equal(await dialog.locator(':checked').count(), 0)
+    await evidence(p, 'withdrawal')
+  }
+  await dialog.getByLabel(ordered ? 'Yes, I have' : 'No, I haven’t').check()
+  assert.deepEqual(writes, [])
+  await button(p, 'Confirm withdrawal').press('Enter')
+  await see(p, 'You left the room')
+  assert.equal(await p.locator(':focus').innerText(), 'You left the room')
+  assert.deepEqual(writes, [{ confirm: true, untrackedPurchase: ordered }])
+  p.off('request', record)
+  assert.equal(await p.getByRole('button', { name: /Open my letter|Confirm withdrawal|Reserve gift|Refresh|Leave room/ }).count(), 0)
+  assert.doesNotMatch(await p.locator('main').textContent(), /A book|Ribbons|Gingerbread|assignmentId|incomingRef/)
+}
+
+async function assertHeld(p) {
+  await see(p, 'Shopping paused')
+  await see(p, 'Keep existing reservations. Don’t buy, send or order another gift.')
+  assert.equal(await p.getByRole('button', { name: /Open my letter|Reserve gift|Mark sent|Confirm delivery|Draw names/ }).count(), 0)
+  assert.equal(await p.locator('[data-recipient],.christmas-morning').count(), 0)
+  assert.doesNotMatch(await p.locator('main').textContent(), /exclusion|untracked|too few|infeasible|Gingerbread|A book|Ribbons|\b(Asha|Dev|Ira|Kabir)\b/i)
+  await button(p, 'Report an issue').waitFor()
+}
+
 try {
   const players = []
   for (const width of [1280, 375, 390, 760, 320]) {
@@ -121,25 +171,55 @@ try {
     await click(p, 'Hide letter')
     assert.equal(await p.getByText('A book').count(), 0)
   }
-  const last = players.pop()
+  // Reserve before another player leaves. Deliberately keep both protected endpoints in the draw.
+  await host.reload()
+  await click(host, 'Open my letter')
+  const protectedName = await host.locator('[data-recipient]').innerText()
+  await click(host, 'Confirm recipient')
+  await click(host, 'Reserve gift')
+  await see(host, 'Reserved. You can order this gift now.')
+  const [last] = players.splice(protectedName === names[4] ? 3 : 4, 1)
   await last.getByRole('link', { name: 'Letters' }).click()
   await last.getByRole('button', { name: /Winter club/ }).click()
   await button(last, 'Open my letter').waitFor()
   assert.equal(await last.getByText('A book').count(), 0)
-  await click(last, 'Leave room')
-  await click(last, 'Confirm withdrawal')
-  await see(last, 'You left the room')
+  await click(last, 'Open my letter')
+  await see(last, 'A book')
+  await leaveRoom(last, false, true)
+  await see(last, 'The remaining draw is under review. Stop shopping.')
+  await evidence(last, 'withdrawn')
+  await click(last, 'Back to departures')
+  await see(last, 'No exchanges yet')
+  await click(host, 'Refresh')
+  await see(host, 'Draw 2')
+  assert.equal(await host.locator('[data-recipient],.parcel-dispatch').count(), 0)
+  const notices = new Set()
   for (const p of players) {
     await p.reload()
     await see(p, 'Draw 2')
+    const change = await p.locator('.repair-notice strong').innerText()
+    if (!notices.has(change)) await evidence(p, change === 'Your recipient changed' ? 'recipient-changed' : 'recipient-same')
+    notices.add(change)
     await click(p, 'Open my letter')
+    if (p === host) {
+      assert.equal(change, 'Your recipient stayed the same')
+      assert.equal(await host.locator('[data-recipient]').innerText(), protectedName)
+      assert.equal(await button(p, 'Mark bought').count(), 0)
+    }
     await click(p, 'Confirm recipient')
-    await button(p, 'Reserve gift').waitFor()
-    assert.equal(await p.getByText(/You can order/).count(), 0)
-    for (const action of ['Reserve gift', 'Mark bought', 'Mark sent'])
-      await click(p, action)
+    if (p !== host) {
+      await button(p, 'Reserve gift').waitFor()
+      assert.equal(await p.getByText(/You can order/).count(), 0)
+      await click(p, 'Reserve gift')
+    }
+    await see(p, 'Reserved. You can order this gift now.')
+    assert.equal(await button(p, 'Reserve gift').count(), 0)
+    assert.equal(await p.locator('.repair-notice').count(), 0)
+    await click(p, 'Mark bought')
+    await click(p, 'Mark sent')
     await see(p, 'Gift sent')
   }
+  assert.deepEqual(notices, new Set(['Your recipient stayed the same','Your recipient changed']))
   for (const p of players) {
     await p.reload()
     if (p === host) await click(p, 'Check delivery')
@@ -162,6 +242,81 @@ try {
     await choose(solo, 'Playing as', names[index])
     await solo.waitForURL('**/play/' + index + '/rooms/*')
     await see(solo, 'Winter gift club')
+  }
+  async function holdScenario(kind) {
+    const isolated = await start(0)
+    try {
+      await solo.goto('http://127.0.0.1:' + isolated.address().port)
+      await solo.getByRole('link', { name: 'Create', exact: true }).click()
+      await click(solo, 'Review terms')
+      await click(solo, 'Create room')
+      await see(solo, '1 player')
+      const size = kind === 'impossible' ? 6 : 5
+      for (const name of names.slice(1, size)) {
+        await click(solo, 'Create invitation')
+        await click(solo, 'Review as ' + name)
+        await solo.getByRole('checkbox').check()
+        await click(solo, 'Join room')
+        await see(solo, 'Waiting for the host')
+        await play(0)
+      }
+      if (kind === 'host') {
+        await click(solo, 'Leave room')
+        await see(solo, 'Leaving as host closes this room for everyone and cancels all invitations.')
+        await click(solo, 'Stay')
+        await leaveRoom(solo, false)
+        await play(1)
+        await see(solo, 'The room closed before the draw. No gifts were assigned.')
+        assert.equal(await solo.locator('.christmas-morning').count(), 0)
+        return
+      }
+      await click(solo, 'Lock guest list')
+      await click(solo, 'Close admissions')
+      await click(solo, 'Write my wishes')
+      if (kind === 'impossible') {
+        // Three mutually excluded players can draw any of three others. Losing one leaves only two recipients.
+        await solo.getByText('Private exclusions', { exact: true }).click()
+        for (const name of names.slice(1, 3)) await solo.getByLabel(name, { exact: true }).check()
+      }
+      await saveAndReview(solo)
+      for (let i = 1; i < size; i++) {
+        await play(i)
+        if (kind === 'impossible' && i === 1) {
+          await solo.getByText('Private exclusions', { exact: true }).click()
+          await solo.getByLabel(names[2], { exact: true }).check()
+        }
+        await saveAndReview(solo)
+      }
+      await play(0)
+      await click(solo, 'Draw names')
+      await click(solo, 'Confirm draw')
+      await button(solo, 'Open my letter').waitFor()
+      let departing = 4
+      if (kind === 'protected') {
+        await click(solo, 'Open my letter')
+        departing = names.indexOf(await solo.locator('[data-recipient]').innerText())
+        assert.ok(departing > 0 && departing <= 4)
+        await click(solo, 'Confirm recipient')
+        await click(solo, 'Reserve gift')
+        await see(solo, 'Reserved. You can order this gift now.')
+      }
+      await play(departing)
+      await leaveRoom(solo, kind === 'external')
+      await see(solo, kind === 'impossible' ? 'The remaining draw is under review. Stop shopping.' :
+        'Shopping is paused for the group.')
+      await play(0)
+      await assertHeld(solo)
+      await click(solo, 'Refresh')
+      await assertHeld(solo)
+      await click(solo, 'Close exchange')
+      await solo.getByRole('checkbox').check()
+      await click(solo, 'Close as incomplete')
+      await see(solo, 'Exchange closed early')
+      assert.equal(await solo.locator('.christmas-morning').count(), 0)
+    } finally {
+      isolated.close()
+      await once(isolated, 'close')
+    }
   }
   await solo.goto(base)
   await see(solo, 'Winter club')
@@ -211,11 +366,10 @@ try {
   await solo.goForward()
   await button(solo, 'Open my letter').waitFor()
   assert.equal(await solo.locator('[data-recipient]').count(), 0)
-  await click(solo, 'Leave room')
-  await click(solo, 'Confirm withdrawal')
-  await see(solo, 'You left the room')
+  await leaveRoom(solo, false)
   await play(0)
-  await see(solo, 'Shopping paused. A safe repair isn’t available.')
+  await assertHeld(solo)
+  await evidence(solo, 'hold')
   // The twelfth invitation has no seat when the host also plays.
   // Each independent trip needs its own store: preview and join share a five-attempt limit.
   capacity = await start(0)
@@ -279,9 +433,8 @@ try {
   await click(solo, 'Save wishes')
   await see(solo, 'Wishes saved')
   await host.goto(solo.url().replace('/play/2/', '/play/5/'))
-  await click(host, 'Leave room')
-  await click(host, 'Confirm withdrawal')
-  await see(host, 'You left the room')
+  await leaveRoom(host, false)
+  await see(host, 'Your room access has ended.')
   await click(solo, 'Confirm I’m ready')
   await see(solo, 'The guest list changed. Everyone must review it and confirm again.')
   await see(solo, '0 of 4 ready')
@@ -341,6 +494,7 @@ try {
   assert.equal(await solo.locator('[data-recipient],.christmas-morning').count(), 0)
   await click(solo, 'Back to departures')
   await see(solo, 'Guest · Closed early')
+  for (const kind of ['host', 'protected', 'external', 'impossible']) await holdScenario(kind)
   assert.deepEqual(errors, [])
   console.log('Five isolated players, repair, delivery and close passed')
 } finally {

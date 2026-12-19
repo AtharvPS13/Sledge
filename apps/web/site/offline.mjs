@@ -13,7 +13,7 @@ import { initial } from '../../../packages/verification/vectors.ts'
 const files = new Map()
 for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
-for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'morning.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'morning.svg', 'signal.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
@@ -1081,6 +1081,57 @@ async function parcelJourney(players, issued) {
   assert.equal(count('received'), 4)
 }
 
+async function recoveryJourney() {
+  const room = { ...checking.room, phase: 'pending', activeVersion: null, can: ['leave','report'] }
+  const writes = []
+  const p = await session(9, async (url, reply, req) => {
+    if (url.pathname === '/v1/me/rooms') await reply({ data: [room], nextCursor: null })
+    else if (url.pathname.endsWith('/me/leave')) {
+      writes.push(req.postDataJSON())
+      await reply({})
+    } else {
+      assert.equal(req.method(), 'GET')
+      assert.match(url.pathname, /\/rooms\/r_snow(\/status)?$/)
+      await reply({ data: room, activeVersion: room.activeVersion, revision: room.revision, serverTime: room.joinBy })
+    }
+    return true
+  }, undefined, false)
+  await p.getByText(room.title, { exact: true }).click()
+  await see(p, 'Waiting for the draw')
+  await see(p, 'Please wait before buying or sending a gift.')
+  assert.equal(await p.locator('.gift-ticket').count(), 0)
+  Object.assign(room, { phase: 'repairing', revision: room.revision + 1, activeVersion: 1 })
+  await click(p, 'Refresh')
+  await see(p, 'Checking the draw')
+  await p.locator('.rail-signal').evaluate(async node => {
+    const art = new Image()
+    art.src = getComputedStyle(node).backgroundImage.slice(5, -2)
+    await art.decode()
+  })
+  await evidence(p, 'repairing')
+  assert.equal(await p.getByRole('button', { name: /Open my letter|Mark sent|Reserve gift/ }).count(), 0)
+  await click(p, 'Leave room')
+  await p.getByLabel('Yes, I have').check()
+  await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.hidden
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await p.getByRole('dialog').waitFor({ state: 'detached' })
+  await click(p, 'Leave room')
+  assert.equal(await p.getByRole('dialog').locator(':checked').count(), 0)
+  await p.getByLabel('No, I haven’t').check()
+  await click(p, 'Confirm withdrawal')
+  await see(p, 'We couldn’t confirm your withdrawal')
+  assert.deepEqual(writes, [{ confirm: true, untrackedPurchase: false }])
+  assert.doesNotMatch(await p.locator('main').innerText(), /You left the room|Snow Day Readers|Open my letter|Maple Leaf/)
+  await evidence(p, 'withdrawal-uncertain')
+  await click(p, 'Back to departures')
+  await see(p, 'Guest · Draw under review')
+  await p.context().close()
+}
+
 async function stationLayout(p) {
   const original = p.viewportSize()
   for (const width of [320, 390, 768, 1440]) {
@@ -1103,6 +1154,7 @@ async function stationLayout(p) {
 }
 try {
   await legacyClosure()
+  await recoveryJourney()
   await receiptJourney()
   await verifiedTicket()
   await accountJourney()

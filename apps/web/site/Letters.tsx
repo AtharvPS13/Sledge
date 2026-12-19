@@ -166,8 +166,13 @@ export function LetterRoom({ room, view, host, children }: {
         <p>Send by <time dateTime={r.sendBy}>{departure.format(new Date(r.sendBy))} IST</time></p>
         {view.failedAction === 'close' && <p role="alert">This exchange is still open. Review the latest details before closing it.</p>}
         {view.failedAction === 'received' && <p role="alert">We couldn’t verify the delivery update. Check your incoming gift before confirming again.</p>}
-        {r.self.notice?.type === 'CHECK_AGAIN' && <p role="status">Your assignment changed. Check your new letter before buying.</p>}
-        {r.self.notice?.type === 'UNCHANGED' && <p role="status">Your recipient stayed the same after the repair.</p>}
+        {r.self.notice && r.self.notice.version === r.activeVersion &&
+          (r.self.notice.type === 'CHECK_AGAIN' || r.self.notice.type === 'UNCHANGED') &&
+          <div className="repair-notice" role="status">
+            <strong>{r.self.notice.type === 'CHECK_AGAIN' ? 'Your recipient changed' : 'Your recipient stayed the same'}</strong>
+            <p>{r.self.notice.type === 'CHECK_AGAIN' ? 'Set aside the old letter.' : 'Any existing reservation stays protected.'}
+              {' '}Review and confirm this draw before shopping or sending a gift.</p>
+          </div>}
         {organiser ? <p className="no-letter">Draw complete. Only players can open letters.</p> :
           <Ticket view={view} room={room}/>}
         <p className="letter-mode">{r.mode === 'server-only' ?

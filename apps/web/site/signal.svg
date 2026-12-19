@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="692" height="800" viewBox="0 0 346 400">
+  <title>Signal keeper at the mountain pass</title>
+  <defs>
+    <clipPath id="arch"><path d="M22 314V169a151 151 0 0 1 302 0v145Z"/></clipPath>
+    <g id="pine">
+      <path fill="#0c3640" d="M0-115-22-63l10-5-15 39 10-6-19 35h72L16-36l12 6-16-38 10 6Z"/>
+      <path fill="#bddbd2" d="m0-115-16 40 13-11 7 3-1-10 8 8Zm-12 47-8 22L1-58l-11 2 7-17Zm-5 33-11 24 18-17 9 2-2-8Z"/>
+    </g>
+    <path id="star" d="M0-8Q1 0 6 0 1 1 0 8-1 1-6 0-1-1 0-8" fill="#ffe19a"/>
+  </defs>
+  <g id="mountain-pass" clip-path="url(#arch)">
+    <path fill="#275764" d="M15 0h329v337H15z"/>
+    <circle cx="228" cy="128" r="85" fill="#3b6972"/>
+    <circle cx="228" cy="128" r="55" fill="#ffdb92"/>
+    <path fill="#729696" d="M0 264 78 137l42 22 50-36 33 20 54-58 91 96v164H0Z"/>
+    <path fill="#fff2d8" d="m118 168 52-45 33 20 54-58 91 96-82-62 4 14-20-12-11 19-12-1-28 19-22-18-8 12-7-9Z"/>
+    <path fill="#316161" d="M0 238q43-44 98-26l107-38 29 13 112-40v162H0Z"/>
+    <use href="#pine" transform="translate(247 264) scale(.73)"/>
+    <use href="#pine" transform="translate(307 278) scale(1.1)"/>
+    <use href="#pine" transform="translate(38 298) scale(1.35)"/>
+    <path fill="#c0dcd1" d="M6 274q55-24 133-7 81-32 200 1v82H0Z"/>
+    <use href="#star" x="118" y="63"/><use href="#star" x="176" y="125"/>
+    <use href="#star" x="297" y="137"/><use href="#star" x="52" y="120"/>
+    <path d="M34 141h3m44-43h3m86-57h3m-6 143h3m53-113h3m48 16h3m-8 78h3M48 227h3m214-14h3" stroke="#fff2d8" stroke-width="3"/>
+  </g>
+  <path fill="#fff1d3" d="M10 294q70-38 176-7 88-33 149 0v58q-145 60-325 0Z"/>
+  <ellipse cx="167" cy="334" rx="136" ry="18" fill="#93b4aa"/>
+  <g id="semaphore">
+    <path fill="#1a3036" d="M70 321v-30l16-10V72q16-39 32 0v211l12 9v29Z"/>
+    <path fill="#bd6c39" d="M93 266V76h17v190Z"/>
+    <path fill="#f6be66" d="M93 266V76h6v190Z"/>
+    <path fill="none" stroke="#d18c51" stroke-width="5" d="M58 296V113h25v172m-25-148h24m-24 23h24m-24 23h24m-24 23h24m-24 23h24m-24 23h24m-24 23h24"/>
+    <path d="M100 84h157l11 16-11 16H100Z" fill="#9a3123" stroke="#142f39" stroke-width="5"/>
+    <path fill="#df4d2e" d="M126 88h129l7 10H126Z"/>
+    <path fill="#fff2d8" d="M214 87h19v26h-19Z"/>
+    <path fill="#fff2d8" d="M83 85q4-16 24-14l41 2 15 4 63-2 27 4 7 6Z"/>
+    <circle cx="102" cy="101" r="24" fill="#103137" stroke="#e6a456" stroke-width="4"/>
+    <circle cx="102" cy="101" r="15" fill="#d84d2c"/>
+    <circle cx="98" cy="97" r="7" fill="#ffa963"/>
+    <path stroke="#e9a95a" stroke-width="5" d="M89 145h26m-26 7h26M89 262h26m-26 6h26"/>
+    <path d="M58 321q23-24 44-12 30-10 49 12Z" fill="#d0dfcf"/>
+  </g>
+  <g id="keeper">
+    <path d="M162 314q-34 5-22 24h45l7-24m11 2 1 24h40q11-14-16-21Z" fill="#332632"/>
+    <path fill="#b94326" d="M163 229q-18 28-19 89 52 16 100 0-1-57-20-89Z"/>
+    <path fill="#8f3326" d="M221 232q-2 59-30 94 25-1 53-8-1-57-23-86Z"/>
+    <path d="M146 297q45 13 96 0" fill="none" stroke="#382c2a" stroke-width="11"/>
+    <path d="M171 295h20v13h-20Z" fill="none" stroke="#febd5b" stroke-width="4"/>
+    <path fill="#f5dca9" d="M146 213q8 66 41 76l1-10 11 10q29-17 38-76Z"/>
+    <path fill="#fff4d8" d="M146 213q8 66 41 76l-1-17 9 8q15-11 28-67Z"/>
+    <path fill="#c67647" d="M141 215c2-46 84-56 91-7l-5 28-41-11-34 9Z"/>
+    <path d="M137 214q5-23 35-64 18-28 70-21-38 22-16 76Z" fill="#ba4027"/>
+    <path d="M137 214q5-23 35-64 18-28 70-21-36 8-60 37l-14 44Z" fill="#dc552b"/>
+    <path fill="#14403c" d="M223 150q-18 43 44 40-19-15-25-61Z"/>
+    <circle cx="267" cy="191" r="12" fill="#fff2d8"/>
+    <path fill="#ffd186" d="M133 203q41-24 100-4l5 18q-45-19-104 4Z"/>
+    <path d="M140 207q39-20 89-4" fill="none" stroke="#864722" stroke-width="3" stroke-dasharray="3 6"/>
+    <path fill="#f69c60" d="M158 216q17-13 35-4 13 12-3 23-22 10-33-3t1-16Z"/>
+    <path fill="#fff4db" d="M162 231q-12-7-25 8 8 9 30 2l8-7q16 21 36 3-13-7-18-18-5 16-31 12Z"/>
+    <path fill="#842e23" d="M231 242q24 2 18 34-13 19-30 3l-6-17Z"/>
+    <path fill="#2c6053" d="M221 257q23 5 14 24-11 12-23 1-3-8 2-13l-5-3q-1-11 12-9Z"/>
+    <path fill="#26645a" d="M149 252q-26-7-31 10-1 14 21 17l15-10Z"/>
+    <g id="brass-spanner" transform="rotate(-25 233 267)">
+      <path fill="#cea158" d="M229 246q-19-14-4-30l4 15h11l4-15q13 21-5 30v61q-6 11-10 0Z"/>
+      <path d="M234 246v55" stroke="#ffdd87" stroke-width="3"/>
+      <circle cx="234" cy="305" r="2" fill="#845532"/>
+    </g>
+    <path d="M222 265q9-7 13 1l-4 12q-13 5-16-8Z" fill="#367e6b"/>
+  </g>
+  <g id="keeper-lamp">
+    <path d="M115 287v-10q8-20 18 0v10" stroke="#523425" fill="none" stroke-width="4"/>
+    <path fill="#af5629" d="M101 290h47l-14-11h-18ZM108 291h33l-4 30h-25Zm-3 36v-7h38v7Z"/>
+    <path fill="#ffd16d" d="M113 293h23l-3 24h-17Z"/>
+    <path d="M124 316q-8-5 0-16 8 10 0 16Z" fill="#fffbe5"/>
+  </g>
+  <path d="M109 384h46m36 0h46" stroke="#dcad65" stroke-width="2"/>
+  <use href="#star" x="173" y="384"/>
+</svg>
