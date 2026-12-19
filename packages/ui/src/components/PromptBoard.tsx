@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Button } from './Button';
-import { AudienceHint, CheckboxField } from './Fields';
-import { Notice } from './Notice';
-import { Body, Heading, Secondary } from './Typography';
+import { Button } from './Button.tsx';
+import { AudienceHint, CheckboxField } from './Fields.tsx';
+import { Notice } from './Notice.tsx';
+import { Body, Heading, Secondary } from './Typography.tsx';
 import {
   toFinitePromptCount,
   toFinitePromptSkeletonCount,
@@ -12,7 +12,7 @@ import {
   type PromptChoice,
   type PromptComposerState,
   type PromptConsentState,
-} from '../contracts/localPrompt';
+} from '../contracts/localPrompt.ts';
 
 export interface PromptBoardProps {
   /** Viewer's room-scoped synthetic alias; never public identity. */
