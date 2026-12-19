@@ -517,6 +517,12 @@ function renderer(canvas) {
     box(x, h + 0.64, z, w * 2 + 2, 0.26, 2.15, snow)
     for (let i = -3; i <= 3; i++) box(x + (i * w) / 3, h + 0.36, z - 0.96, 0.22, 0.23, 0.15, gold, 1)
   }
+  // Keep the near pier outside the lane. Each arch can leave the roof
+  // camera's sight line independently of the trees and rails behind it.
+  const arches = [210, 234].map((z) => {
+    arch(-2.8, z, 3.45, 5)
+    return [z, upload()]
+  })
   const chunks = []
   for (let start = -12; start < 500; start += 12) {
     for (let d = start; d < start + 12; d += 2) {
@@ -581,7 +587,6 @@ function renderer(canvas) {
       if (d < 7 || d > 397 || (d > 278 && d < 382 && j < 3)) lodge(x, d, 0.72 + roll() * 0.73)
       else if (d < 158 || d > 265 || j === 0) tree(x, d, 2.4 + roll() * 5.7)
     }
-    if (start === 204 || start === 228) arch(-2, start + 6, 3.92, 5)
     if (start === 264) arch(rail(268), 268, 2.15, 4.85)
     // Keep each piece in its own visibility interval, including the far portal.
     if (start >= 264 && start < 300) {
@@ -881,7 +886,7 @@ function renderer(canvas) {
       gl.uniform4f(u.windowView, 0, 0, 0, 0)
       gl.uniform4f(
         u.cam,
-        menu ? 0 : x * 0.79,
+        menu ? 0 : x * mix(0.79, 1, clamp(y - 3)),
         menu ? (width < 290 ? 1.37 : height < 535 ? 1.68 : 2.08) : 4.56 - 0.53 * zoom + pitch,
         d,
         menu ? 5.48 : 6.65 + zoom * 1.28,
@@ -905,6 +910,9 @@ function renderer(canvas) {
     gl.uniform1f(u.layer, 0)
     gl.disable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
+    for (const [z, drawArch] of arches) {
+      if (z < d + 64 && z > d - (y >= 3 ? 0 : 8)) drawArch()
+    }
     for (const [z, road, trees] of chunks)
       if (z + 12 > d - (replay ? 42 : 8) && z < d + (quality < 0.75 ? 44 : 64)) {
         road()
