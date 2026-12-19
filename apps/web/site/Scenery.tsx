@@ -11,85 +11,110 @@ export function lookAhead(surface: HTMLElement) {
   surface.style.removeProperty('--look-y')
 }
 
-// A small patch of snow over bare scenery. No document-level pointer listener or full-screen redraw.
+// Use the print's 1600 × 1000 coordinates so the flakes land on the gable at every crop.
 export function Snow() {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const layer = canvas.current!
-    const surface = layer.parentElement!
+    const station = layer.closest<HTMLElement>('.station-scene')
+    const surface = station ?? layer.parentElement!
+    const elf = surface.querySelector('.platform .gaze')
     const enabled = matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none)')
     const context = layer.getContext('2d')
     if (!context) return
     const ctx = context
-    const flakes = Array.from({ length: 32 }, (_, i) => ({
-      angle: i * 2.4, distance: 12 + (i * 31) % 85, size: 1 + i % 4 * .45,
+    ctx.setTransform(layer.width / 1600, 0, 0, layer.height / 1000, 0, 0)
+    ctx.fillStyle = '#fffaf0'
+    const flakes = Array.from({ length: 180 }, (_, i) => ({
+      x: Math.random() * 1600, y: Math.random() * 1000, vx: 0, vy: 0,
+      size: 1.4 + i % 5 * .52, phase: i * 2.4, rest: 0,
     }))
-    let x = 0, y = 0, tailX = 0, tailY = 0, frame = 0, lastMove = 0, lastFrame = 0, slow = 0
-    function clear() {
-      cancelAnimationFrame(frame)
+    let frame = 0, last = 0, slow = 0
+    function release() {
       lookAhead(surface)
+    }
+    function stop() {
+      cancelAnimationFrame(frame)
       layer.hidden = true
-      layer.style.transform = ''
-      x = y = tailX = tailY = frame = lastMove = lastFrame = 0
+      frame = last = 0
+      release()
     }
     function paint(now: number) {
-      const age = Math.max(0, now - lastMove)
-      if (lastFrame) slow = now - lastFrame > 55 ? slow + 1 : 0
-      if (age > 850 || slow >= 4) return clear()
-      lastFrame = now
-      tailX += (x - tailX) * .24
-      tailY += (y - tailY) * .24
-      const dx = tailX - x, dy = tailY - y
-      const stretch = Math.min(1, 46 / (Math.hypot(dx, dy) || 1))
-      layer.style.transform = `translate3d(${x - 132}px,${y - 132}px,0)`
-      layer.hidden = false
-      ctx.clearRect(0, 0, 264, 264)
-      ctx.globalAlpha = Math.min(1, (850 - age) / 520)
-      // The warm glint stretches behind the native pointer and settles back into a single drop.
-      ctx.fillStyle = '#ffdb8c65'
-      ctx.beginPath()
-      ctx.ellipse(132 + dx * stretch / 2, 132 + dy * stretch / 2,
-        8 + Math.min(Math.hypot(dx, dy) / 2, 23), 6, Math.atan2(dy, dx), 0, Math.PI * 2)
-      ctx.fill()
-      ctx.fillStyle = '#fff4d9'
-      for (const flake of flakes) {
-        const angle = flake.angle + now / 2100
-        const radius = flake.distance + age / 40
+      frame = requestAnimationFrame(paint)
+      if (now - last < 32) return
+      slow = last && now - last > 85 ? slow + 1 : 0
+      if (slow >= 4) return stop()
+      const dt = Math.min(.06, (now - last) / 1000)
+      last = now
+      ctx.clearRect(0, 0, 1600, 1000)
+      for (const f of flakes) {
+        if (f.rest && now >= f.rest) {
+          f.y = -5
+          f.rest = 0
+        }
+        if (!f.rest) {
+          f.x += (Math.sin(now / 1450 + f.phase) * 16 + 8 + f.vx) * dt
+          const before = f.y
+          f.y += (f.size * 17 + f.vy) * dt
+          f.vx *= 1 - 4 * dt
+          f.vy *= 1 - 4 * dt
+          const slope = Math.abs(f.x - 1174)
+          const roof = 315 + slope * 1.045
+          if (station && slope < 199 && before < roof && f.y >= roof) {
+            f.y = roof
+            f.rest = now + 3500
+          }
+          if (f.y > 1005) f.y = -5
+          if (f.x > 1605) f.x = -5
+          if (f.x < -5) f.x = 1605
+        }
+        ctx.globalAlpha = f.size * .24 * (f.rest ? Math.min(1, (f.rest - now) / 850) : 1)
         ctx.beginPath()
-        ctx.arc(132 + Math.cos(angle) * radius + dx * stretch * .23,
-          120 + Math.sin(angle) * radius + age / 38, flake.size, 0, Math.PI * 2)
+        ctx.arc(f.x, f.y, f.size, 0, Math.PI * 2)
         ctx.fill()
       }
-      frame = requestAnimationFrame(paint)
     }
-    const elf = surface.querySelector('.platform .gaze')
+    function start() {
+      if (!enabled.matches || document.hidden) return stop()
+      if (!frame && slow < 4) {
+        layer.hidden = false
+        frame = requestAnimationFrame(paint)
+      }
+    }
     function drift(e: PointerEvent) {
-      if (slow >= 4 || !enabled.matches || e.pointerType !== 'mouse' || e.target !== surface ||
-          e.buttons || document.hidden || document.querySelector('dialog[open]')) return clear()
+      if (!frame || e.pointerType !== 'mouse' || e.target !== surface ||
+          e.buttons || document.querySelector('dialog[open]')) return release()
+      const bounds = layer.getBoundingClientRect()
+      const x = (e.clientX - bounds.left) * 1600 / bounds.width
+      const y = (e.clientY - bounds.top) * 1000 / bounds.height
       if (elf) {
         const face = elf.getBoundingClientRect()
         lookAt(surface, e.clientX - face.x - face.width / 2, e.clientY - face.y - face.height / 2)
       }
-      x = e.offsetX
-      y = e.offsetY
-      lastMove = performance.now()
-      if (!frame) {
-        tailX = x
-        tailY = y
-        frame = requestAnimationFrame(paint)
+      // Push only nearby flakes. They keep their momentum as they fall back into the wind.
+      for (const f of flakes) {
+        const dx = f.x - x, dy = f.y - y
+        const distance = Math.hypot(dx, dy)
+        if (distance >= 145) continue
+        const gust = (1 - distance / 145) * 430
+        f.rest = 0
+        f.vx = gust * dx / (distance || 1)
+        f.vy = gust * (dy / (distance || 1) - .55)
       }
     }
     const events = new AbortController()
     const options = { signal: events.signal, passive: true }
     surface.addEventListener('pointermove', drift, options)
-    for (const event of ['pointerleave', 'pointerdown', 'pointercancel']) surface.addEventListener(event, clear, options)
-    window.addEventListener('blur', clear, options)
-    window.addEventListener('scroll', clear, options)
-    document.addEventListener('visibilitychange', clear, options)
-    enabled.addEventListener('change', clear, options)
-    return () => { events.abort(); clear() }
+    for (const event of ['pointerleave', 'pointerdown', 'pointercancel']) surface.addEventListener(event, release, options)
+    window.addEventListener('scroll', release, options)
+    window.addEventListener('blur', stop, options)
+    window.addEventListener('focus', start, options)
+    document.addEventListener('visibilitychange', start, options)
+    enabled.addEventListener('change', start, options)
+    start()
+    return () => { events.abort(); stop() }
   }, [])
-  return <canvas ref={canvas} width="264" height="264" className="snow" aria-hidden="true" hidden/>
+  return <canvas ref={canvas} width="960" height="600" className="snow" aria-hidden="true" hidden/>
 }
 
 function StationClock() {
@@ -147,14 +172,14 @@ export function StationScene({ effects, toggle }: { effects: boolean; toggle: ()
   return <div className="station-scene">
     <div className="station-print">
       <Platform/>
+      {effects && <Snow/>}
       <StationClock/>
     </div>
-    {effects && <Snow/>}
     <button type="button" className="snow-switch" aria-label="Snow effects" aria-pressed={effects} onClick={toggle}>
-      <svg viewBox="-12 -12 24 24" aria-hidden="true" stroke="currentColor" strokeWidth="1.6" fill="none">
+      <svg viewBox="-13 -13 26 26" aria-hidden="true" stroke="currentColor" strokeWidth="1.6" fill="none">
         {[0,60,120].map(a => <path key={a} d="M0-12v24M-4-9l4 4 4-4M-4 9l4-4 4 4" transform={`rotate(${a})`}/>)}
+        {!effects && <path d="M-10-10 10 10" strokeWidth="2.5" strokeLinecap="round"/>}
       </svg>
-      Snow {effects ? 'on' : 'off'}
     </button>
   </div>
 }
