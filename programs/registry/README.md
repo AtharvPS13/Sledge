@@ -42,3 +42,26 @@ snapshot, then executes both possible orders of writes to the shared writable
 account. Exactly one succeeds per order. This tests the program's behavior under
 serialized writes, without relying on network timing. The validator also simulates
 initialization through finalization and rejects an additional advance.
+
+## Independent local reader
+
+`reader.mjs` exports `checkRegistryReceipt(rpc, checkpoint, receipt)`. Use a trusted
+Solana Kit RPC adapter. The tests supply only a synthetic transport. The reader
+pins this prototype's program and publisher and derives every address itself.
+
+- Supply an independent checkpoint with `handle` (16-byte lowercase hex), `head`
+  (address), `version`, `root` (32-byte lowercase hex) and `minContextSlot` (bigint).
+  Never let the receipt choose these values or the RPC.
+- Supply the receipt's `record` address, `version` and `root`. Require
+  `result.current === true` for a current claim. A valid earlier receipt returns
+  `current: false`. Invalid, inconsistent or unavailable evidence throws.
+- One finalized request reads the head and the complete ordered history at the
+  same slot. This prototype rejects more than 99 revisions so all accounts fit
+  in one snapshot. It never falls back to a lower commitment or partial history.
+
+`final` reports the program's terminal status. It is separate from RPC commitment.
+The result depends on the checkpoint and RPC provider. It cannot prove the
+provider is honest or the draw was fair. No running app imports the reader.
+
+After the isolated install, run `node --test tests/reader.test.mjs` from this
+directory for the reader alone. The regular registry command includes these tests.
