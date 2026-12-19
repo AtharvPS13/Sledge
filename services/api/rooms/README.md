@@ -1,5 +1,20 @@
 # B2 room transaction boundary
 
+## B12 · Preset prompts in the disposable postcard pilot
+
+Only the synthetic local pilot configures `/v1/postcards`. Keep the hosted handler off. No real admission, personal data, live moderation, deployment or retention policy is authorised. A configured test reviewer list does not establish live duty coverage.
+
+Use the existing authenticated POST envelope with `id`, current `revision` and the following exact fields. Refresh the directory on stale revisions. Seat approval alone never opts someone in.
+
+| Action in `type` | Additional fields | Result |
+| --- | --- | --- |
+| `promptConsent` | `policyVersion: 1`, `accepted: true` or `false` | An approved, eligible seat opts in separately. Withdrawing removes its answers from display even after a later opt-in. |
+| `prompt` | `promptId: "BooksOrCocoa"`, `choice: "Books"` or `"Cocoa"` | One response per 60 seconds, at most three per member per room including withdrawn posts. A cooldown returns 429. No free text. |
+| `hidePrompt` | `contentId` | Replace the answer for this viewer with just the ID and `hidden: true`. Keep this ID for reporting. |
+| `reportPrompt` | `contentId`, `category` from `Harassment`, `Privacy`, `Other` | One private case per reporter per answer. Assigned reviewers see preset evidence without reporter identity. A report alone does not suspend anyone. |
+
+Before the draw, opted-in participants get a `prompts` array of content IDs, prompt IDs, choices and room aliases or hidden placeholders. No array means the board is unavailable. Missing independent reviewers or a hold pauses the board. A personal block suppresses both directions. Hide before blocking to preserve the reporting placeholder. The existing review and independent appeal commands handle cases. No prompts influence matching. Evidence stays in the disposable room row under the existing expiry.
+
 Node 24 from the repo root:
 
 ```sh
