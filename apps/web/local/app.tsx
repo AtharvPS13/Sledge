@@ -4,6 +4,7 @@ import { privateScreens } from '../site/private.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
 import { useState } from 'react'
 import { Departures, StationShell } from '../site/Station.tsx'
+import { Dropdown } from '../site/Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import './style.css'
 import '../site/station.css'
@@ -129,22 +130,10 @@ function Invitations() {
   return (
     <section className="invitation-desk">
       <h2>Invite your friends</h2>
-      <label>
-        Invite a friend
-        <select
-          value={index}
-          onChange={(e) => {
-            choose(names[+e.target.value])
-            pendingLink = undefined
-          }}
-        >
-          {available.map((n) => (
-            <option key={n} value={names.indexOf(n)}>
-              {n}
-            </option>
-          ))}
-        </select>
-      </label>
+      <Dropdown label="Invite a friend" value={friend} options={available} onChange={name => {
+        pendingLink = undefined
+        choose(name)
+      }}/>
       <Button
         onClick={async () => {
           pendingLink = undefined
@@ -225,14 +214,8 @@ function App() {
   return (
     <StationShell routes={routes} current={current} busy={busy || !!entry.retryPending}
       account={
-        <label>
-          Playing as{' '}
-          <select value={profile} onChange={(e) => location.assign(path(e.target.value))}>
-            {names.map((n, i) => (
-              <option key={n} value={i}>{n}</option>
-            ))}
-          </select>
-        </label>
+        <Dropdown label="Playing as" value={profile} options={Object.entries(names)}
+          onChange={player => location.assign(path(player))} disabled={busy || entry.retryPending}/>
       }
     >
       {current === 'home' ? (

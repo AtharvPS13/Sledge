@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type Reac
 import { inviteAlias, type CreateRoomTerms, type InviteOffer } from '../../../packages/contracts/index.ts'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 import type { createEntryController, EntryView } from '../entry.ts'
+import { Dropdown } from './Dropdown.tsx'
 
 type Desk = ReturnType<typeof createEntryController>
 const modes = { bought: 'Purchased', handmade: 'Handmade', digital: 'Digital', either: 'Flexible' }
@@ -175,10 +176,11 @@ export function Create({ desk, follow, template, dirty }: {
     })
   }
   const invalid = (field: string) => error?.field === field ? { 'aria-invalid': true, 'aria-describedby': 'booking-error' } : {}
+  function change() { edit(true); dirty?.(); explain(undefined) }
   return (
     <Booking heading={terms ? 'Review your exchange' : 'Start a gift exchange'}
       caption="A private carriage for 4–12 friends. You choose who gets an invitation.">
-      <form hidden={!!terms} noValidate onSubmit={check} onChange={() => { edit(true); dirty?.(); explain(undefined) }}>
+      <form hidden={!!terms} noValidate onSubmit={check} onChange={change}>
         <label>Room name
           <input ref={title} name="title" autoComplete="off" required maxLength={60}
             defaultValue={template?.title ?? 'Winter gift club'} {...invalid('title')}/>
@@ -188,11 +190,8 @@ export function Create({ desk, follow, template, dirty }: {
             <input name="budget" type="number" inputMode="numeric" min="0" max="100000" required
               aria-describedby="budget-info" defaultValue={template?.sampleTerms.budgetInr ?? 700} {...invalid('budget')}/>
           </label>
-          <label>Gift type
-            <select name="mode" defaultValue={template?.sampleTerms.giftMode}>
-              {Object.entries(modes).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-            </select>
-          </label>
+          <Dropdown label="Gift type" name="mode" defaultValue={template?.sampleTerms.giftMode}
+            options={Object.entries(modes)} onChange={change}/>
         </div>
         <p id="budget-info">Per person, including shipping. Choose ₹0 for a no-spend exchange.</p>
         <fieldset>

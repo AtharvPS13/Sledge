@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { start } from './server.ts'
 import { names } from './shared.ts'
+import { choose } from '../site/evidence.mjs'
 
 const server = await start(0)
 const base = 'http://127.0.0.1:' + server.address().port
@@ -42,6 +43,22 @@ try {
   await host.goto(base)
   await see(host, 'Departures')
   await see(host, 'No exchanges yet')
+  const playersMenu = host.getByRole('combobox', { name: 'Playing as' })
+  const url = host.url()
+  await host.setViewportSize({ width: 375, height: 420 })
+  await host.evaluate(() => { document.documentElement.style.zoom = '200%' })
+  await playersMenu.press('Enter')
+  await host.keyboard.press('End')
+  await host.getByRole('option', { name: names.at(-1) }).waitFor()
+  assert.ok(await host.getByRole('listbox').evaluate(el => {
+    const box = el.getBoundingClientRect(), last = el.lastElementChild.getBoundingClientRect()
+    return box.x >= 0 && box.y >= 0 && box.right <= innerWidth && box.bottom <= innerHeight &&
+      box.height > 64 && last.bottom <= box.bottom + 1
+  }))
+  await host.keyboard.press('Escape')
+  assert.equal(host.url(), url)
+  assert.equal(await playersMenu.textContent(), 'Host')
+  await host.evaluate(() => { document.documentElement.style.zoom = '' })
   await host.setViewportSize({ width: 320, height: 720 })
   assert.ok(await host.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   assert.deepEqual(await host.getByRole('navigation').getByRole('link').allTextContents(),
@@ -62,7 +79,7 @@ try {
   await click(host, 'Create room')
   await see(host, '1 player')
   for (const [i, guest] of guests.entries()) {
-    await host.getByLabel('Invite a friend').selectOption(String(i + 1))
+    await choose(host, 'Invite a friend', names[i + 1])
     await click(host, 'Create invitation')
     await click(host, 'Copy invitation')
     const link = await host.evaluate(() => navigator.clipboard.readText())
@@ -120,16 +137,16 @@ try {
   // A single person can also walk through the exchange without a clipboard or extra tabs.
   const solo = guests[0]
   const play = async (index) => {
-    await solo.getByLabel('Playing as').selectOption(String(index))
+    await choose(solo, 'Playing as', names[index])
     await solo.waitForURL('**/play/' + index + '/rooms/*')
     await see(solo, 'Winter gift club')
   }
   await solo.goto(base)
   await see(solo, 'Winter club')
-  await solo.getByLabel('Playing as').selectOption('7')
+  await choose(solo, 'Playing as', names[7])
   await see(solo, 'No exchanges yet')
   assert.equal(await solo.getByText('Winter club').count(), 0)
-  await solo.getByLabel('Playing as').selectOption('0')
+  await choose(solo, 'Playing as', names[0])
   await solo.getByRole('link', { name: 'Create', exact: true }).click()
   await click(solo, 'Review terms')
   await click(solo, 'Create room')

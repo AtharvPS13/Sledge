@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { chromium } from 'playwright'
 import { start } from './server.ts'
-import { evidence } from '../site/evidence.mjs'
+import { choose, evidence } from '../site/evidence.mjs'
 const server = await start(0)
 const base = 'http://127.0.0.1:' + server.address().port
 const browser = await chromium.launch()
@@ -42,9 +42,9 @@ try {
   assert.equal((await api(1, { type: 'unlist', id: card.id, revision: card.revision })).status, 403)
   assert.equal((await api(0, { type: 'list', theme: 'Books', title: 'private', budget: 100 })).status, 400)
   const guest = await player(1)
-  await guest.getByLabel('Interest').selectOption('Indie')
+  await choose(guest, 'Interest', 'Indie')
   await see(guest, 'No rooms found')
-  await guest.getByLabel('Interest').selectOption('Books')
+  await choose(guest, 'Interest', 'Books')
   await click(guest, 'The Midnight Readers')
   await guest.reload()
   await see(guest, '₹0 · In-app postcards only')
@@ -100,13 +100,24 @@ try {
   await guest.reload()
   await guest.getByText('Safety and help', { exact: true }).click()
   const alias = (await current(2)).alias
-  await guest.getByLabel('Room alias to report').selectOption(alias)
+  await choose(guest, 'Room alias to report', alias)
+  await choose(guest, 'Category', 'Privacy')
   await click(guest, 'Hide and block')
   await see(guest, 'Hidden')
   await click(guest, 'Report privately')
   await see(guest, 'Report recorded')
   const [incident] = (await current(13)).cases
   assert.equal(incident.alias, alias)
+  assert.equal(incident.category, 'Privacy')
+  const steward = await player(13)
+  await click(steward, 'The Midnight Readers')
+  await click(steward, 'Record decision')
+  assert.ok(await steward.getByRole('combobox', { name: 'Reason' }).evaluate(el =>
+    el.matches(':focus') && el.getAttribute('aria-invalid') === 'true'))
+  await choose(steward, 'Decision', 'Suspend')
+  await choose(steward, 'Reason', 'Safety')
+  assert.deepEqual(await steward.getByRole('button', { name: 'Record decision' })
+    .evaluate(el => Object.fromEntries(new FormData(el.form))), { action: 'Suspend', reason: 'Safety' })
   assert.equal((await current(0)).cases, undefined)
   assert.ok(!JSON.stringify(incident).includes(pending))
   const decision = { caseId: incident.id, action: 'Suspend', reason: 'Safety' }

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Dropdown } from './Dropdown.tsx'
 import { publicThemeExamples } from '../../../packages/ui/src/contracts/themeExamples.ts'
 import { filterThemePreviews, type FestivalThemeFilter, type ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
@@ -73,12 +74,8 @@ export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void 
         <label>Find a theme
           <input type="search" name="theme" autoComplete="off" value={query} onChange={e => search(e.target.value)}/>
         </label>
-        <label>Interest
-          <select value={category} onChange={e => filter(e.target.value as FestivalThemeFilter)}>
-            <option value="all">All themes</option><option value="books">Books</option>
-            <option value="indie">Indie</option><option value="handmade">Handmade</option>
-          </select>
-        </label>
+        <Dropdown label="Interest" value={category} onChange={value => filter(value as FestivalThemeFilter)}
+          options={[['all', 'All themes'], ['books', 'Books'], ['indie', 'Indie'], ['handmade', 'Handmade']]}/>
         <button onClick={() => { filter('all'); search('') }}>Reset filters</button>
       </div>
       {!results.length && <p role="status">No matching themes</p>}

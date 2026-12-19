@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict'
 import AxeBuilder from '@axe-core/playwright'
 
+export async function choose(page, label, option) {
+  await page.getByRole('combobox', { name: label, exact: true }).click()
+  await page.getByRole('option', { name: option, exact: true }).click()
+}
+
 // Only use on synthetic browser rehearsals with the release build or loopback pilot.
 export async function evidence(page, name) {
   const original = page.viewportSize()

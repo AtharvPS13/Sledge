@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { StationShell } from '../site/Station.tsx'
 import { Poster } from '../site/Discover.tsx'
+import { Dropdown } from '../site/Dropdown.tsx'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import { pilotNames as names } from './shared.ts'
 import { names as players } from './shared.ts'
@@ -105,14 +106,7 @@ function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
               act('ready', { preference: f.get('preference'), avoid: f.getAll('avoid') })
             }}
           >
-            <label>
-              Preferred illustration
-              <select name="preference" defaultValue={r.preference}>
-                {motifs.map((m) => (
-                  <option key={m}>{m}</option>
-                ))}
-              </select>
-            </label>
+            <Dropdown label="Preferred illustration" name="preference" defaultValue={r.preference} options={motifs}/>
             <details>
               <summary>Private exclusions</summary>
               {r.peers?.map((a) => (
@@ -145,22 +139,9 @@ function Play({ r, update }: { r: Card; update: (body?: object) => void }) {
             <section>
               <h2>For {r.recipient}</h2>
               <p>Preferred illustration · {r.style}</p>
-              <label>
-                Illustration
-                <select value={art} onChange={(e) => setArt(e.target.value)}>
-                  {motifs.map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Greeting
-                <select value={greeting} onChange={(e) => setGreeting(e.target.value)}>
-                  {['Warm wishes', 'Happy holidays', 'Sending cheer'].map((m) => (
-                    <option key={m}>{m}</option>
-                  ))}
-                </select>
-              </label>
+              <Dropdown label="Illustration" value={art} onChange={setArt} options={motifs}/>
+              <Dropdown label="Greeting" value={greeting} onChange={setGreeting}
+                options={['Warm wishes', 'Happy holidays', 'Sending cheer']}/>
               <Postcard art={art} greeting={greeting} />
               <Button onClick={() => act('send', { art, greeting, version: r.version })}>
                 Send postcard
@@ -217,14 +198,8 @@ function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
               })
             }}
           >
-            <label>
-              Room alias to report
-              <select value={peer.alias} onChange={(e) => pick(e.target.value)}>
-                {r.peers?.map((p) => (
-                  <option key={p.alias}>{p.alias}</option>
-                ))}
-              </select>
-            </label>
+            <Dropdown label="Room alias to report" value={peer.alias} onChange={pick}
+              options={r.peers?.map(p => p.alias) ?? []}/>
             {peer.hidden ? (
               <p>Hidden</p>
             ) : (
@@ -239,14 +214,7 @@ function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
               <p role="status">Report recorded</p>
             ) : (
               <>
-                <label>
-                  Category
-                  <select name="category">
-                    <option>Harassment</option>
-                    <option>Privacy</option>
-                    <option>Other</option>
-                  </select>
-                </label>
+                <Dropdown label="Category" name="category" options={['Harassment', 'Privacy', 'Other']}/>
                 <Button type="submit">Report privately</Button>
               </>
             )}
@@ -277,23 +245,9 @@ function Safety({ r, update }: { r: Card; update: (body: object) => void }) {
           {c.appealed && <p>Independent appeal</p>}
           {c.canReview && (
             <>
-              <label>
-                Decision
-                <select name="action">
-                  <option>Quarantine</option>
-                  <option>Suspend</option>
-                  <option>Restore</option>
-                </select>
-              </label>
-              <label>
-                Reason
-                <select name="reason" required defaultValue="">
-                  <option value="">Choose a reason</option>
-                  <option>Safety</option>
-                  <option>Evidence reviewed</option>
-                  <option>Appeal upheld</option>
-                </select>
-              </label>
+              <Dropdown label="Decision" name="action" options={['Quarantine', 'Suspend', 'Restore']}/>
+              <Dropdown label="Reason" name="reason" required
+                options={[['', 'Choose a reason'], 'Safety', 'Evidence reviewed', 'Appeal upheld']}/>
               <Button type="submit">Record decision</Button>
             </>
           )}
@@ -375,19 +329,8 @@ export function Directory({ token, profile }: { token: string; profile: string }
       routes={players[+profile] ? { home, discover: home + '?discover', create: profile === '0' ? home + '#create' : undefined,
         letters: home + '#letters', profile: home + '#profile' } : { discover: home + '?discover' }}
       account={
-          <label>
-            Playing as{' '}
-            <select
-              value={profile}
-              onChange={(e) => location.assign('/play/' + e.target.value + '?discover' + location.hash)}
-            >
-              {names.map((name, i) => (
-                <option value={i} key={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Dropdown label="Playing as" value={profile} options={Object.entries(names)} disabled={busy}
+            onChange={player => location.assign('/play/' + player + '?discover' + location.hash)}/>
       }
     >
       <div className="exchange-layout directory">
@@ -404,16 +347,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
                 void update({ type: 'list', theme })
               }}
             >
-              <label>
-                Room theme
-                <select name="theme">
-                  {Object.entries(titles).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Dropdown label="Room theme" name="theme" options={Object.entries(titles)} disabled={busy}/>
               <p>Requests close in two days. After locking, finish within seven days of that deadline.</p>
               <Button disabled={busy} type="submit">
                 List a postcard room
@@ -428,14 +362,7 @@ export function Directory({ token, profile }: { token: string; profile: string }
           {detail ? (
             <a href={'/play/' + profile + '?discover'}>All rooms</a>
           ) : (
-            <label>
-              Interest
-              <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-                {['All', ...Object.keys(titles)].map((k) => (
-                  <option key={k}>{k}</option>
-                ))}
-              </select>
-            </label>
+            <Dropdown label="Interest" value={filter} onChange={setFilter} options={['All', ...Object.keys(titles)]}/>
           )}
           <Button variant="secondary" onClick={() => update()}>
             Refresh

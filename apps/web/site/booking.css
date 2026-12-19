@@ -71,8 +71,8 @@
 }
 .booking-page legend { color: #842f23; font-weight: 700; font-size: 1rem; padding-right: .6rem }
 .booking-fields { display: flex; flex-wrap: wrap; gap: 0 1rem }
-.booking-fields label { flex: 1 1 9.2rem; min-width: 0 }
-.booking-page label, .invitation-desk label {
+.booking-fields > :is(label,.dropdown) { flex: 1 1 9.2rem; min-width: 0 }
+.booking-page label, .invitation-desk label, .booking-fields .dropdown {
   display: block;
   font-weight: 700;
   margin: .55rem 0;
@@ -87,7 +87,7 @@
   cursor: pointer;
 }
 .booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #16464b }
-.booking-page :is(input:not([type=checkbox]),select), .invitation-desk :is(input:not([type=checkbox]),select) {
+.booking-page input:not([type=checkbox]), .invitation-desk input:not([type=checkbox]) {
   display: block;
   min-width: 0;
   width: 100%;
@@ -123,7 +123,7 @@
 }
 .timetable dt { font-weight: 700 }
 .timetable dd { margin: 0 }
-.rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button {
+.rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)) {
   border: 1px solid #16464b;
   border-radius: 4px;
   color: #16464b;
@@ -140,7 +140,7 @@
   background: #912f23;
   border-color: #912f23;
 }
-.rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:enabled:hover {
+.rail :is(.booking,.invitation-desk,.rail-confirm,.booking-retry) button:where(:not(.dropdown-trigger)):enabled:hover {
   color: white;
   background: #16464b;
 }

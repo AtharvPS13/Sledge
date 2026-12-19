@@ -3,6 +3,7 @@ import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
 import { Timetable } from './Booking.tsx'
+import { Dropdown } from './Dropdown.tsx'
 export function privateScreens({
   desk,
   room,
@@ -436,26 +437,14 @@ export function privateScreens({
                 })
               }}
             >
-              <label>
-                Report about
-                <select name="target">
-                  <option value="room">Room</option>
-                  {read().letter && <option value="letter">My letter</option>}
-                  {r.role === 'participant' && r.incoming && (
-                    <option value="incoming">Incoming delivery</option>
-                  )}
-                </select>
-              </label>
-              <label>
-                Reason
-                <select name="reason">
-                  <option value="privacy-concern">Privacy concern</option>
-                  <option value="harassment-or-abuse">Harassment or abuse</option>
-                  <option value="receipt-mismatch">Receipt mismatch</option>
-                  <option value="unwanted-invite">Unwanted invitation</option>
-                  <option value="other">Other</option>
-                </select>
-              </label>
+              <Dropdown label="Report about" name="target" options={Object.entries({
+                room: 'Room', ...(read().letter && { letter: 'My letter' }),
+                ...(r.role === 'participant' && r.incoming && { incoming: 'Incoming delivery' }),
+              })}/>
+              <Dropdown label="Reason" name="reason" options={[
+                ['privacy-concern', 'Privacy concern'], ['harassment-or-abuse', 'Harassment or abuse'],
+                ['receipt-mismatch', 'Receipt mismatch'], ['unwanted-invite', 'Unwanted invitation'], ['other', 'Other'],
+              ]}/>
               <Button type="submit">Send report</Button>
             </form>
           </details>
