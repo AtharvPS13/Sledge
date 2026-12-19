@@ -21,6 +21,7 @@ const productionSources = new Set([
   'apps/web/site/Station.tsx',
   'apps/web/site/Discover.tsx',
   'apps/web/site/Story.tsx',
+  'apps/web/site/Passenger.tsx',
   'packages/contracts/index.ts',
   'packages/matching/draw.ts',
   'packages/verification/index.ts',

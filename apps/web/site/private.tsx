@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ComponentType } from 'react'
+import { useEffect, useState, type FormEvent, type ComponentType, type ReactNode } from 'react'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
@@ -42,7 +42,7 @@ export function privateScreens({
     )
   }
 
-  function Profile({ identity }: { identity: string }) {
+  function Profile({ identity, children }: { identity: string, children?: ReactNode }) {
     const [confirm, setConfirm] = useState<ReturnType<typeof room.prepareDeletion>>()
     const cancel = () => {
       setConfirm(undefined)
@@ -60,6 +60,7 @@ export function privateScreens({
       <>
         <h1>Profile</h1>
         <p>{identity}</p>
+        {!confirm && children}
         <h2>Privacy and account</h2>
         <p>
           Wishes and exclusions are set separately in each room. Hide your letter before sharing your screen.

@@ -268,3 +268,169 @@ fieldset fieldset,
   .story-alps, .story::before { display: none }
   .stops button[aria-current] { outline: 3px solid Highlight }
 }
+.portrait {
+  display: block;
+  border-radius: 50%;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.rail-account:has(.pass-badge), .pass-badge, .profile-pass {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+}
+.pass-badge .portrait { width: 40px }
+.rail-header .pass-badge { min-width: 48px }
+.pass-badge bdi {
+  max-width: 8em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-pass {
+  padding-block: 1rem;
+  border-block: 1px solid var(--rule);
+  flex-wrap: wrap;
+}
+.profile-pass .portrait { width: 5rem }
+.profile-pass bdi { font-size: 1.25rem; margin-right: auto }
+.pass-dialog {
+  width: min(94%, 51rem);
+  max-width: none;
+  max-height: 94svh;
+  color: var(--night);
+  background: #fff1cf;
+  border: 1px solid var(--brass);
+  padding: 0;
+  overscroll-behavior: contain;
+  box-shadow: 0 22px 90px #03162288;
+  scrollbar-color: #81512b #ffebbd;
+}
+.pass-dialog::backdrop { background: #021622a8; backdrop-filter: blur(4px) }
+.pass-dialog form { display: grid; grid-template-columns: 36% minmax(0, 1fr) }
+.pass-print {
+  background: #103b40;
+  color: var(--ivory);
+  outline: 1px solid var(--brass);
+  outline-offset: -10px;
+  padding: 2rem 1.65rem;
+  display: grid;
+  grid-template-rows: auto auto auto 1fr auto;
+  align-items: center;
+  text-align: center;
+  border-right: 2px dashed var(--rule);
+  min-width: 0;
+}
+.pass-print .rail-sign { font-size: 1rem; align-self: start }
+.pass-print .portrait {
+  width: 78%;
+  outline: 1px solid var(--brass);
+  outline-offset: 6px;
+  margin: 2rem auto 1.5rem;
+  align-self: end;
+}
+.pass-print bdi { font: 2.35rem/1.15 var(--display); text-wrap: balance }
+.pass-print p { color: var(--brass); margin: .75rem 0; align-self: start }
+.pass-route { color: var(--brass); width: 100%; margin-top: 1rem }
+.pass-fields { align-self: center; padding: clamp(1.45rem, 3vw, 2.6rem) }
+.pass-fields h1 { font: clamp(2.2rem, 4vw, 3.35rem)/1 var(--display); letter-spacing: -.035em; margin: 0 }
+.pass-fields p { margin: .75rem 0 }
+.pass-fields fieldset { padding: .25rem 0; margin: 0; border: none }
+.pass-fields legend, .pass-label label { font-weight: 700; padding: 0; margin: 0 }
+.pass-fields button { min-height: 48px; margin: 0; border-radius: 4px; touch-action: manipulation }
+.pass-fields button[type="submit"] { background: #8b2920; border-color: #8b2920; color: white; padding-inline: 1.25rem }
+.pass-fields button[type="submit"]:hover { background: #66231d }
+.pass-fields .pass-link {
+  color: #842d23;
+  border: none;
+  background: none;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  padding: .4rem .2rem;
+}
+.pass-fields .pass-link:hover { text-decoration-thickness: 2px }
+.pass-fields #name-hint { font-size: .91rem }
+.pass-options, .pass-label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem clamp(.25rem, 1vw, .875rem);
+}
+.pass-label { justify-content: space-between }
+.pass-options label {
+  display: grid;
+  place-items: center;
+  margin: .35rem 0;
+  width: clamp(48px, 7vw, 60px);
+  min-height: 48px;
+  position: relative;
+}
+.pass-options label:has(span) { width: 48px }
+.pass-options input[type="radio"] {
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+.pass-options span { width: 34px; height: 34px; border-radius: 50% }
+.pass-options input:checked + * {
+  outline: 3px solid #872e22;
+  outline-offset: 2px;
+}
+.pass-options label:has(:checked)::after {
+  content: '✓';
+  position: absolute;
+  bottom: 0;
+  right: -2px;
+  background: #872e22;
+  color: white;
+  border-radius: 50%;
+  font-size: .92rem;
+  width: 1.35rem;
+  text-align: center;
+  pointer-events: none;
+}
+.pass-fields :focus-visible, .pass-options label:has(:focus-visible) {
+  outline: 3px solid #135c72;
+  outline-offset: 5px;
+}
+.pass-fields #pass-name { color: var(--night); background: #fffaf0; border-radius: 2px; min-height: 48px }
+@media (max-width: 68rem) {
+  .pass-badge bdi { display: none }
+}
+@media (max-width: 44rem) {
+  .pass-dialog form { grid-template-columns: minmax(0, 1fr) }
+  .pass-print {
+    grid-template-rows: auto auto;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: .2rem 1rem;
+    text-align: left;
+    padding: 1.5rem;
+    border-right: 0;
+    border-bottom: 2px dashed var(--rule);
+  }
+  .pass-print .rail-sign, .pass-route { display: none }
+  .pass-print .portrait { grid-row: span 2; margin: 0 auto; width: 92%; align-self: center }
+  .pass-print bdi { font-size: 1.8rem; align-self: end }
+  .pass-print p { margin: 0; font-size: .9rem }
+  .pass-fields { padding: 1rem }
+  .pass-fields p { font-size: .93rem; margin: .6rem 0 }
+  .pass-fields h1 { font-size: 2rem }
+  .pass-options { gap: .2rem .38rem; justify-content: space-between }
+  .pass-options label:has(.portrait) { width: clamp(48px, 14vw, 66px) }
+  .pass-options .pass-link { font-size: .9rem }
+  .pass-label { gap: 0; font-size: .95rem }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pass-dialog[open] { animation: unfold .28s ease-out }
+  .pass-options .portrait { transition: transform .2s ease-out }
+  .pass-options label:hover .portrait { transform: rotate(-5deg) }
+}
+@media (forced-colors: active) {
+  .pass-options input:checked + * { outline-color: Highlight }
+  .pass-options span { forced-color-adjust: none; border: 1px solid CanvasText }
+}

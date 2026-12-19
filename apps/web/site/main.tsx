@@ -7,6 +7,7 @@ import { privateScreens } from './private.tsx'
 import { Departures, StationShell } from './Station.tsx'
 import { Discover } from './Discover.tsx'
 import { Story, TicketOffice } from './Story.tsx'
+import { PassengerPass, Portrait, type Pass } from './Passenger.tsx'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
 const root = createRoot(document.getElementById('app')!)
@@ -94,8 +95,20 @@ async function boot() {
   function clearInvite() {
     link = ''
   }
+  let passenger: Pass | undefined
+  let editor: 'welcome' | 'edit' | undefined
+  function clearPass() {
+    passenger = undefined
+    editor = undefined
+  }
+  function editPass() {
+    if (view.letter) room.hide()
+    editor = 'edit'
+    paint()
+  }
   function stop() {
     stopped = true
+    clearPass()
     clearInvite()
     room.dispose()
     desk.dispose()
@@ -132,6 +145,7 @@ async function boot() {
     if (stopped) return
     if (!auth.accessToken() || entry.error?.code === 'UNAUTHENTICATED' || view.error === 'UNAUTHENTICATED')
       return expire()
+    if (view.cleanupPending) clearPass()
     root.render(<App />)
   }
   let screen: 'home' | 'letters' | 'profile' | 'create' | 'discover' = 'home'
@@ -246,7 +260,18 @@ async function boot() {
     }
     return (
       <StationShell routes={routes} current={current} busy={busy}
-        account={<button onClick={signOut}>Sign out</button>}>
+        account={<>
+          {passenger && <button className="pass-badge" disabled={busy || entry.retryPending} onClick={editPass}
+            aria-label={`Passenger pass: ${passenger.name}`}>
+            <Portrait pass={passenger}/><bdi>{passenger.name}</bdi>
+          </button>}
+          <button onClick={signOut}>Sign out</button>
+        </>}>
+        {editor && <PassengerPass saved={passenger} welcome={editor === 'welcome'} close={pass => {
+          editor = undefined
+          if (pass) passenger = pass
+          paint()
+        }}/>}
         {view.caseId && <p role="status">Report received · {view.caseId}</p>}
         {problem && current !== 'home' && (
           <p role="alert">Action unavailable ({problem}). Review the current details before retrying.</p>
@@ -282,7 +307,12 @@ async function boot() {
               </p>
             ) : null
           ) : screen === 'profile' ? (
-            <Profile identity="Signed in with verified email" />
+            <Profile identity="Signed in with verified email">
+              <div className="profile-pass">
+                {passenger && <><Portrait pass={passenger} preview/><bdi>{passenger.name}</bdi></>}
+                <button onClick={editPass}>{passenger ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
+              </div>
+            </Profile>
           ) : screen === 'letters' ? (
             <Letters entry={entry} select={select} />
           ) : screen === 'discover' ? (
@@ -346,5 +376,9 @@ async function boot() {
     )
   }
   await home()
+  if (!stopped && entry.rooms?.length === 0 && !entry.nextCursor && !entry.error) {
+    editor = 'welcome'
+    paint()
+  }
 }
 boot().catch(() => root.render(<p role="alert">Sledge could not start. Check the site configuration.</p>))
