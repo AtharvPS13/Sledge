@@ -8,7 +8,7 @@ import { start } from '../local/server.ts'
 const files = new Map()
 for (const name of ['index.html', 'site.js', 'site.css', 'station.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
-for (const name of ['station.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
+for (const name of ['station.svg', 'carriage.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
 assert.doesNotMatch(
   files.get('/site.js'),
@@ -28,7 +28,7 @@ const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
-async function session(index, intercept) {
+async function session(index, intercept, beforeLogin) {
   const context = await browser.newContext({ viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
   p.setDefaultTimeout(6000)
@@ -146,14 +146,90 @@ async function session(index, intercept) {
     errors.push('Unexpected network')
     return route.abort()
   })
-  await p.goto(site + '/callback?state=invalid&code=fake')
-  await see(p, 'Sign in again')
-  assert.ok(!p.url().includes('?'))
+  if (beforeLogin) await beforeLogin(p)
+  else {
+    await p.goto(site + '/callback?state=invalid&code=fake')
+    await see(p, 'Sign in again')
+    assert.ok(!p.url().includes('?'))
+  }
   await click(p, 'Sign in')
   await p.getByRole('heading', { name: 'Departures' }).waitFor()
   assert.equal(p.url(), site + '/')
   assert.ok(await p.evaluate(() => !sessionStorage.length && !localStorage.length))
   return p
+}
+
+async function story(p) {
+  const resources = []
+  const record = req => resources.push(req.url(), req.postData() ?? '')
+  p.on('request', record)
+  await p.goto(site + '/rooms/room#token=private')
+  await see(p, 'Invitation protected. Sign in to continue.')
+  assert.equal(p.url(), site + '/')
+  assert.ok(!resources.some(item => /station\.svg|carriage\.svg|token=private/.test(item)))
+  await p.goto(site + '/callback?error=access_denied&state=cancel')
+  await see(p, 'Sign in again')
+  await evidence(p, 'ticket-office')
+  assert.equal(p.url(), site + '/')
+  await p.goto(site)
+  await see(p, 'A little more sky')
+  const position = () => p.locator('.express').evaluate(el => getComputedStyle(el).transform)
+  const start = await position()
+  await p.waitForFunction(first => getComputedStyle(document.querySelector('.express')).transform !== first, start)
+  await click(p, 'Pause story')
+  assert.equal(await p.locator('.express').evaluate(el => el.getAnimations()[0].playState), 'paused')
+  await evidence(p, 'mountain-train')
+  await p.getByRole('button', { name: 'Next scene' }).press('ArrowRight')
+  await see(p, 'Where do the stars go?')
+  await evidence(p, 'mira')
+  await click(p, 'Next scene')
+  await see(p, 'Seat 24')
+  await evidence(p, 'parcel')
+  await click(p, 'Next scene')
+  await see(p, 'For the sky.')
+  await evidence(p, 'sketchbook')
+  await click(p, 'Next scene')
+  await see(p, 'What’s your wish this Christmas?')
+  assert.equal(await p.locator('main:focus').count(), 1)
+  await p.getByLabel('My Christmas wish').fill('  ')
+  await click(p, 'Make a wish')
+  assert.equal(await p.getByLabel('My Christmas wish').evaluate(el => el.validity.valid), false)
+  await p.getByLabel('My Christmas wish').fill('a-private-starry-night')
+  await click(p, 'Make a wish')
+  await see(p, 'Your wish is yours to keep.')
+  assert.equal(await p.locator('textarea').count(), 0)
+  await evidence(p, 'wished')
+  assert.ok(await p.evaluate(() => !localStorage.length && !sessionStorage.length))
+  assert.ok(!resources.some(item => item.includes('a-private-starry-night')))
+  await click(p, 'Replay story')
+  await click(p, 'Play story')
+  await p.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    delete document.hidden
+  })
+  await see(p, 'Play story')
+  await p.emulateMedia({ reducedMotion: 'reduce' })
+  await p.reload()
+  await see(p, 'Play story')
+  assert.equal(await p.evaluate(() => document.getAnimations().length), 0)
+  await click(p, 'Skip story')
+  await see(p, 'What’s your wish this Christmas?')
+  await evidence(p, 'wish')
+  await p.getByLabel('My Christmas wish').fill('a-private-starry-night')
+  await p.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })))
+  assert.equal(await p.getByLabel('My Christmas wish').inputValue(), '')
+  await click(p, 'Explore themes')
+  await p.getByLabel('Find a theme').fill('Craft')
+  await click(p, 'Back to the station')
+  await see(p, 'What’s your wish this Christmas?')
+  assert.ok(!resources.some(item => item.includes('a-private-starry-night') || item.startsWith(api)))
+  p.off('request', record)
+  // A clean-visit Sign in must still reach the provider when the artwork is missing.
+  await p.route('**/*.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg"/>' }))
+  await p.reload()
+  await see(p, 'A little more sky')
+  await p.unroute('**/*.svg')
 }
 
 async function stationJourney() {
@@ -251,6 +327,20 @@ async function stationJourney() {
   await see(signedOut, 'Sign in')
   release.resolve()
   assert.equal(await signedOut.getByText(/Alpine club/).count(), 0)
+  // Keep the synthetic clock isolated from signed requests.
+  await signedOut.clock.install()
+  await signedOut.reload()
+  await see(signedOut, 'Pause story')
+  await signedOut.clock.fastForward(4500)
+  await click(signedOut, 'Pause story')
+  await signedOut.clock.fastForward(10000)
+  await see(signedOut, 'A little more sky')
+  await click(signedOut, 'Play story')
+  for (const title of ['Where do the stars go?', 'Seat 24', 'For the sky.', 'What’s your wish this Christmas?']) {
+    await signedOut.clock.fastForward(title === 'Where do the stars go?' ? 4200 : 8600)
+    await see(signedOut, title)
+  }
+  await signedOut.context().close()
 }
 
 async function stationLayout(p) {
@@ -275,7 +365,7 @@ async function stationLayout(p) {
 }
 try {
   await stationJourney()
-  const host = await session(0)
+  const host = await session(0, undefined, story)
   const spare = await session(8)
   await click(spare, 'Profile')
   await click(spare, 'Delete account')

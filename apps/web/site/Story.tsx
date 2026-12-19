@@ -1,0 +1,227 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Wordmark } from './Station.tsx'
+import { Discover } from './Discover.tsx'
+
+const scenes = [
+  ['A little more sky', 'Mira’s little brother had never ridden a train. So every Friday, she drew the view on the back of her ticket and posted it home.'],
+  ['Where do the stars go?', 'That was all his letter said. Mira turned over her ticket. The mountains went right to the edge. There was no room for the sky.'],
+  ['Seat 24', 'In the carriage Secret Santa, Mira had wished for “a little more sky”. On Christmas Eve, a parcel was waiting on her seat.'],
+  ['For the sky.', 'Three words in red ink, on the first page of a sketchbook. Mira drew the two of them, side by side, under a hundred stars.'],
+]
+const layers = ['mira-seat', 'wrapped-gift', 'sketchbook']
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+
+function RobinStamp() {
+  return (
+    <svg className="robin-stamp" viewBox="0 0 156 96" aria-hidden="true">
+      <g transform="rotate(8 111 47)">
+        <path fill="#1b4946" stroke="#fff6dc" strokeWidth="7" strokeDasharray="5 3" d="M74 9h73v76H74z"/>
+        <path stroke="#d9b877" fill="none" d="M80 15h61v64H80z"/>
+        <path fill="#fbd18d" d="m90 19 2 6 5 1-5 2-2 6-2-6-5-2 5-1zm41 20 1 5 4 1-4 1-1 4-2-4-4-1 4-1z"/>
+        <path fill="#fff3d2" d="M80 67q22-7 61-2v14H80z"/>
+        <path stroke="#552925" strokeWidth="2" d="m105 59-2 9m9-8 2 7"/>
+        <path fill="#8b4c2b" d="M93 44c-1-18 21-21 26-3l13 18 6 3-16-1q-27 8-29-17"/>
+        <path fill="#ffe6ae" d="M94 44q12-10 21 4l9 10c-9 11-30 6-30-14"/>
+        <path fill="#c63720" d="M93 43q6-14 18-4l3 11q-15 14-21-7"/>
+        <path fill="#421f25" d="m94 39-8 5h8zm16 5q11-3 18 12-16-1-18-12"/>
+        <circle cx="102" cy="39" r="2.2" fill="#152730"/>
+        <path fill="#c33721" d="M96 32q20-17 31-4-9-3-10 7z"/>
+        <path stroke="#ffeccc" strokeWidth="4" strokeLinecap="round" d="M95 33q11-5 22 2"/>
+        <circle cx="128" cy="28" r="3.8" fill="#ffeccc"/>
+      </g>
+      <g fill="none" stroke="#712923" strokeWidth="2" opacity=".75">
+        <path d="M3 51q17-9 32 0t29 0 27-3M3 58q17-9 32 0t29 0 27-3M3 65q17-9 32 0t29 0 27-3"/>
+        <circle cx="65" cy="54" r="28"/><circle cx="65" cy="54" r="24"/>
+      </g>
+    </svg>
+  )
+}
+
+export function TicketOffice({ message, signIn }: { message: string, signIn: () => void }) {
+  return (
+    <div className="rail ticket-office">
+      <header className="rail-header"><Wordmark/></header>
+      <main className="wish-slip">
+        <p className="rail-sign">Ticket office<RobinStamp/></p>
+        <h1>Come aboard</h1>
+        <p role="status">{message}</p>
+        <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
+        <button onClick={signIn}>Sign in</button>
+      </main>
+    </div>
+  )
+}
+
+function Wish() {
+  const [made, make] = useState(false)
+  const note = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    function clear() {
+      if (note.current) note.current.value = ''
+    }
+    window.addEventListener('pagehide', clear)
+    return () => window.removeEventListener('pagehide', clear)
+  }, [])
+  return (
+    <div className="wish-slip">
+      <p className="rail-sign">A note to Santa<RobinStamp/></p>
+      <h1>What’s your wish this Christmas?</h1>
+      {made ? (
+        <div className="sealed-note">
+          <svg viewBox="0 0 230 120" aria-hidden="true">
+            <g transform="rotate(-7 115 60)">
+              <path fill="#b33626" d="M48 17h134v86H48z"/>
+              <path fill="#962a20" d="m48 103 67-56 67 56"/>
+              <path fill="#cd4932" stroke="#ffcb82" strokeWidth="2" d="m48 17 67 55 67-55"/>
+              <circle cx="115" cy="68" r="15" fill="#f4bf69"/>
+              <path fill="#842820" d="m115 56 3 9 8 3-8 3-3 9-3-9-8-3 8-3z"/>
+            </g>
+            <path fill="#ae6a2e" d="m26 39 3 10 9 3-9 3-3 10-3-10-9-3 9-3zm181 15 2 7 7 2-7 2-2 8-2-8-6-2 6-2z"/>
+          </svg>
+          <p role="status">Your wish is yours to keep.</p>
+        </div>
+      ) : (
+        <form onSubmit={e => {
+          e.preventDefault()
+          const field = note.current!
+          if (field.value.trim()) make(true)
+          else {
+            field.setCustomValidity('Write a wish, or sign in without one.')
+            field.reportValidity()
+          }
+        }}>
+          <label>My Christmas wish
+            <textarea ref={note} required rows={2} maxLength={180} autoComplete="off" spellCheck={false}
+              onInput={e => e.currentTarget.setCustomValidity('')}
+              placeholder="I wish for…" />
+          </label>
+          <p>Only you can see it. Your words disappear when you make a wish or leave this page.</p>
+          <button>Make a wish</button>
+        </form>
+      )}
+    </div>
+  )
+}
+
+export function Story({ signIn }: { signIn: () => void }) {
+  const [scene, set] = useState(0)
+  const [playing, play] = useState(!motion.matches && !document.hidden)
+  const [themes, browse] = useState(false)
+  const main = useRef<HTMLElement>(null)
+  const moveFocus = useRef(false)
+  const remaining = useRef(8500)
+  const done = scene === scenes.length
+  function choose(index: number) {
+    moveFocus.current = done || index === scenes.length
+    play(false)
+    set(Math.min(scenes.length, Math.max(0, index)))
+  }
+  useLayoutEffect(() => {
+    if (moveFocus.current) {
+      main.current?.focus()
+      window.scrollTo(0, 0)
+      moveFocus.current = false
+    }
+  }, [scene, themes])
+  useEffect(() => {
+    function pause() {
+      if (document.hidden || motion.matches) play(false)
+    }
+    document.addEventListener('visibilitychange', pause)
+    motion.addEventListener('change', pause)
+    return () => {
+      document.removeEventListener('visibilitychange', pause)
+      motion.removeEventListener('change', pause)
+    }
+  }, [])
+  useEffect(() => { remaining.current = 8500 }, [scene])
+  useEffect(() => {
+    if (!playing || done) return
+    const start = performance.now()
+    const timer = setTimeout(() => set(scene + 1), remaining.current)
+    return () => {
+      clearTimeout(timer)
+      remaining.current -= performance.now() - start
+    }
+  }, [scene, playing, done])
+  if (themes) return (
+    <div className="rail">
+      <header className="rail-header">
+        <Wordmark/>
+        <button onClick={() => { moveFocus.current = true; browse(false) }}>Back to the station</button>
+        <button onClick={signIn}>Sign in</button>
+      </header>
+      <main tabIndex={-1} ref={main}><Discover/></main>
+    </div>
+  )
+  return (
+    <div className={`rail story scene-${scene}${playing ? '' : ' still'}`}>
+      <svg className="story-alps" viewBox="0 0 1600 1000" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <use href="/station.svg#valley"/>
+        <g transform="translate(0 744) rotate(-2)">
+          <g className="express"><use href="/station.svg#alpine-express"/></g>
+        </g>
+        <use href="/station.svg#foothills"/>
+      </svg>
+      <header className="rail-header">
+        <Wordmark/>
+        {!done && <button onClick={() => choose(scenes.length)}>Skip story</button>}
+        <button onClick={signIn}>Sign in</button>
+      </header>
+      <main ref={main} tabIndex={-1}>
+        {done ? (
+          <>
+            <Wish/>
+            <div className="join-story">
+              <h2>Be someone’s Secret Santa</h2>
+              <p>Gather your friends, draw names in secret and make a wish come true.</p>
+              <div className="row">
+                <button onClick={signIn}>Sign up or sign in</button>
+                <button className="story-link" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>
+                <button className="story-link" onClick={() => choose(0)}>Replay story</button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="narration" aria-live={playing ? 'off' : 'polite'}>
+              <p className="rail-sign">Christmas aboard the Alpine Express</p>
+              <h1>{scenes[scene][0]}</h1>
+              <p>{scenes[scene][1]}</p>
+            </div>
+            {scene > 0 && (
+              <svg className="carriage" viewBox="0 0 560 560" aria-hidden="true">
+                <use href="/carriage.svg#window-frame"/>
+                <g key={scene} className="seat-art"><use href={`/carriage.svg#${layers[scene - 1]}`}/></g>
+                {scene === 1 && <g transform="translate(301 345) rotate(-12)">
+                  <g className="drawing"><use href="/carriage.svg#pencil"/></g>
+                </g>}
+                {scene === 3 && <g className="starlight">
+                  {[[54,187],[96,98],[133,53],[213,72],[273,31],[384,104],[470,76],[511,150],[492,325],[53,365],[131,467],[416,442]].map(([x,y]) =>
+                    <path key={x} transform={`translate(${x} ${y})`} fill="#ffe295" d="M0-14 3-3 11 0 3 3 0 14-3 3-11 0-3-3Z"/>)}
+                </g>}
+                <use href="/carriage.svg#nameplate"/>
+              </svg>
+            )}
+          </>
+        )}
+      </main>
+      {!done && (
+        <div className="playback" role="group" aria-label="Story controls" onKeyDown={e => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault()
+            choose(scene + (e.key === 'ArrowRight' ? 1 : -1))
+          }
+        }}>
+          <button onClick={() => play(!playing)}>{playing ? 'Pause story' : 'Play story'}</button>
+          <div className="stops">
+            {scenes.map(([title], i) =>
+              <button key={title} aria-label={`Scene ${i + 1}: ${title}`} aria-current={i === scene ? 'step' : undefined}
+                onClick={() => choose(i)}>{i + 1}</button>)}
+          </div>
+          <button onClick={() => choose(scene + 1)}>Next scene</button>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -6,6 +6,7 @@ import { createController, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
 import { Departures, StationShell } from './Station.tsx'
 import { Discover } from './Discover.tsx'
+import { Story, TicketOffice } from './Story.tsx'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
 const root = createRoot(document.getElementById('app')!)
@@ -14,6 +15,7 @@ const replace = (path: string) => history.replaceState(null, '', path)
 async function boot() {
   const callback = location.pathname === '/callback' ? new URL(location.href) : undefined
   const invited = location.pathname.startsWith('/rooms/')
+  const welcome = location.pathname === '/' && !location.search && !location.hash
   replace('/')
   const response = await fetch('/settings.json', {
     redirect: 'error',
@@ -39,16 +41,24 @@ async function boot() {
     sessionStorage,
     replace,
   )
-  function login(message: string) {
-    root.render(
-      <main>
-        <h1>Sledge</h1>
-        <p role="status">{message}</p>
-        <button onClick={async () => location.assign(await auth.start(true))}>Sign in</button>
-        <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
-      </main>,
-    )
+  let signingIn = false
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) location.reload()
+  })
+  async function signIn() {
+    if (signingIn) return
+    signingIn = true
+    try {
+      location.assign(await auth.start(true))
+    } catch {
+      signingIn = false
+      login('Sign in couldn’t start. Allow session storage and try again.')
+    }
   }
+  function login(message: string) {
+    root.render(<TicketOffice message={message} signIn={signIn} />)
+  }
+  if (welcome) return root.render(<Story signIn={signIn} />)
   if (!callback)
     return login(invited ? 'Invitation protected. Sign in to continue.' : 'Private gift exchanges')
   try {
@@ -104,9 +114,6 @@ async function boot() {
     }
   }
   window.addEventListener('pagehide', stop)
-  window.addEventListener('pageshow', (e) => {
-    if (e.persisted) location.reload()
-  })
   window.addEventListener('blur', () => {
     if (active && (view.letter || view.busy === 'open')) room.hide()
   })

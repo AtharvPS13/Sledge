@@ -10,7 +10,7 @@ body {
   overflow-wrap: anywhere;
 }
 #app > main,
-.rail:not(.at-station) main {
+.rail:not(.at-station, .story, .ticket-office) main {
   margin: clamp(12px, 4vw, 44px) auto;
   width: min(92%, 52rem);
   padding: clamp(16px, 4vw, 38px);
@@ -91,4 +91,180 @@ fieldset fieldset,
 :focus-visible {
   outline: 3px solid #a72338;
   outline-offset: 3px;
+}
+.story {
+  background: var(--night);
+  color: var(--ivory);
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  position: relative;
+  isolation: isolate;
+}
+.story-alps, .story::before {
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.story::before {
+  content: '';
+  z-index: -1;
+  background: linear-gradient(90deg, #041b30f5, #041b30a8 55%, #041b3077);
+}
+.scene-0::before {
+  background: linear-gradient(90deg, #041b30c9, #041b3070 48%, transparent 67%), linear-gradient(0deg, var(--night), transparent 18%);
+}
+.scene-4::before { background: linear-gradient(90deg, #041b3044, #041b30bd 54%, #041b30e6) }
+.story main:focus-visible { outline-offset: -4px }
+.story .rail-header {
+  gap: 2rem;
+  padding: 1.2rem 5%;
+  background: linear-gradient(var(--night), transparent);
+}
+.story .wordmark { margin-right: auto }
+.rail.story main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  gap: 5%;
+  align-items: center;
+  padding: 2rem 7%;
+}
+.narration {
+  max-width: 39rem;
+  text-shadow: 0 2px 5px #061e2aa6;
+}
+.scene-0 .narration { align-self: start; margin-top: 5vh }
+.narration h1, .join-story h2, .wish-slip h1 {
+  margin: .22em 0;
+  font: clamp(3.3rem, 6.6vw, 7.8rem)/.98 var(--display);
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+.narration p:last-child, .join-story p {
+  font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+  max-width: 41ch;
+  text-wrap: pretty;
+}
+.narration .rail-sign { display: inline-flex }
+.carriage {
+  width: min(100%, 65vh);
+  justify-self: center;
+  filter: drop-shadow(0 18px 24px #03162199);
+}
+.playback, .stops {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.playback {
+  padding: 1rem 5% max(1.75rem, env(safe-area-inset-bottom));
+  gap: 1.6rem;
+  background: linear-gradient(transparent, var(--night));
+}
+.story main button, .playback button {
+  min-height: 48px;
+  min-width: 48px;
+  margin: 0;
+  padding: .65rem 1rem;
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  background: var(--brass);
+  color: var(--night);
+}
+.playback button:first-child, .stops button, .join-story .story-link {
+  background: var(--night);
+  color: var(--ivory);
+}
+.stops button { border-radius: 50%; padding: 0 }
+.stops button[aria-current] { background: #8a2a21; box-shadow: inset 0 0 0 3px var(--ivory) }
+.story main button:hover, .playback button:hover { background: var(--ivory); color: var(--night) }
+.story :focus-visible { outline-color: #ffcf82 }
+.ticket-office {
+  min-height: 100svh;
+  background-color: var(--night);
+  background-image: radial-gradient(ellipse at 50% 100%, #275461, transparent 68%);
+  padding-bottom: 3rem;
+}
+.ticket-office main {
+  margin: clamp(2rem, 10vh, 6rem) auto 0;
+  width: min(92%, 34rem);
+}
+.ticket-office [role="status"] { font-weight: bold }
+.wish-slip {
+  background: #fff0d1;
+  color: var(--night);
+  padding: clamp(1.7rem, 3vw, 3.25rem);
+  padding-top: clamp(1.3rem, 2vw, 2rem);
+  outline: 1px solid #af734c;
+  outline-offset: -10px;
+  box-shadow: 0 10px 0 -5px #dcbd88, 0 26px 50px #061b27aa;
+}
+.wish-slip .rail-sign { margin: 0; color: #852d21; align-items: center; padding-bottom: .35rem }
+.robin-stamp { width: clamp(5.5rem, 9vw, 8rem); flex-shrink: 0; margin: -.3rem 0 }
+.sealed-note { text-align: center }
+.sealed-note svg { width: min(80%, 16rem); margin-top: 1.25rem }
+.wish-slip h1, .join-story h2 { font-size: clamp(2.5rem, 4.5vw, 5rem) }
+.wish-slip textarea {
+  display: block;
+  font: inherit;
+  margin-top: .5rem;
+  resize: vertical;
+  background: #fffaea;
+  width: 100%;
+  color: inherit;
+  padding: .65rem;
+  border: 1px solid #87532e;
+}
+.rail .wish-slip button { color: white; background: #8b2920; border-radius: 4px; min-height: 48px }
+.rail .wish-slip button:hover { background: #621f18; color: white }
+.rail .wish-slip :focus-visible { outline-color: #8b2920 }
+.join-story .row { gap: .75rem }
+.story .join-story .story-link:last-child { background: transparent; border-color: transparent; text-decoration: underline; text-underline-offset: .25em }
+.story .join-story .story-link:last-child:hover { color: var(--brass) }
+.express { transform: translateX(60px) }
+@media (prefers-reduced-motion: no-preference) {
+  .scene-0 .express { animation: crossing 8.5s linear both }
+  .sealed-note svg, .seat-art, .scene-1 .carriage, .wish-slip {
+    animation: unfold .65s cubic-bezier(.18,.75,.2,1) both;
+    transform-origin: center;
+  }
+  .scene-1 .seat-art { animation: none }
+  .drawing { animation: pencil 2.1s .7s ease-in-out 2 }
+  .starlight { animation: gleam 2s .6s ease-in-out 2 }
+  .still :is(.express, .drawing, .starlight) { animation-play-state: paused }
+  @keyframes crossing { from { transform: translateX(-205px) } to { transform: translateX(215px) } }
+  @keyframes unfold { from { transform: translateY(20px) scale(.95) } }
+  @keyframes pencil {
+    25% { transform: translate(9px, -8px) }
+    60% { transform: translate(-8px, 7px) }
+    75% { transform: translate(-4px, 2px) }
+  }
+  @keyframes gleam { 50% { opacity: .38 } }
+}
+@media (max-width: 48rem) {
+  .story .rail-header { gap: .75rem; padding: .65rem 4%; font-size: .9rem }
+  .story .wordmark { font-size: 1.8rem }
+  .rail.story main { grid-template-columns: minmax(0, 1fr); align-content: start; gap: .75rem; padding: 1rem 6% }
+  .scene-0 .narration { margin: 0 }
+  .narration .rail-sign { font-size: .9rem; margin: 0 }
+  .narration h1 { font-size: clamp(2.6rem, 10vw, 4rem) }
+  .narration p:last-child { margin: .6rem 0; font-size: 1rem }
+  .story-alps { top: auto; height: 78% }
+  .story::before { background: linear-gradient(var(--night) 45%, #071e32b5 82%, var(--night)) }
+  .scene-0::before { background: linear-gradient(var(--night) 30%, transparent 59%, transparent 73%, var(--night) 88%) }
+  .carriage { width: min(100%, 37svh) }
+  .playback { gap: .5rem 1.2rem; padding: .75rem 4% 1.1rem }
+  .stops { order: -1; width: 100% }
+  .join-story { padding: .85rem 0; background: #061e2ade }
+  .join-story p { font-size: 1rem }
+  .scene-0 main { min-height: min(32rem, 66svh) }
+}
+@media (forced-colors: active) {
+  .story-alps, .story::before { display: none }
+  .stops button[aria-current] { outline: 3px solid Highlight }
 }

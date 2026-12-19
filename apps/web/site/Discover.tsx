@@ -60,7 +60,7 @@ export function Poster({ theme }: { theme: string }) {
   )
 }
 
-export function Discover({ draft }: { draft: (theme: ThemePreviewCard) => void }) {
+export function Discover({ draft }: { draft?: (theme: ThemePreviewCard) => void }) {
   const [category, filter] = useState<FestivalThemeFilter>('all')
   const [query, search] = useState('')
   const results = filterThemePreviews(examples, category, query)
@@ -91,8 +91,10 @@ export function Discover({ draft }: { draft: (theme: ThemePreviewCard) => void }
             <p>{Math.max(4, theme.suggestedGroupMin)}–{theme.suggestedGroupMax} friends ·
               {' '}₹{theme.sampleTerms.budgetInr} · Open gifts {date.format(new Date(theme.sampleTerms.openAtIso))}</p>
             <p>{theme.sampleWishIdeas[0]}</p>
-            <p>Review the new dates in your draft before creating the room.</p>
-            <button onClick={() => draft(theme)}>Use this theme</button>
+            {draft ? <>
+              <p>Review the new dates in your draft before creating the room.</p>
+              <button onClick={() => draft(theme)}>Use this theme</button>
+            </> : <p>Sign in, then choose this theme in Discover to start a private draft.</p>}
           </details>
         </article>
       ))}

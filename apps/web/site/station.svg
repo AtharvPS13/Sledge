@@ -28,6 +28,7 @@
 <stop offset="1" stop-color="#ffe4aa" stop-opacity="0"/>
 </linearGradient>
  </defs>
+<g id="valley">
  <path fill="url(#evening)" d="M0 0H1600V1000H0Z"/>
  <circle fill="#ffefd1" opacity="0.16" cx="430.63" cy="255.34" r="0.63"/>
 <circle fill="#ffefd1" opacity="0.18" cx="207.29" cy="231.56" r="0.86"/>
@@ -754,7 +755,11 @@
  <path d="M-40 9H1760" stroke="#081d2a" stroke-width="24"/>
 <path d="M-40 0H1760" stroke="#e7dfc7" stroke-width="5"/>
  <path d="M0 16H1700" stroke="#bd8854" stroke-width="3"/>
+ </g>
+</g>
+<g transform="translate(0 744) rotate(-2)">
  <g transform="translate(-510 0) scale(.98)">
+<g id="alpine-express">
 <g transform="translate(0 0)">
  <path fill="#101f30" d="M-11 -9V-26H217V-9Z"/>
 <rect y="-103" width="201" height="86" rx="4" fill="#982522"/>
@@ -1475,6 +1480,8 @@
 </g>
 </g>
 </g>
+</g>
+<g id="foothills">
 <path fill="#0a2330" d="M0 693Q303 805 680 895Q1240 935 1600 693V1100H0Z"/>
  <g fill="#092330">
 <path transform="translate(0 959) scale(0.94)" d="M-2 0V-9L-26 -5 -13 -25 -21 -22 -10 -41 -16 -39 -7 -59 -11 -55 0 -101 9 -61 6 -63 16 -39 10 -43 22 -21 13 -25 27 -7 2 -10V0Z"/>
@@ -1530,6 +1537,7 @@
 <path transform="translate(2910 896.5) scale(1.64)" d="M-2 0V-9L-26 -5 -13 -25 -21 -22 -10 -41 -16 -39 -7 -59 -11 -55 0 -101 9 -61 6 -63 16 -39 10 -43 22 -21 13 -25 27 -7 2 -10V0Z"/>
 </g>
  <path fill="#061e2a" d="M0 888Q470 912 882 968T1600 831V1100H0"/>
+</g>
 <g class="depot">
 <g transform="translate(960 364)">
  <path d="M-320 496H840V710H-320Z" fill="#0a2130"/>

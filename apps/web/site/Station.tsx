@@ -5,6 +5,17 @@ const destinations = { home: 'Home', discover: 'Discover', create: 'Create', let
 export type Destination = keyof typeof destinations
 type Action = string | (() => void)
 
+export function Wordmark() {
+  return (
+    <span className="wordmark" translate="no">
+      <svg viewBox="0 0 104 52" aria-hidden="true">
+        <path fill="currentColor" d="M52 1Q54 22 69 25Q54 28 52 49Q50 28 35 25Q50 22 52 1M2 10H42L38 15H8ZM12 20H33L29 25H18ZM22 30H36L42 35H28ZM102 10H62L66 15H96ZM92 20H71L75 25H86ZM82 30H68L62 35H76Z"/>
+      </svg>
+      Sledge
+    </span>
+  )
+}
+
 function Route({ action, current, children, disabled }: {
   action: Action
   current?: boolean
@@ -40,12 +51,7 @@ export function StationShell({ routes, current, account, busy, children }: {
         document.getElementById('content')?.focus()
       }}>Skip to main content</a>
       <header className="rail-header">
-        <span className="wordmark" translate="no">
-          <svg viewBox="0 0 104 52" aria-hidden="true">
-            <path fill="currentColor" d="M52 1Q54 22 69 25Q54 28 52 49Q50 28 35 25Q50 22 52 1M2 10H42L38 15H8ZM12 20H33L29 25H18ZM22 30H36L42 35H28ZM102 10H62L66 15H96ZM92 20H71L75 25H86ZM82 30H68L62 35H76Z"/>
-          </svg>
-          Sledge
-        </span>
+        <Wordmark />
         <nav aria-label="Main">
           {(Object.keys(destinations) as Destination[]).map(key => routes[key] &&
             <Route key={key} action={routes[key]} current={key === current} disabled={busy}>
