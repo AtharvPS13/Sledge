@@ -123,6 +123,17 @@ fieldset fieldset,
   border-bottom: 0;
 }
 .story .wordmark { margin-right: auto }
+.story .rail-header button:last-child {
+  padding-inline: clamp(.85rem, 2vw, 1.45rem);
+  border: 1px solid var(--brass);
+  border-radius: 4px;
+  color: var(--brass);
+}
+.story .rail-header button:last-child:is(:hover,:focus-visible) {
+  background: var(--brass);
+  color: var(--night);
+  text-decoration: none;
+}
 .rail.story main {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
@@ -197,24 +208,48 @@ fieldset fieldset,
   border-left: .7rem solid;
 }
 .story main button:hover, .playback > button:enabled:hover { background: var(--ivory); color: var(--night) }
-.stops { display: grid; grid-template-columns: repeat(4,1fr); gap: 0; margin-right: auto }
+.stops {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0;
+  width: clamp(14rem, 22vw, 21rem);
+  margin-right: auto;
+}
 .stops > span {
   grid-column: 1/-1;
-  padding-left: .25rem;
-  font: .9rem/1.25 ui-monospace, monospace;
+  font: 700 .95rem/1.25 'Barlow Condensed', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .11em;
+  text-transform: uppercase;
   color: var(--brass);
 }
-.stops button { position: relative; padding: 0 .25rem; background: none; border: none; min-height: 32px }
+.stops button { position: relative; padding: 0; background: none; border: none; min-height: 36px }
 .stops button::before, .stops button span {
   content: '';
   display: block;
-  background: #72838b;
-  height: 3px;
+  background: var(--rule);
+  height: 2px;
 }
-.stops button span { position: relative; margin-top: -3px; background: var(--brass); transform: scaleX(0); transform-origin: left }
+.stops button span { position: relative; margin-top: -2px; background: var(--brass); transform: scaleX(0); transform-origin: left }
+.stops button::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  border: 2px solid var(--rule);
+  background: var(--night);
+}
+.stops button:has(.passed)::after, .stops [aria-current]::after {
+  background: var(--brass);
+  border-color: var(--brass);
+}
+.stops [aria-current]::after { outline: 2px solid var(--brass); outline-offset: 3px }
+.stops button:is(:hover,:focus-visible)::after { border-color: var(--ivory) }
 .stops .passed, .stops [aria-current] span { transform: scaleX(1) }
 .stops button:is(:hover,:focus-visible)::before { background: var(--ivory) }
-.stops [aria-current]::before { background: #b98b50 }
 @media (prefers-reduced-motion: no-preference) {
   .stops [aria-current] span { animation: count-down 8.5s linear both }
   .still .stops [aria-current] span { animation-play-state: paused }
@@ -300,15 +335,15 @@ fieldset fieldset,
   .narration p:last-child { margin: .6rem 0; font-size: 1rem }
   .story-alps { top: auto; height: 78% }
   .story::before { background: linear-gradient(var(--night) 45%, #071e32b5 82%, var(--night)) }
-  .scene-0::before { background: linear-gradient(var(--night) 30%, transparent 59%, transparent 73%, var(--night) 88%) }
+  .scene-0::before { background: linear-gradient(var(--night) max(28%, 14rem), transparent 59%, transparent 73%, var(--night) 88%) }
   .carriage { width: min(100%, 37svh) }
   .story:not(.scene-4) main { touch-action: pan-y pinch-zoom }
   .playback { padding: .5rem 4% max(.75rem, env(safe-area-inset-bottom)); gap: .6rem }
   .scene-step { display: none }
   .story:not(.scene-4) main { -webkit-touch-callout: none }
-  .stops { flex: 1 }
-  .stops button { min-width: 0; min-height: 44px; padding-inline: .16rem }
-  .stops > span { display: none }
+  .stops { flex: 1; max-width: 20rem }
+  .stops button { min-width: 0; min-height: 44px }
+  .stops > span { font-size: .85rem }
   .playback .motion { font-size: .9rem; margin: 0; padding: .5rem .25rem }
   .scene-0 .story-alps { height: 81% }
   .join-story { padding: .85rem 0; background: #132d59de }

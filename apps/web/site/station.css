@@ -90,8 +90,7 @@
   touch-action: manipulation;
 }
 .rail-header nav [aria-current],
-.rail-header :is(button, a):is(:hover,:focus-visible),
-.departures summary {
+.rail-header :is(button, a):is(:hover,:focus-visible) {
   color: var(--brass);
   text-decoration: underline;
   text-underline-offset: .45em;
@@ -121,16 +120,17 @@
   padding-block: 1.35rem;
 }
 .at-station main {
-  width: min(46%, 40rem);
-  margin-left: 8%;
-  padding: clamp(2rem, 11svh, 9rem) 0 3rem;
+  width: min(46%, 36rem);
+  margin-left: 7%;
+  padding: clamp(1.5rem, 6svh, 6rem) 0 3rem;
 }
 .at-station main:focus-visible { outline-offset: -3px }
 .departures {
   background: var(--board, var(--panel));
-  --inset: clamp(1.5rem, 3vw, 3rem);
+  --inset: clamp(1.25rem, 2.5vw, 2.5rem);
   padding: var(--inset);
-  box-shadow: 0 12px 30px #061d2938;
+  box-shadow: 0 3px 0 #132d5938, 0 14px 32px #061d294d;
+  container-type: inline-size;
 }
 .rail-sign {
   display: flex;
@@ -153,7 +153,6 @@
   color: #142e59;
 }
 .departures :focus-visible { outline-color: var(--brass) }
-.departures .rail-sign { border: none; padding: 0 }
 :is(.departures, .pass-print, .booking-plate) .rail-sign {
   align-items: center;
   gap: .8rem;
@@ -174,20 +173,20 @@
   letter-spacing: .035em;
 }
 .departures h1 {
-  font: clamp(2.65rem, 5vw, 5rem)/1.12 var(--display);
+  font: clamp(2.65rem, 5vw, 4.5rem)/1.06 var(--display);
   letter-spacing: -.035em;
-  margin: .28em 0 .36em;
+  margin: .22em 0 .32em;
 }
 .rail-list {
-  padding-block: .5rem 1rem;
-  min-height: 7rem;
+  padding-bottom: 1.5rem;
+  min-height: 6rem;
 }
 .rail-list h2, .rail-list strong {
   display: block;
   font: clamp(1.65rem, 2.4vw, 2.5rem)/1.2 var(--display);
   margin: 0;
 }
-.rail-list p { margin: .4rem 0 0; text-wrap: pretty }
+.rail-list p { margin: .4rem 0 0; text-wrap: balance }
 .rail-list:has([role="status"]) {
   display: grid;
   align-items: end;
@@ -195,7 +194,8 @@
 .rail-list [role="alert"] { color: var(--board-alert, #ffd3b8) }
 .rail-list ul {
   display: block;
-  margin: -.5rem 0 -1rem;
+  margin: 0 0 -.5rem;
+  border-top: 1px solid var(--rule);
   padding: 0;
   list-style: none;
 }
@@ -220,21 +220,24 @@
 }
 .rail-list small span { display: inline-block }
 .rail-list li button > span:last-child { font-size: 1.6rem }
-.rail-list button:is(:hover,:focus-visible), .departures summary:is(:hover,:focus-visible) { color: var(--board-hover, #ffe0aa) }
+.rail-list button:is(:hover,:focus-visible) strong { text-decoration: underline; text-underline-offset: .15em }
+.departures summary:is(:hover,:focus-visible) { color: var(--board-hover, var(--ivory)) }
 .rail-list > button {
   margin-top: 1rem;
   text-decoration: underline;
   text-underline-offset: .25em;
 }
+.rail-list > button:hover { text-decoration-thickness: 2px }
 .rail-actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: .5rem 1rem;
-  margin: .65rem calc(-1 * var(--inset)) calc(-1 * var(--inset));
-  padding: 1.25rem var(--inset);
+  gap: .5rem clamp(.75rem, 5cqi, 1.75rem);
+  margin: 0 calc(-1 * var(--inset)) calc(-1 * var(--inset));
+  padding: 1rem var(--inset);
   border-top: 1px dashed var(--rule);
 }
+.rail-actions:empty { display: none }
 @media (forced-colors: none) {
   .rail-actions {
     background: #f7fbff;
@@ -250,7 +253,41 @@
 .rail-actions :is(button, a):is(:hover,:focus-visible) { background: var(--board-hover, var(--ivory)) }
 .rail-actions details { margin: 0; min-width: 0 }
 .rail-actions details[open] { width: 100% }
-.rail-actions input { background: var(--ivory); color: var(--night) }
+.rail-actions summary {
+  gap: .6rem;
+  color: var(--brass);
+}
+.rail-actions summary::-webkit-details-marker { display: none }
+.rail-actions summary::after {
+  content: '';
+  width: .48em;
+  height: .48em;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-.12em) rotate(45deg);
+}
+.rail-actions details[open] summary::after { transform: translateY(.12em) rotate(225deg) }
+/* Keep the invitation toggle beside Create while the form opens below both. */
+@supports selector(details::details-content) {
+  .rail-actions details { display: contents }
+  .rail-actions details::details-content { flex-basis: 100%; min-width: 0 }
+  .rail-actions details:not([open])::details-content { display: none }
+}
+.rail-actions label { margin: .5rem 0 1rem }
+.rail-actions input {
+  margin-top: .5rem;
+  min-height: 48px;
+  border: 1px solid #607895;
+  border-radius: 2px;
+  background: var(--ivory);
+  color: var(--night);
+  font-size: 1rem;
+}
+@container (max-width: 21rem) {
+  .rail-actions { font-size: clamp(.875rem, 4.8cqi, 1rem); gap: .25rem 4cqi; padding-block: .75rem }
+  .rail-actions :is(button, a) { padding-inline: 3cqi }
+  .rail-actions summary { gap: .4rem }
+}
 .rail-local {
   margin-top: 1rem;
   background: var(--night);
@@ -259,8 +296,18 @@
   text-wrap: pretty;
 }
 main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) auto 4rem }
+main:has(.discover):focus-visible { outline-color: var(--night); outline-offset: .65rem }
 .collection { display: grid; grid-template-columns: 40% 60%; align-items: center }
 .collection p { margin: .9rem 0 0; max-width: 39ch; text-wrap: pretty }
+.collection .wax {
+  margin: 1rem 0 0;
+  min-height: 48px;
+  border: 0;
+  border-radius: 4px;
+  padding-inline: 1.25rem;
+  background: var(--seal);
+}
+.collection .wax:hover { background: var(--night) }
 .rail .discover .rail-sign { color: #b82540; padding: 0; border: none; margin: 0; gap: .65rem; justify-content: flex-start; align-items: center }
 .discover .rail-sign::before { content: ''; background: currentColor; width: 1.7rem; height: 2px }
 .mountain-post { display: block; width: 100% }
@@ -307,6 +354,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
   text-decoration: underline;
   text-underline-offset: .25em;
 }
+.theme-filters > button:hover { color: var(--night); text-decoration-thickness: 2px }
 .theme-filters input::placeholder { color: #53637d }
 .discover details[open] > p { text-wrap: pretty; margin-block: .65rem }
 .discover details[open] > strong { display: block; margin-top: 1.25rem }
@@ -408,6 +456,8 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
     margin: auto;
     padding-top: 0;
   }
+  .departures { --inset: clamp(.8rem, 10vw - 1.2rem, 1.75rem) }
+  .rail-list { min-height: 0; padding-bottom: 1rem }
 }
 
 .dropdown { width: 100%; min-width: 0 }
@@ -520,6 +570,11 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
   display: flex;
   align-items: center;
   gap: .65rem;
+}
+.rail-account .pass-badge + button {
+  margin-left: .35rem;
+  padding-left: 1rem;
+  background: linear-gradient(var(--rule),var(--rule)) left center / 1px 1.25rem no-repeat;
 }
 .pass-badge .portrait { width: 40px }
 .rail-header .pass-badge { min-width: 48px }
@@ -641,7 +696,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 }
 .pass-fields :focus-visible, .pass-options label:has(:focus-visible) {
   outline: 3px solid #3767ad;
-  outline-offset: 5px;
+  outline-offset: 2px;
 }
 .pass-fields #pass-name { color: var(--night); background: #f7fbff; border-radius: 2px; min-height: 48px }
 @media (max-width: 68rem) {
@@ -686,7 +741,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 .pass-dialog .pass-fields { border: 0; margin: 0; min-width: 0; padding: clamp(1rem, 2.3vw, 2rem); display: block }
 .pass-fields p { margin: .6rem 0 }
 .pass-fields .pass-options { gap: .3rem; justify-content: space-between }
-.pass-fields .pass-options label { margin-block: .15rem }
+.pass-fields .pass-options label { margin-block: .45rem }
 .pass-fields .pass-options label:has(span) { width: min(14.6%,48px) }
 .pass-fields .pass-options span { width: min(88%, 34px); height: auto; aspect-ratio: 1 }
 .pass-fields .pass-options label:has(svg) { width: min(18%, 64px) }
@@ -696,7 +751,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
 .pass-fields #pass-name { width: 100%; padding: .5rem .75rem }
 .pass-fields #pass-name:read-only { border: 1px dashed var(--rule) }
 .stitch { border-block: 1px dashed var(--rule); padding-block: .4rem }
-.pass-fields .stitch fieldset { display: flow-root; padding: .12rem 0; min-width: 0 }
+.pass-dialog .pass-fields .stitch fieldset { display: flow-root; padding: .16rem 0; min-width: 0 }
 .stitch legend { float: left; width: 24%; line-height: 44px }
 .stitch div { display: grid; grid-template-columns: repeat(3,1fr); gap: 3px }
 .pass-fields .stitch label { position: relative; width: 100%; margin: 0; display: block }
@@ -710,6 +765,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(1.5rem,3vw,3rem) aut
   .pass-dialog .pass-fields { padding: .65rem .9rem }
   .pass-dialog .pass-fields p { font-size: .85rem; margin: .35rem 0 }
   .pass-dialog .pass-fields fieldset { padding: 0 }
+  .pass-dialog .pass-options label { margin-block: .35rem }
   .pass-dialog .pass-label .pass-link { min-height: 38px; padding-block: 0 }
   .pass-dialog .pass-options label:has(svg) { max-width: 54px }
   .pass-dialog .pass-print { position: sticky; top: 0; z-index: 1; padding: .4rem 1rem; grid-template-columns: 4.7rem minmax(0, 1fr) }
