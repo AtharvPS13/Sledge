@@ -117,6 +117,34 @@ type Exchange = {
   members: string[]
 }
 
+// Keep unrelated seats, delivery history and moderation holds. Never silently
+// redraw an assignment that somebody may have opened before account removal.
+export function scrubPostcard(body: string, subject: string) {
+  const room: Exchange = JSON.parse(body)
+  const keep = (user: string) => user !== subject
+  const owner = room.owner === subject
+  if (owner) {
+    room.owner = ''
+    if (!room.phase) room.listed = false
+  }
+  if (room.phase && room.phase !== 'Complete' && (owner || room.members.includes(subject))) room.phase = 'Hold'
+  room.members = room.members.filter(keep)
+  room.applicants = room.applicants.filter(a => keep(a.subject))
+  for (const a of room.applicants) if (a.avoid) a.avoid = a.avoid.filter(keep)
+  room.edges = room.edges?.filter(pair => !pair.includes(subject))
+  room.deliveries = room.deliveries?.filter(d => keep(d.from) && keep(d.to))
+  room.prompts = room.prompts?.filter(post => keep(post.author))
+  for (const post of room.prompts ?? []) post.hiddenBy = post.hiddenBy.filter(keep)
+  for (const incident of room.cases) {
+    if (incident.target === subject) incident.target = ''
+    if (incident.reporter === subject) incident.reporter = ''
+    for (const decision of incident.history) if (decision.actor === subject) decision.actor = ''
+  }
+  if (JSON.stringify(room) === body) return
+  room.revision++
+  return JSON.stringify(room)
+}
+
 export function listing(r: Exchange, now: number) {
   if (!r.listed || r.deadline + (r.phase ? 7 * 86400000 : 0) <= now) return
   const { id, revision, theme, deadline } = r
@@ -237,16 +265,28 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
   // One guard per small, closed pilot. Serialize new blocks against concurrent admissions and sends.
   const guard = key('PILOT', 'BLOCKS')
   async function safety() {
-    const row = (await client.send(new GetItemCommand({ TableName, Key: guard, ConsistentRead: true }))).Item
-    return { pairs: JSON.parse(row?.body.S ?? '[]') as Block[], version: Number(row?.revision.N ?? 0) }
+    // A configured reviewer may not have signed in yet. A disabled profile,
+    // however, can no longer hear appeals and must not count toward coverage.
+    const [guardRead, reviewers] = await Promise.all([
+      client.send(new GetItemCommand({ TableName, Key: guard, ConsistentRead: true })),
+      Promise.all(pilot.reviewers.map(async subject => {
+        const { Item } = await client.send(new GetItemCommand({
+          TableName, Key: key('U#' + subject, 'PROFILE'), ConsistentRead: true, ProjectionExpression: 'disabled',
+        }))
+        return Item && Item.disabled?.BOOL !== false ? '' : subject
+      })),
+    ])
+    const row = guardRead.Item
+    return { pairs: JSON.parse(row?.body.S ?? '[]') as Block[], version: Number(row?.revision.N ?? 0),
+      staffed: covered({ ...pilot, reviewers }) }
   }
   async function directory(p?: Principal, open?: { id: string; type: 'reveal' | 'inbox'; revision: number }) {
-    const { pairs } = await safety()
+    const { pairs, staffed } = await safety()
     const rows = await read()
     return rows.flatMap((r) => {
       const card = listing(r, clock())
       if (!card) return []
-      const paused = held(r, pairs) || !covered(pilot)
+      const paused = held(r, pairs) || !staffed
       if (paused) card.status = 'Paused'
       if (!p) return [card]
       const owner = r.owner === p.subject
@@ -325,8 +365,8 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
     const cmd = parsed.data,
       now = clock(),
       user = p.subject
-    const { pairs, version } = await safety()
-    const eligible = (u: string) => covered(pilot) && pilot.eligible.includes(u)
+    const { pairs, version, staffed } = await safety()
+    const eligible = (u: string) => staffed && pilot.eligible.includes(u)
     let r: Exchange
     if (cmd.type === 'list') {
       if (!eligible(user) || !pilot.hosts.includes(user)) throw new RoomError('FORBIDDEN')
@@ -353,7 +393,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
           delete self.promptPolicy
           for (const post of r.prompts ?? []) if (post.author === user) post.withdrawn = true
         } else {
-          if (!beforeDraw(r) || !covered(pilot) || held(r, pairs)) throw new RoomError('PAUSED')
+          if (!beforeDraw(r) || !staffed || held(r, pairs)) throw new RoomError('PAUSED')
           if (cmd.type === 'promptConsent') self.promptPolicy = cmd.policyVersion
           else {
             if (self.promptPolicy !== policyVersion) throw new RoomError('FORBIDDEN')
@@ -417,7 +457,7 @@ export function postcards(client: DynamoDBClient, TableName: string, pilot: Pilo
           c.history.push({ actor: user, action: cmd.action, reason: cmd.reason, time: now })
           c.appealed = false
         }
-      } else if (cmd.type !== 'cancel' && (held(r, pairs) || !covered(pilot))) throw new RoomError('PAUSED')
+      } else if (cmd.type !== 'cancel' && (held(r, pairs) || !staffed)) throw new RoomError('PAUSED')
       else if (
         cmd.type === 'lock' ||
         cmd.type === 'ready' ||

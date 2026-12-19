@@ -3,6 +3,7 @@ import { ConditionalCheckFailedException, DeleteItemCommand, DynamoDBClient, Put
 import { z } from 'zod';
 import type { FreshPrincipal, Principal } from '../auth/principal.ts';
 import { createRoomCommands } from './commands.ts';
+import { scrubPostcard } from './postcards.ts';
 import { fenceSeat } from './repair.ts';
 import { authCondition, digest, enabled, encodeRoom, key, num, parseState, profileKey, roomKey,
   RoomError, str, validPrincipal, type Item } from './rooms.ts';
@@ -122,6 +123,13 @@ export function createPrivacyService(client: DynamoDBClient, TableName: string,
     ] }));
   }
 
+  async function replacePostcardData(item: Item, body: string) {
+    await client.send(new PutItemCommand({
+      TableName, Item: { ...item, body: str(body), revision: num(Number(item.revision.N) + 1) },
+      ConditionExpression: 'revision = :rev', ExpressionAttributeValues: { ':rev': item.revision },
+    }));
+  }
+
   // Account pointers alone miss people who previously left. Bounded base-table pages also scrub
   // historical seats and private command keys. No new membership can be written after disable.
   async function purgeAccount(subject: string) {
@@ -133,7 +141,10 @@ export function createPrivacyService(client: DynamoDBClient, TableName: string,
     for (const item of page.Items ?? []) {
       const pk = item.PK?.S ?? '', sk = item.SK?.S ?? '';
       if (pk.startsWith('R#') && sk === 'STATE') await cleanMembership(subject, item, job.untrackedPurchase?.BOOL !== false);
-      else if ((pk === 'U#' + subject && sk !== 'PROFILE' && sk !== 'PURGE') ||
+      else if (pk === 'POSTCARDS') {
+        const body = scrubPostcard(item.body.S!, subject);
+        if (body) await replacePostcardData(item, body);
+      } else if ((pk === 'U#' + subject && sk !== 'PROFILE' && sk !== 'PURGE') ||
           (pk.startsWith('R#') && sk.startsWith('CMD#' + subject + '#'))) {
         await client.send(new DeleteItemCommand({ TableName, Key: key(pk, sk) }));
       }
@@ -146,6 +157,14 @@ export function createPrivacyService(client: DynamoDBClient, TableName: string,
       await client.send(new PutItemCommand({ ...write, Item: { ...job, revision: num(revision + 1),
         cursor: { M: page.LastEvaluatedKey } } }));
     } else {
+      // Keep blocks in force until every club room has been scrubbed. The
+      // revision check also fences an unrelated block added during this read.
+      const guard = await get(key('PILOT', 'BLOCKS'));
+      if (guard) {
+        const pairs: string[][] = JSON.parse(guard.body.S!);
+        const keep = pairs.filter(pair => !pair.includes(subject));
+        if (keep.length !== pairs.length) await replacePostcardData(guard, JSON.stringify(keep));
+      }
       await client.send(new DeleteItemCommand(condition));
     }
     return true;

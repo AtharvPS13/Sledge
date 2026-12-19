@@ -4,6 +4,7 @@ import { randomUUID as uuid } from 'node:crypto';
 import { DeleteTableCommand, PutItemCommand } from '@aws-sdk/client-dynamodb';
 import { init, localStore } from '../../../infra/local/store.ts';
 import { createRoomCommands } from './commands.ts';
+import { postcards } from './postcards.ts';
 import { createPrivacyService } from './privacy.ts';
 import { createRepairService } from './repair.ts';
 import { createDrawService } from './draw.ts';
@@ -132,4 +133,60 @@ test('expiry denies reads before TTL and bounded sweeper deletes expired records
   assert.ok(await get(publisher));
   await assert.rejects(rooms.read(people[0], rid), err('UNAVAILABLE'));
   assert.ok(state.edges);
+});
+
+test('account purge scrubs club seats, draws and blocks without lifting other holds or counting disabled reviewers', async () => {
+  const [player, host, other, reviewer, backup] = await Promise.all(Array.from({ length: 5 }, actor));
+  const gone = player.subject, a = host.subject, b = other.subject;
+  const club = postcards(client, TableName, { hosts: [a], eligible: [a, b, gone],
+    reviewers: [reviewer.subject, backup.subject] }, clock);
+  const guard = key('PILOT', 'BLOCKS');
+  await put({ ...guard, revision: num(5), body: str(JSON.stringify([[a, gone], [gone, b], [a, b]])) });
+  const room = { deadline: now + 86_400_000, revision: 3, owner: a, theme: 'Books', listed: true,
+    members: [a, b, gone], applicants: [a, b, gone].map(subject =>
+      ({ subject, alias: uuid(), state: 'Approved', avoid: [gone], preference: 'Pines' })),
+    prompts: [{ author: gone, hiddenBy: [] }, { author: a, hiddenBy: [gone] }], cases: [] };
+  const opened = uuid(), drawn = uuid(), owned = uuid();
+  for (const exchange of [
+    { ...room, id: opened },
+    { ...room, id: owned, owner: gone },
+    { ...room, id: drawn, phase: 'Sending', edges: [[a, gone], [gone, b], [b, a]],
+      deliveries: [{ from: gone, to: b }, { from: b, to: a }],
+      cases: [{ reporter: gone, target: a, history: [{ actor: reviewer.subject, action: 'Suspend' }] },
+        { reporter: b, target: gone, history: [] }] },
+  ]) await put({ ...key('POSTCARDS', exchange.id), body: str(JSON.stringify(exchange)),
+    revision: num(3), purgeAtEpoch: num(seconds + 86400) });
+
+  async function remove(p: typeof player) {
+    await privacy.disable({ ...p, authenticatedAt: seconds }, { confirm: true, untrackedPurchase: false });
+    for (let i = 0; i < 100 && await privacy.purgeAccount(p.subject); i++) { /* restartable scan */ }
+    assert.equal(await get(key('U#' + p.subject, 'PURGE')), undefined);
+  }
+  await remove(player);
+  for (const id of [opened, owned, drawn]) {
+    const row = (await get(key('POSTCARDS', id)))!;
+    assert.ok(!row.body.S!.includes(gone));
+    assert.equal(row.revision.N, '4');
+    assert.equal(row.purgeAtEpoch.N, String(seconds + 86400));
+    const clean = JSON.parse(row.body.S!);
+    assert.equal(clean.revision, 4);
+    assert.deepEqual(clean.members, [a, b]);
+    assert.equal(clean.phase, id === drawn ? 'Hold' : undefined);
+    assert.equal(clean.listed, id !== owned);
+    assert.deepEqual(clean.prompts, [{ author: a, hiddenBy: [] }]);
+    if (id === drawn) {
+      assert.deepEqual(clean.edges, [[b, a]]);
+      assert.deepEqual(clean.deliveries, [{ from: b, to: a }]);
+    }
+  }
+  assert.deepEqual(JSON.parse((await get(guard))!.body.S!), [[a, b]]);
+  assert.equal((await get(guard))!.revision.N, '6');
+  assert.equal((await club.directory()).find(r => r.id === opened)?.status, 'Open');
+  await assert.rejects(club.execute(host, { type: 'unlist', id: opened, revision: 3 }), err('STALE'));
+  await remove(reviewer);
+  const held = (await get(key('POSTCARDS', drawn)))!;
+  assert.ok(!held.body.S!.includes(reviewer.subject));
+  assert.equal(JSON.parse(held.body.S!).cases[0].history[0].action, 'Suspend');
+  assert.equal((await club.directory()).find(r => r.id === opened)?.status, 'Paused');
+  await assert.rejects(club.execute(host, { type: 'list', theme: 'Books' }), err('FORBIDDEN'));
 });
