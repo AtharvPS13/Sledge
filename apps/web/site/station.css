@@ -313,7 +313,7 @@ main:has(.discover) { width: min(88%, 72rem); margin: clamp(2rem,5vw,4rem) auto 
   .discover summary:is(:hover, :focus-visible) .poster { transform: translateY(-5px) rotate(-1deg) }
   :is(.discover summary:is(:hover,:focus-visible), .discover details[open], .directory .ticket:is(:hover,:focus-within)) .poster {
     .post-stars { animation: twinkle 1.2s ease-in-out }
-    .turning-leaf { transform-origin: 149px 112px; animation: turn-page .82s ease-in-out }
+    .turning-leaf { transform-origin: 149px 99px; animation: turn-page .82s ease-in-out }
     .window-light path { animation: light-window 1.15s ease-out }
     .window-light path + path { animation-delay: .18s }
     .wrapped-gift { transform-origin: 163px 120px; animation: offer-gift .95s ease-in-out }

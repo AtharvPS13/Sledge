@@ -9,48 +9,71 @@ const date = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', 
 // Three linocut scenes share the same mountain pass, with a different foreground at each stop.
 export function Poster({ theme }: { theme: string }) {
   const books = theme === 'books', studio = theme === 'indie'
+  const sparks = books ? [[95, 31], [32, 114], [268, 125]] :
+    studio ? [[112, 16], [243, 42], [52, 115]] : [[110, 36], [184, 53], [235, 119], [64, 128]]
   return (
     <svg className="poster" viewBox="0 0 300 176" aria-hidden="true">
-      <path fill={books ? '#1d3e78' : studio ? '#973a2b' : '#1d3e78'} d="M0 0h300v176H0z" />
+      <path fill={studio ? '#973a2b' : '#1d3e78'} d="M0 0h300v176H0z" />
       <g className="post-stars" fill="#fff9db">
         {Array.from({ length: 24 }, (_,i) => <circle key={i} cx={11+i*37%273} cy={14+i*47%71} r={.5+i%3*.35}/>)}
       </g>
-      <circle cx={studio ? 93 : 220} cy="59" r="40" fill="#ffd798"/>
-      {books && <circle cx="202" cy="48" r="36" fill="#1d3e78"/>}
-      <path fill="#cfe8ff" d="M0 106 63 43l21 21 17-9 46 46 38-34 12 6 38-25 65 55v73H0z"/>
-      <path fill="#fff2d5" d="m0 106 63-63 21 21 17-9 46 46-43-29-6 12-6-11-20 14 6-18-14-10-14 28 2-20zm158-14 27-25 12 6 38-25 65 55-55-33 4 15-15-20-18 24 6-21-18 14-18-7z"/>
-      <path fill="#1d3e78" d="M0 97q69-20 151 21 76-39 149-28v86H0Z"/>
+      {books ? <path fill="#ffdc96" d="M214 14a19 19 0 1 1-20 31 20 20 0 0 0 20-31"/> :
+        <circle cx={studio ? 59 : 220} cy="59" r="40" fill="#ffd798"/>}
+      <path fill={books ? '#295593' : studio ? '#5775a5' : '#cfe8ff'} d="M0 106 63 43l21 21 17-9 46 46 38-34 12 6 38-25 65 55v73H0z"/>
+      <path fill={books ? '#5385bd' : studio ? '#efad80' : '#fff2d5'} d="m0 106 63-63 21 21 17-9 46 46-43-29-6 12-6-11-20 14 6-18-14-10-14 28 2-20zm158-14 27-25 12 6 38-25 65 55-55-33 4 15-15-20-18 24 6-21-18 14-18-7z"/>
+      <path fill={books ? '#102b56' : '#1d3e78'} d="M0 97q69-20 151 21 76-39 149-28v86H0Z"/>
       {[14, 44, 256, 285].map((x, i) => (
         <path key={x} transform={`translate(${x} 142) scale(${i % 2 ? .65 : 1})`}
           fill="#3767ad" d="m0-82-14 36 7-2-16 26 10-3L-31 0h62L13-25l10 3L7-48l7 2Z"/>
       ))}
-      <path fill="#fff0d0" d="M0 145q80-18 141 0t159-15v46H0Z"/>
+      <path fill={books ? '#102b56' : '#fff0d0'} d="M0 145q80-18 141 0t159-15v46H0Z"/>
       {books ? (
         <g>
-          <path fill="#a63a28" stroke="#ffd690" strokeWidth="3" d="m44 113 104 23 104-23 8 26-112 22-112-22z"/>
-          <path fill="#ffe4ac" d="m149 146-100-18 7-39q50-12 93 23 50-36 94-23l8 39z"/>
-          <path fill="#fff2d4" d="M149 146Q119 101 61 108l4-38q63 1 84 42 39-42 87-44l4 41q-56-1-91 37"/>
-          <path stroke="#a2613d" fill="none" strokeWidth="2" d="M149 112v34M78 86q27 2 49 17M77 94q27 2 49 17M226 85q-29 4-54 18M227 93q-29 4-54 18"/>
-          <path d="M101 77q-10-20-22-23 23 2 22 23m5-9q-2-13 10-24-1 16-10 24" fill="#e8aa62"/>
+          <path fill="#b82c37" stroke="#ffbb61" strokeWidth="2" d="M52 87q54-3 97 25 41-28 97-25l13 51-97 15q-13 13-26 0l-97-15Z"/>
+          <path fill="#ffcc79" d="M57 82q46-4 92 24 46-28 92-24l10 49q-56 0-102 18-46-18-102-18Z"/>
+          <path fill="none" stroke="#ae6532" strokeWidth="1.4" d="M50 124q55-1 92 20m106-20q-55-1-92 20M53 117q47-2 83 20m109-20q-47-2-83 20"/>
+          <path fill="#fff5d8" d="M149 99Q112 62 63 66l-8 47q53-2 94 34 41-36 94-34l-8-47q-49-4-86 33"/>
+          <path fill="#f5d79e" d="M149 99q-10-11-23-17l12 56 11 9Z"/>
+          <path stroke="#703935" fill="none" strokeWidth="2" d="M149 99v49M99 84q14 4 24 11M97 92q14 4 27 12M71 97q29 0 54 16M223 80q-27 1-51 15m52-7q-27 1-52 16m54-8q-29 1-54 17"/>
+          <path fill="#ba3631" d="m84 76 2 7 7 3-8 2-4 7-1-8-7-3 8-2Z"/>
+          <path fill="#be2739" d="M200 115q5-3 14-4l6 45-9-5-6 8Z"/>
+          <path fill="#ffbd6a" d="m206 137 3-6 5 5-3 5Z"/>
           <g className="turning-leaf" opacity="0">
-            <path fill="#fff4d9" stroke="#d49a56" d="M149 112q39-42 87-44l4 41q-56-1-91 37Z"/>
-            <path stroke="#a2613d" fill="none" strokeWidth="2" d="M226 85q-29 4-54 18M227 93q-29 4-54 18"/>
+            <path fill="#fff5d8" stroke="#c38944" d="M149 99q37-37 86-33l8 47q-53-2-94 34Z"/>
+            <path stroke="#703935" fill="none" strokeWidth="2" d="M223 80q-27 1-51 15m52-7q-27 1-52 16m54-8q-29 1-54 17"/>
           </g>
-          <path fill="#a53228" d="m200 101 10-4 6 47-8-5-5 9z"/>
+          <path fill="#ffce75" d="m149 47 3 12 10 4-10 3-3 13-3-13-10-3 10-4Zm-26-3 2 6 5 2-5 2-2 6-2-6-5-2 5-2Zm43-18 2 9 7 2-7 3-2 9-2-9-7-3 7-2Z"/>
         </g>
       ) : studio ? (
         <g>
-          <path fill="#f4b162" stroke="#3767ad" strokeWidth="4" d="M72 147V84l81-50 78 50v63Z"/>
-          <path fill="#6d2022" d="m57 94 95-67 91 67-90-40Z"/>
-          <path fill="none" stroke="#fff0d0" strokeWidth="8" d="m55 89 97-66 96 66"/>
-          <path fill="#1d3e78" d="M88 97h32v31H88zM182 97h32v31h-32zM134 147V97q18-23 35 0v50"/>
+          <path fill="#92b7df" d="m51 141 176-17 43 13-92 18-83-5Z"/>
+          <path fill="#b14a2d" d="M73 144V88l49-55 49 59v61Z"/>
+          <path fill="#742738" d="M171 153V91l65-11v61Z"/>
+          <path fill="#152f58" d="m72 99 50-57 49 63 65-12V76L122 29 72 87Z"/>
+          <path fill="#b14a2d" d="m74 104 48-52 46 58v32l-94-6Z"/>
+          <path fill="#142c50" d="m163 91 88-10v12l-80 15-10-13Z"/>
+          <path stroke="#ffcd75" strokeWidth="2.6" strokeLinecap="round" strokeDasharray=".3 7" d="m176 105 69-13"/>
+          <path fill="#fff2d5" d="M56 94q1-7 9-11l51-54q4-5 14-3l65 6q8 0 12 6l48 42q7 9-4 11l-27 4q-6 6-11 2l-37 7q-8 2-12-5l-42-55-55 55q-11 7-11-5"/>
+          <path fill="#c6e1fb" d="m129 33 46 59 72-9-70 15Z"/>
+          <path fill="#d8e6f6" d="m182 50 7 6 29 3-22-7Z"/>
+          <path fill="#772936" d="M182 50V23l14 1v28l-7 4Z"/>
+          <path fill="#d76438" d="m182 23 7 3v30l-7-6Z"/>
+          <path fill="#fff2d5" d="M178 25q0-10 11-8 13-1 11 9l-11 2Z"/>
+          <path fill="#142c50" d="M86 97h57v34l-57-4Zm93 14 21-4v40l-21 4Zm28-6 22-4v24l-22 4Z"/>
           <g className="window-light" fill="#ffcc68">
-            <path d="M90 99h28v27H90z"/>
-            <path d="M184 99h28v27h-28z"/>
+            <path d="M90 101h49v26l-49-3Z"/>
+            <path d="m210 108 16-3v17l-16 3Zm-27 6 13-3v13l-13 3Z"/>
           </g>
-          <path stroke="#f4b162" strokeWidth="3" d="M104 95v37m94-37v37M85 110h38m56 0h38"/>
-          <path stroke="#1d3e78" strokeWidth="7" fill="none" d="M76 78q76 30 150 0"/>
-          <path stroke="#ffe19b" strokeWidth="4" strokeLinecap="round" strokeDasharray="1 10" fill="none" d="M76 78q76 30 150 0"/>
+          <path stroke="#54283a" strokeWidth="2.5" d="m89 110 52 1m-35-12v27m17-27v29m95-22v19m-10-10 19-4"/>
+          <path fill="#772936" d="m75 94 4-4v51h-4Zm89 5 6 5v45h-6Z"/>
+          <path fill="#152f58" d="m82 126 65 4v5l-65-4Z"/>
+          <path fill="#fff2d5" d="M81 126q5-6 15-2l42 2q9-1 10 5Z"/>
+          <circle cx="121" cy="78" r="11" fill="#142c50"/>
+          <circle cx="121" cy="78" r="7.5" fill="#ffd178"/>
+          <path stroke="#742738" strokeWidth="2" d="M121 70v16m-8-8h16"/>
+          <circle cx="194" cy="133" r="1.8" fill="#ffd178"/>
+          <path fill="#fff0d0" d="M40 145q24-12 67-5l63 9q14-3 29-4 34-6 60-2l20 5v18H40Z"/>
+          <path fill="#e2b78b" d="m181 147 14-2q-4 5 12 7 27 5 26 24h-45q15-13-3-20-14-4-4-9"/>
         </g>
       ) : (
         <g>
@@ -69,7 +92,7 @@ export function Poster({ theme }: { theme: string }) {
           </g>
         </g>
       )}
-      {[[27, 24], [110, 36], [266, 21], [184, 53], [235, 119], [64, 128]].map(([x,y]) =>
+      {[[27, 24], [266, 21], ...sparks].map(([x,y]) =>
         <path key={x} transform={`translate(${x} ${y})`} fill="#fff2cd" d="M0-7 2-1 6 0 2 1 0 7-2 1-6 0-2-1Z"/>)}
       <path stroke="#ffdfa1" fill="none" d="M6 6h288v164H6z"/>
     </svg>
