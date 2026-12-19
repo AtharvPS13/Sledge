@@ -3,6 +3,7 @@ import { build } from 'esbuild'
 import AxeBuilder from '@axe-core/playwright'
 import { testLiveries } from './livery.test.mjs'
 import { choose, evidence } from './evidence.mjs'
+import { testReceipts } from './receipts.test.mjs'
 import { testRaceProfile, testRecoveryPages } from './lost.test.mjs'
 import { stationDetails, touchClock } from './scenery.test.mjs'
 import assert from 'node:assert/strict'
@@ -1213,6 +1214,7 @@ async function stationLayout(p) {
 }
 try {
   await testRecoveryPages(browser, local, files, settings)
+  await testReceipts(session)
   await testRaceProfile(session)
   await stationDetails(session)
   await legacyClosure()

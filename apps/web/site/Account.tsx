@@ -147,13 +147,16 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
       <div className="booking-plate">
         <div className="rail-sign">Alpine Express <span>№ 024</span></div>
         <Luggage/>
-        <p>Your pass stays in this tab. Friends see the name you use in their room.</p>
+        <p>Your pass is saved to your account. Friends see the name you use in their room.</p>
       </div>
       <div className="booking-page">
         <h1>Profile</h1>
         {children}
         <Liveries/>
         <Play/>
+        {switchAccount && <p><a href="/receipts.html" target="_blank" rel="noopener noreferrer">
+          Check sample draw receipts on Solana Devnet ↗
+        </a></p>}
         <h2>Account</h2>
         <p>{identity}</p>
         {switchAccount && <button onClick={switchAccount}>Switch account</button>}

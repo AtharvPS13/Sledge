@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
   ['site/site.js','apps/web/site/main.tsx','browser'],
+  ['site/reader.js','apps/web/site/reader.ts','browser'],
   ['site/lost.js','apps/web/site/lost.mjs','browser'],
   ['web/entry.js', 'apps/web/entry.ts', 'browser'],
   ['web/public-preview.js', 'apps/web/public-preview.ts', 'browser'],
@@ -58,6 +59,8 @@ const productionSources = new Set([
   ...['postcards', 'anchor', 'commands', 'draw', 'lambda-adapter', 'privacy', 'progress', 'repair', 'rooms', 'seats', 'transport']
     .map(name => 'services/api/rooms/' + name + '.ts'),
   'services/publisher/job.ts',
+  'services/publisher/reader.ts',
+  'services/publisher/message.ts',
 ]);
 
 export function checkReleaseEnvironment(env) {
@@ -106,7 +109,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
     const result = await build({
       absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
-      minify: name === 'site/lost.js',
+      minify: name === 'site/lost.js' || name === 'site/reader.js',
       platform, format: platform === 'node' ? 'cjs' : 'esm',
       target: platform === 'node' ? 'node24' : 'es2022', jsx: 'automatic',
       outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
@@ -122,7 +125,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   }
   // Check reviewed source as well as the emitted code: bundling removes unused assignments.
   for (const path of sources) checkReleaseText(await readFile(resolve(root, path), 'utf8'));
-  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','postcard.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
+  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','receipts.html','receipts.css','postcard.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'letters.css','scenery.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
