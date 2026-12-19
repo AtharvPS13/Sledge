@@ -30,7 +30,7 @@ const click = (p, name) => p.getByRole('button', { name, exact: true }).click()
 const see = (p, text) => p.getByText(text, { exact: true }).first().waitFor()
 const errors = []
 const loseReply = new WeakSet()
-async function session(index, intercept, beforeLogin, pass = 'skip') {
+async function session(index, intercept, beforeLogin, pass = 'skip', provider = {}) {
   const context = await browser.newContext({ hasTouch: index === 8, viewport: { width: index ? 375 : 1280, height: 870 } })
   const p = await context.newPage()
   p.setDefaultTimeout(6000)
@@ -54,9 +54,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
     }),
   )
   let params
-  const access = await (
-    await fetch(local + '/session/' + index, { method: 'POST', headers: { 'x-sledge-local': '1' } })
-  ).text()
+  let access
   await p.route('**/*', async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
@@ -87,6 +85,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
     if (url.origin === hostedOrigin && path === '/oauth2/authorize') {
       params = url.searchParams
       assert.equal(params.get('code_challenge_method'), 'S256')
+      assert.equal(params.get('prompt'), 'login')
       return route.fulfill({
         contentType: 'text/html',
         body:
@@ -102,13 +101,18 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
         params.get('code_challenge'),
       )
       const now = Math.floor(Date.now() / 1000)
+      const account = provider.account ?? index
+      access = await (
+        await fetch(local + '/session/' + account, { method: 'POST', headers: { 'x-sledge-local': '1' } })
+      ).text()
       const msg =
         encode({ alg: 'RS256', kid: 'test' }) +
         '.' +
         encode({
           iss: issuer,
-          sub: 'player' + index,
-          email: email(names[index]), email_verified: true,
+          sub: 'player' + account,
+          email: email(names[account]), email_verified: true,
+          auth_time: now - (provider.age ?? 0),
           iat: now,
           exp: now + 600,
           aud: settings.clientId,
@@ -117,6 +121,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
         })
       return reply({
         access_token: access,
+        refresh_token: provider.refresh ? 'synthetic-refresh' : undefined,
         id_token: msg + '.' + sign('RSA-SHA256', Buffer.from(msg), key.privateKey).toString('base64url'),
         token_type: 'Bearer',
         expires_in: 600,
@@ -124,6 +129,10 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
       })
     }
     if (req.url() === issuer + '/.well-known/jwks.json') return reply({ keys: [jwk] })
+    if (url.origin === hostedOrigin && path === '/oauth2/revoke') {
+      provider.revocations = (provider.revocations ?? 0) + 1
+      return reply({}, provider.rejectRevoke ? 503 : 200)
+    }
     if (url.origin === hostedOrigin && path === '/logout')
       return route.fulfill({
         contentType: 'text/html',
@@ -134,7 +143,8 @@ async function session(index, intercept, beforeLogin, pass = 'skip') {
       for (const k of ['authorization', 'content-type', 'if-match', 'idempotency-key'])
         if (req.headers()[k]) h[k] = req.headers()[k]
       assert.ok(h.authorization === 'Bearer ' + access)
-      if (await intercept?.(url, reply)) return
+      if (await intercept?.(url, reply, req)) return
+      assert.ok(path !== '/v1/me' || req.method() !== 'DELETE', 'account deletion requires a synthetic reply')
       const res = await fetch(local + path + url.search, {
         headers: h,
         method: req.method(),
@@ -238,6 +248,8 @@ async function story(p) {
   assert.ok(!resources.some(item => /station\.svg|carriage\.svg|token=private/.test(item)))
   await p.goto(site + '/callback?error=access_denied&state=cancel')
   await see(p, 'Sign in again')
+  await p.getByText('Can’t get into your account?').press('Enter')
+  await p.getByText(/Forgot your password/).waitFor()
   await evidence(p, 'ticket-office')
   assert.equal(p.url(), site + '/')
   await p.goto(site)
@@ -509,6 +521,57 @@ async function stationJourney() {
   await signedOut.context().close()
 }
 
+async function accountJourney() {
+  const provider = { age: 301, refresh: true }
+  const deletions = []
+  const p = await session(9, async (url, reply, req) => {
+    if (req.method() !== 'DELETE') return
+    deletions.push(req.postDataJSON())
+    await reply({ error: { code: 'UNAUTHENTICATED', action: 'signIn' }, requestId: 'fresh' }, 401)
+    return true
+  }, undefined, 'skip', provider)
+  await click(p, 'Profile')
+  await see(p, 'Signed in as r•••@example.test')
+  await click(p, 'Delete account')
+  await see(p, 'Sign in again to continue')
+  assert.equal(await p.getByRole('checkbox').count(), 0)
+  provider.age = 0
+  await click(p, 'Sign in again')
+  await click(p, 'Skip for now')
+  await click(p, 'Profile')
+  assert.equal(await p.getByRole('dialog').count(), 0)
+  await click(p, 'Make a passenger pass')
+  await p.getByLabel('Passenger name').fill('Old passenger')
+  await click(p, 'Save pass')
+  provider.account = 10
+  await click(p, 'Switch account')
+  await click(p, 'Skip for now')
+  await click(p, 'Profile')
+  await see(p, 'Signed in as t•••@example.test')
+  assert.doesNotMatch(await p.locator('body').innerText(), /Old passenger|r•••/)
+  assert.equal(provider.revocations, 2)
+  await click(p, 'Delete account')
+  await p.getByLabel('No, I haven’t').check()
+  await click(p, 'Confirm deletion')
+  assert.ok(await p.getByRole('checkbox').evaluate(el => el.matches(':invalid')))
+  await p.getByRole('checkbox').check()
+  await click(p, 'Confirm deletion')
+  await see(p, 'Session expired. Sign in again.')
+  assert.deepEqual(deletions, [{ confirm: true, untrackedPurchase: false }])
+  assert.equal(await p.getByRole('dialog').count(), 0)
+  assert.equal(await p.getByText(/t•••/).count(), 0)
+  await click(p, 'Sign in')
+  await click(p, 'Skip for now')
+  provider.rejectRevoke = true
+  await click(p, 'Sign out')
+  await see(p, 'This tab is signed out')
+  assert.equal(await p.getByRole('navigation').count(), 0)
+  await click(p, 'Finish signing out')
+  await see(p, 'Sign in')
+  assert.ok(await p.evaluate(() => !localStorage.length && !sessionStorage.length))
+  await p.context().close()
+}
+
 async function preview(p, link) {
   await p.getByText('Join by invitation', { exact: true }).click()
   await p.getByLabel('Private invitation').fill(link)
@@ -611,13 +674,32 @@ async function stationLayout(p) {
   await p.setViewportSize(original)
 }
 try {
+  await accountJourney()
   await stationJourney()
-  const host = await session(0, undefined, story, customizePass)
+  let failRefresh = false
+  const reports = []
+  const host = await session(0, async (url, reply, req) => {
+    if (url.pathname.endsWith('/reports')) {
+      reports.push(req.postDataJSON())
+      if (reports.length === 2) failRefresh = true
+    } else if (failRefresh && /\/rooms\/[\w-]+$/.test(url.pathname)) {
+      failRefresh = false
+      await reply({})
+      return true
+    }
+  }, story, customizePass)
   const writes = []
   host.on('request', req => {
     if (req.url().startsWith(api)) writes.push(req.postData() ?? '')
   })
-  const spare = await session(8, undefined, undefined, async p => {
+  const removals = []
+  const spare = await session(8, async (url, reply, req) => {
+    if (req.method() !== 'DELETE') return
+    assert.equal(url.pathname, '/v1/me')
+    removals.push(req.postDataJSON())
+    await reply({ disabled: true, cleanupPending: true }, 202)
+    return true
+  }, undefined, async p => {
     await p.getByRole('radio', { name: 'Fox in a scarf' }).tap()
     await p.getByLabel('Passenger name').fill(passenger)
     await p.getByRole('button', { name: 'Save pass' }).tap()
@@ -633,13 +715,41 @@ try {
   await spare.getByRole('listbox').waitFor({ state: 'hidden' })
   await click(spare, 'Profile')
   await click(spare, 'Discard draft')
+  await spare.getByText('Privacy and room safety').press('Enter')
+  await evidence(spare, 'profile')
   await click(spare, 'Delete account')
+  const deletion = spare.getByRole('dialog', { name: 'Delete this account?' })
+  await deletion.getByText('Signed in as o•••@example.test').waitFor()
   await spare.getByRole('button', { name: 'Cancel' }).focus()
   await spare.keyboard.press('Enter')
+  assert.equal(await spare.locator(':focus').innerText(), 'Delete account')
+  for (const event of ['blur', 'visibilitychange']) {
+    await click(spare, 'Delete account')
+    await spare.getByLabel('Yes, I have').check()
+    await spare.getByRole('checkbox').check()
+    await spare.evaluate(type => {
+      if (type === 'blur') window.dispatchEvent(new Event(type))
+      else {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true })
+        document.dispatchEvent(new Event(type))
+        delete document.hidden
+      }
+    }, event)
+    await deletion.waitFor({ state: 'hidden' })
+  }
   await click(spare, 'Delete account')
-  await spare.getByLabel('Disable my account and remove my data').check()
+  assert.equal(await deletion.locator(':checked').count(), 0)
+  await spare.getByRole('checkbox').check()
+  await click(spare, 'Confirm deletion')
+  assert.equal(await deletion.getByRole('radio').first().evaluate(el => el.matches(':invalid')), true)
+  assert.deepEqual(removals, [])
+  await spare.getByLabel('Yes, I have').check()
+  await evidence(spare, 'account-deletion')
   await click(spare, 'Confirm deletion')
   await see(spare, 'Account disabled. Cleanup pending.')
+  assert.deepEqual(removals, [{ confirm: true, untrackedPurchase: true }])
+  assert.equal(await spare.getByRole('navigation').count(), 0)
+  await evidence(spare, 'account-disabled')
   assert.equal(await spare.getByText(passenger).count(), 0)
   await click(host, 'Letters')
   await see(host, 'No private letters yet.')
@@ -695,15 +805,38 @@ try {
   await click(host, 'Cancel')
   await click(host, 'Open my letter')
   await see(host, 'Cocoa')
-  await host.getByText('Report an issue').click()
+  await click(host, 'Report an issue')
   await choose(host, 'Report about', 'My letter')
+  await choose(host, 'Reason', 'Privacy concern')
   await click(host, 'Send report')
   await host.getByText(/Report received/).waitFor()
+  assert.equal(await host.getByText('Cocoa').count(), 0)
+  assert.equal(reports.length, 1)
+  assert.equal(reports[0].reason, 'privacy-concern')
+  assert.deepEqual(Object.keys(reports[0]).sort(), ['contentRef', 'reason'])
   await click(host, 'Refresh')
-  await host.getByText('Report an issue').click()
+  await click(host, 'Report an issue')
+  await host.getByRole('combobox', { name: 'Report about' }).press('Enter')
+  assert.deepEqual(await host.getByRole('option').allTextContents(), ['Room'])
+  await host.keyboard.press('Escape')
+  await host.getByRole('dialog').waitFor()
+  await host.keyboard.press('Escape')
+  assert.equal(await host.locator(':focus').innerText(), 'Report an issue')
+  await click(host, 'Report an issue')
+  await choose(host, 'Reason', 'Unwanted invitation')
+  await evidence(host, 'report')
   await click(host, 'Send report')
-  await host.getByText(/Report received/).waitFor()
+  await see(host, 'Your report went through. Only the room failed to refresh.')
+  const receipt = await host.locator('[data-case]').innerText()
+  assert.match(receipt, /^[\w-]+$/)
+  await click(host, 'Refresh room')
+  await host.getByRole('button', { name: 'Open my letter' }).waitFor()
+  assert.equal(await host.locator('[data-case]').innerText(), receipt)
+  assert.equal(reports.length, 2)
+  assert.notEqual(reports[0].contentRef, reports[1].contentRef)
+  assert.equal(reports[1].reason, 'unwanted-invite')
   await click(host, 'Home')
+  assert.equal(await host.locator('[data-case]').count(), 0)
   await see(host, 'Winter gift club')
   assert.doesNotMatch(await host.locator('main').innerText(), /Cocoa|Asha|Dev|Ira|players|recipient/)
   await stationLayout(host)

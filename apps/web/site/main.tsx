@@ -4,6 +4,7 @@ import { createBrowserAuth } from '../../../services/api/auth/browser.ts'
 import { createEntryController, type EntryView } from '../entry.ts'
 import { createController, type View } from '../controller.ts'
 import { privateScreens } from './private.tsx'
+import { Profile, ReportReceipt } from './Account.tsx'
 import { Departures, StationShell, type Destination } from './Station.tsx'
 import { Discover } from './Discover.tsx'
 import { RobinStamp, Story, TicketOffice } from './Story.tsx'
@@ -120,12 +121,22 @@ async function boot() {
     room.dispose()
     desk.dispose()
   }
-  async function signOut() {
+  async function endSession(reason: 'switch' | 'logout' | 'cleanup') {
+    if (stopped) return
     stop()
-    root.render(<p>Signing out…</p>)
+    root.render(<TicketOffice message="Signing out…"/>)
     const { url, revoked } = await auth.signOut()
-    if (!revoked) window.alert('Token revocation failed. The local session has been cleared.')
-    location.replace(url)
+    const cleanup = reason === 'cleanup'
+    if (cleanup || !revoked) {
+      root.render(<TicketOffice message={cleanup ? 'Account disabled. Cleanup pending.' : 'This tab is signed out'}>
+        {cleanup && <p>You no longer have access to your exchanges. Data cleanup is still in progress.
+          Your sign-in provider manages its own account.</p>}
+        {!revoked && <p role="alert">We couldn’t revoke your session with the sign-in provider.
+          Finish signing out there before leaving this device.</p>}
+        <button onClick={() => location.replace(url)}>Finish signing out</button>
+      </TicketOffice>)
+    } else if (reason === 'switch') await signIn()
+    else location.replace(url)
   }
   function expire() {
     if (!stopped) {
@@ -133,7 +144,10 @@ async function boot() {
       login('Session expired. Sign in again.')
     }
   }
-  window.addEventListener('pagehide', stop)
+  window.addEventListener('pagehide', () => {
+    stop()
+    root.unmount()
+  }, { once: true })
   window.addEventListener('blur', () => {
     if (active && (view.letter || view.busy === 'open')) room.hide()
   })
@@ -155,7 +169,10 @@ async function boot() {
     if (stopped) return
     if (!auth.accessToken() || entry.error?.code === 'UNAUTHENTICATED' || view.error === 'UNAUTHENTICATED')
       return expire()
-    if (view.cleanupPending) clearPass()
+    if (view.cleanupPending) {
+      void endSession('cleanup')
+      return
+    }
     root.render(<App />)
   }
   let screen: Destination | 'invitation' = 'home'
@@ -249,7 +266,7 @@ async function boot() {
       </section>
     )
   }
-  const { Room, Profile, Letters, Withdrawal } = privateScreens({
+  const { Room, Letters, Withdrawal } = privateScreens({
     desk,
     room,
     read: () => view,
@@ -258,13 +275,6 @@ async function boot() {
     clearInvite,
   })
   function App() {
-    if (view.cleanupPending)
-      return (
-        <main>
-          <h1>Account disabled. Cleanup pending.</h1>
-          <button onClick={signOut}>Sign out</button>
-        </main>
-      )
     const offer = entry.offer
     const problem = view.error ?? entry.error?.code
     const busy = !!entry.busy || !!view.busy
@@ -282,7 +292,7 @@ async function boot() {
             aria-label={`Passenger pass: ${passenger.name}`}>
             <Portrait pass={passenger}/><bdi>{passenger.name}</bdi>
           </button>}
-          <button onClick={signOut}>Sign out</button>
+          <button onClick={() => endSession('logout')}>Sign out</button>
         </>}>
         {editor && <PassengerPass saved={passenger} welcome={editor === 'welcome'} close={pass => {
           editor = undefined
@@ -298,9 +308,10 @@ async function boot() {
           }}>
           <p>These terms haven’t been submitted. Leaving will discard your changes.</p>
         </Confirm>}
-        {view.caseId && <p role="status">Report received · {view.caseId}</p>}
-        {problem && !entry.retryPending && current !== 'home' && current !== 'invitation' && (
-          <p role="alert">{problem === 'INVALID' ? 'Check your entry and try again.' :
+        <ReportReceipt view={view} retry={room.refresh}/>
+        {problem && !view.caseId && !entry.retryPending && current !== 'home' && current !== 'invitation' && (
+          <p role="alert">{current === 'profile' ? 'We couldn’t confirm the deletion request. Sign in again to check your access.' :
+            problem === 'INVALID' ? 'Check your entry and try again.' :
             'Action unavailable. Review the current details before retrying.'}</p>
         )}
         {entry.retryPending && <RetryRequest entry={entry} retry={async () => {
@@ -320,7 +331,7 @@ async function boot() {
                 <h1>You left the room</h1>
                 <Withdrawal />
               </>
-            ) : !busy ? (
+            ) : !busy && !view.caseId ? (
               <p role="alert">
                 {view.verification === 'mismatch'
                   ? 'Receipt mismatch. Stop shopping.'
@@ -328,7 +339,7 @@ async function boot() {
               </p>
             ) : null
           ) : screen === 'profile' ? (
-            <Profile identity={account}>
+            <Profile identity={account} room={room} recentLogin={auth.recentLogin} switchAccount={() => endSession('switch')}>
               <div className="profile-pass">
                 {passenger && <><Portrait pass={passenger} preview/><bdi>{passenger.name}</bdi></>}
                 <button onClick={editPass}>{passenger ? 'Edit passenger pass' : 'Make a passenger pass'}</button>

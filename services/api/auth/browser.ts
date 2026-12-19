@@ -26,7 +26,7 @@ export function createBrowserAuth(settings: Settings, storage: Pick<Storage, 'ge
   }, settings.clientId, { id_token_signed_response_alg: 'RS256' }, oidc.None());
   oidc.enableNonRepudiationChecks(config);
   if (transport) config[oidc.customFetch] = transport;
-  let session: { access: string; refresh?: string; until: number; inbox?: string } | undefined;
+  let session: { access: string; refresh?: string; until: number; inbox?: string; login: number } | undefined;
   let generation = 0;
   return {
     async start(fresh = false) {
@@ -72,7 +72,10 @@ export function createBrowserAuth(settings: Settings, storage: Pick<Storage, 'ge
         const inbox = claims.email_verified === true && typeof email === 'string' &&
           email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)
             ? email.replace(/^(.)([^@]*)@/u, '$1•••@') : undefined;
-        session = { access: tokens.access_token, refresh: tokens.refresh_token, until: Date.now() + tokens.expires_in * 1000, inbox };
+        // Only used to decide when to ask the user to sign in again. The API verifies freshness independently.
+        const time = claims.auth_time;
+        const login = typeof time === 'number' && Number.isSafeInteger(time) && time <= claims.iat ? time : 0;
+        session = { access: tokens.access_token, refresh: tokens.refresh_token, until: Date.now() + tokens.expires_in * 1000, inbox, login };
       } catch { throw Error('Sign in again'); }
     },
     accessToken() {
@@ -80,6 +83,11 @@ export function createBrowserAuth(settings: Settings, storage: Pick<Storage, 'ge
     },
     inboxHint() {
       return session && session.until > Date.now() ? session.inbox : undefined;
+    },
+    recentLogin() {
+      const now = Date.now();
+      const age = Math.floor(now / 1000) - (session?.login ?? 0);
+      return !!session && session.until > now && age >= 0 && age <= 300;
     },
     async signOut() {
       ++generation;

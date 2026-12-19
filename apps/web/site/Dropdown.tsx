@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 're
 
 type Choices = {
   label: string
-  options: readonly (string | [value: string, text: string])[]
+  options: readonly (string | readonly [value: string, text: string])[]
   name?: string
   value?: string
   defaultValue?: string

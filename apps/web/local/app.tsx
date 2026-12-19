@@ -1,6 +1,7 @@
 import { Directory } from './Directory.tsx'
 import { createRoot } from 'react-dom/client'
 import { privateScreens } from '../site/private.tsx'
+import { Profile, ReportReceipt } from '../site/Account.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from '../site/Booking.tsx'
 import { useState } from 'react'
 import { Departures, StationShell } from '../site/Station.tsx'
@@ -183,7 +184,7 @@ function Invitations() {
   )
 }
 
-const { Room, Letters, Profile, Withdrawal } = privateScreens({
+const { Room, Letters, Withdrawal } = privateScreens({
   desk,
   room,
   read: () => view,
@@ -251,11 +252,11 @@ function Exchange({ busy }: { busy: boolean }) {
   return (
     <div className="exchange-layout">
       <div className="paper">
-        {view.caseId && <p role="status">Report received · {view.caseId}</p>}
-        {error && !invited && !entry.retryPending && (
+        <ReportReceipt view={view} retry={room.refresh}/>
+        {error && !view.caseId && !invited && !entry.retryPending && (
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
-        {error && !invited && id && !offer && !r && !entry.retryPending && (
+        {error && !view.caseId && !invited && id && !offer && !r && !entry.retryPending && (
           <Button onClick={() => location.reload()}>Reload room</Button>
         )}
         {entry.retryPending && <RetryRequest entry={entry} retry={async () => { await desk.retry(); follow() }}/>}
@@ -268,6 +269,7 @@ function Exchange({ busy }: { busy: boolean }) {
               </>
             ) : screen === 'profile' ? (
               <Profile
+                room={room}
                 identity={
                   me + ' · Local test player. Deletion affects everyone using this identity until restart.'
                 }

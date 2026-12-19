@@ -18,7 +18,8 @@ export async function evidence(page, name) {
       assert.deepEqual(report.violations.map(v => [v.id, v.nodes.map(n => [
         n.target, ...n.any.filter(check => check.id === 'color-contrast').map(check => check.data?.contrastRatio),
       ])]), [], `${name} at ${width}`)
-      await page.screenshot({ path: `test-results/alpine/${name}-${width}.png`, fullPage: true, animations: 'disabled' })
+      const modal = await page.locator('dialog[open]').count()
+      await page.screenshot({ path: `test-results/alpine/${name}-${width}.png`, fullPage: !modal, animations: 'disabled' })
     }
   }
   await page.evaluate(() => { document.documentElement.style.zoom = '200%' })

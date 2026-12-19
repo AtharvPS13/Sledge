@@ -128,6 +128,15 @@ test('show only a masked and verified inbox hint during an active session', asyn
     assert.equal(f.auth.inboxHint(), undefined);
   }
 });
+test('a recent verified sign-in is required to offer deletion, even with a newly issued token', async () => {
+  for (const auth_time of [now, now - 301, undefined, now + 1]) {
+    const f = browserFixture({ auth_time });
+    await f.auth.complete(await f.start());
+    assert.equal(f.auth.recentLogin(), auth_time === now);
+    await f.auth.signOut();
+    assert.equal(f.auth.recentLogin(), false);
+  }
+});
 test('callback state rejected before exchange; wrong verifier rejected by provider', async () => {
   const f = browserFixture();
   const cb = await f.start();
@@ -146,7 +155,7 @@ test('nonce, ID issuer/client/expiry and returned scope/lifetime failures', asyn
   for (const f of [
     browserFixture({ nonce: 'wrong' }), browserFixture({ iss: 'https://evil.test' }),
     browserFixture({ aud: 'wrong' }), browserFixture({ token_use: 'access' }), browserFixture({ exp: now - 100 }),
-    browserFixture({}, 'email'), browserFixture({}, 'openid email', 601),
+    browserFixture({ auth_time: String(now) }), browserFixture({}, 'email'), browserFixture({}, 'openid email', 601),
   ]) {
     await assert.rejects(f.auth.complete(await f.start()));
     assert.equal(f.data.size, 0);

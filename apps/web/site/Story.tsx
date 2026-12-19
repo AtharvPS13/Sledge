@@ -37,16 +37,24 @@ export function RobinStamp() {
   )
 }
 
-export function TicketOffice({ message, signIn }: { message: string, signIn: () => void }) {
+export function TicketOffice({ message, signIn, children }: { message: string, signIn?: () => void, children?: React.ReactNode }) {
   return (
     <div className="rail ticket-office">
       <header className="rail-header"><Wordmark/></header>
       <main className="wish-slip">
         <p className="rail-sign">Ticket office<RobinStamp/></p>
-        <h1>Come aboard</h1>
-        <p role="status">{message}</p>
-        <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
-        <button onClick={signIn}>Sign in</button>
+        {signIn ? <>
+          <h1>Come aboard</h1>
+          <p role="status">{message}</p>
+          <p>Use your verified email. For a private invitation, paste the original link after signing in.</p>
+          <button onClick={signIn}>Sign in</button>
+          <details>
+            <summary>Can’t get into your account?</summary>
+            <p>Choose Sign in, then “Forgot your password?” on the sign-in page. Use the inbox you joined with.
+              Your passenger name can’t recover an account.</p>
+          </details>
+        </> : <h1 aria-live="polite">{message}</h1>}
+        {children}
       </main>
     </div>
   )

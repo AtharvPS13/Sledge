@@ -93,8 +93,8 @@ function PostOffice() {
   )
 }
 
-export function Confirm({ title, children, cancel, accept, cancelLabel, acceptLabel }: {
-  title: string; children: ReactNode; cancel: () => void; accept: () => void; cancelLabel: string; acceptLabel: string
+export function RailDialog({ title, children, cancel, sensitive = false }: {
+  title: string; children: ReactNode; cancel: () => void; sensitive?: boolean
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   useLayoutEffect(() => {
@@ -102,15 +102,51 @@ export function Confirm({ title, children, cancel, accept, cancelLabel, acceptLa
     node.showModal()
     return () => node.close()
   }, [])
+  useLayoutEffect(() => {
+    if (!sensitive) return
+    const hide = () => { if (document.hidden) cancel() }
+    window.addEventListener('blur', cancel)
+    document.addEventListener('visibilitychange', hide)
+    return () => {
+      window.removeEventListener('blur', cancel)
+      document.removeEventListener('visibilitychange', hide)
+    }
+  }, [sensitive, cancel])
   return (
-    <dialog ref={ref} className="rail-confirm" aria-labelledby="confirm-title" onCancel={cancel}>
-      <h2 id="confirm-title">{title}</h2>
+    <dialog ref={ref} className="rail-confirm" aria-labelledby="confirm-title" onCancel={() => cancel()}>
+      <div className="dialog-heading">
+        <h2 id="confirm-title">{title}</h2>
+        <svg viewBox="0 0 120 78" aria-hidden="true">
+          <g transform="rotate(-24 57 43)">
+            <path d="M9 39h66v10H36v15h-8v-8h-6v8H12V49H9z" fill="#9a571e"/>
+            <path d="M9 38h66v7H9z" fill="#e0a344"/>
+            <path d="M14 40h53" stroke="#ffde8a" strokeWidth="2"/>
+            <circle cx="87" cy="44" r="18" stroke="#96501c" fill="none" strokeWidth="10"/>
+            <circle cx="87" cy="43" r="18" stroke="#e1a03e" fill="none" strokeWidth="6"/>
+            <path d="M87 33l2 8 7 2-7 2-2 8-2-8-7-2 7-2z" fill="#9b3925"/>
+          </g>
+          <path d="M61 30Q49 12 31 7q4 7-7 8 10 4 6 11 12-6 12 4 9-6 19 0m-2 6q-11 9-10 26 5-4 8 4 1-9 11-6-6-9 2-10-10-5-11-14" fill="#16464b"/>
+          <path d="M59 32Q51 18 32 14m26 22-1 21" stroke="#97b094" strokeWidth="2" fill="none"/>
+          <circle cx="54" cy="30" r="6" fill="#c84525"/><circle cx="63" cy="29" r="5" fill="#9f3022"/>
+          <circle cx="60" cy="37" r="5" fill="#ba3121"/>
+        </svg>
+      </div>
+      {children}
+    </dialog>
+  )
+}
+
+export function Confirm({ title, children, cancel, accept, cancelLabel, acceptLabel }: {
+  title: string; children: ReactNode; cancel: () => void; accept: () => void; cancelLabel: string; acceptLabel: string
+}) {
+  return (
+    <RailDialog title={title} cancel={cancel}>
       {children}
       <div className="row">
         <button type="button" onClick={cancel}>{cancelLabel}</button>
         <button type="button" className="wax" onClick={accept}>{acceptLabel}</button>
       </div>
-    </dialog>
+    </RailDialog>
   )
 }
 

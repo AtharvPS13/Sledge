@@ -197,7 +197,8 @@ export function createController({ origin, accessToken, render, send = fetch, pr
     pending = request
     const signal = request.signal
     const base = origin + '/v1/rooms/' + id
-    let caseId: string | undefined
+    // An accepted report needs only a read retry. Drop its receipt on a new command or session.
+    let caseId = command ? undefined : state.caseId
     function guard() {
       signal.throwIfAborted()
       if (accessToken() !== token) throw new Failure('UNAUTHENTICATED')

@@ -405,6 +405,12 @@ test('report case survives a failed room refresh without re-submission', async t
   await c.act({ type: 'report', revision: 15, target: 'room', reason: 'other' })
   assert.equal(last().caseId, 'case_2')
   assert.equal(last().letter, undefined)
+  replies.push(at(16))
+  await c.refresh()
+  assert.equal(last().caseId, 'case_2')
+  assert.equal(last().room?.revision, 16)
+  c.suspend()
+  assert.equal(last().caseId, undefined)
   assert.equal(calls.filter(r => r.url.endsWith('/reports')).length, 1)
 })
 

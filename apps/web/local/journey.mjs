@@ -129,6 +129,13 @@ try {
   for (const p of players) {
     await p.reload()
     if (p === host) await click(p, 'Check delivery')
+    if (p === players[1]) {
+      await click(p, 'Report an issue')
+      await choose(p, 'Report about', 'Incoming delivery')
+      await click(p, 'Send report')
+      await p.getByText(/Report received/).waitFor()
+      assert.equal(await p.getByText('A book').count(), 0)
+    }
     await click(p, 'Confirm delivery')
     await button(p, 'Confirm delivery').waitFor({ state: 'hidden' })
   }

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent, type ComponentType, type ReactNode } from 'react'
+import { useState, type FormEvent, type ComponentType } from 'react'
 import { Button } from '../../../packages/ui/src/components/Button.tsx'
 import type { createEntryController, EntryView } from '../entry.ts'
 import type { createController, View } from '../controller.ts'
 import { Timetable } from './Booking.tsx'
-import { Dropdown } from './Dropdown.tsx'
+import { Report } from './Account.tsx'
 export function privateScreens({
   desk,
   room,
@@ -36,72 +36,6 @@ export function privateScreens({
           </Button>
         ))}
         {entry.nextCursor && <Button onClick={() => desk.resume(true)}>More rooms</Button>}
-      </>
-    )
-  }
-
-  function Profile({ identity, children }: { identity: string, children?: ReactNode }) {
-    const [confirm, setConfirm] = useState<ReturnType<typeof room.prepareDeletion>>()
-    const cancel = () => {
-      setConfirm(undefined)
-      room.suspend()
-    }
-    useEffect(() => {
-      if (!confirm) return
-      function clear() {
-        if (!read().busy) cancel()
-      }
-      window.addEventListener('blur', clear)
-      return () => window.removeEventListener('blur', clear)
-    }, [confirm])
-    return (
-      <>
-        <h1>Profile</h1>
-        <p>{identity}</p>
-        {!confirm && children}
-        <h2>Privacy and account</h2>
-        <p>
-          Wishes and exclusions are set separately in each room. Hide your letter before sharing your screen.
-        </p>
-        <p>
-          Deletion disables access immediately and queues cleanup. It can pause other players’ purchases. Sign
-          in again first if your session is older than five minutes.
-        </p>
-        {!confirm ? (
-          <Button
-            variant="wax"
-            onClick={() => {
-              const submit = room.prepareDeletion()
-              void room.resume()
-              setConfirm(() => submit)
-            }}
-          >
-            Delete account
-          </Button>
-        ) : (
-          <form
-            onSubmit={async (e) => {
-              const data = form(e)
-              await confirm({ confirm: data.has('consent'), untrackedPurchase: data.has('ordered') })
-              setConfirm(undefined)
-            }}
-          >
-            <label>
-              <input type="checkbox" name="ordered" /> I have an unrecorded order
-            </label>
-            <label>
-              <input type="checkbox" name="consent" required /> Disable my account and remove my data
-            </label>
-            <div className="row">
-              <Button variant="wax" type="submit">
-                Confirm deletion
-              </Button>
-              <Button type="button" variant="secondary" onClick={cancel}>
-                Cancel
-              </Button>
-            </div>
-          </form>
-        )}
       </>
     )
   }
@@ -410,50 +344,12 @@ export function privateScreens({
             )}
           </>
         )}
-        {r.can.some((x) => x === 'report') && (
-          <details>
-            <summary>Report an issue</summary>
-            <form
-              onSubmit={(e) => {
-                const data = form(e)
-                const reason = data.get('reason')
-                void room.act({
-                  type: 'report',
-                  revision,
-                  target:
-                    data.get('target') === 'letter'
-                      ? 'letter'
-                      : data.get('target') === 'incoming'
-                        ? 'incoming'
-                        : 'room',
-                  reason:
-                    reason === 'privacy-concern' ||
-                    reason === 'receipt-mismatch' ||
-                    reason === 'unwanted-invite'
-                      ? reason
-                      : reason === 'harassment-or-abuse'
-                        ? reason
-                        : 'other',
-                })
-              }}
-            >
-              <Dropdown label="Report about" name="target" options={Object.entries({
-                room: 'Room', ...(read().letter && { letter: 'My letter' }),
-                ...(r.role === 'participant' && r.incoming && { incoming: 'Incoming delivery' }),
-              })}/>
-              <Dropdown label="Reason" name="reason" options={[
-                ['privacy-concern', 'Privacy concern'], ['harassment-or-abuse', 'Harassment or abuse'],
-                ['receipt-mismatch', 'Receipt mismatch'], ['unwanted-invite', 'Unwanted invitation'], ['other', 'Other'],
-              ]}/>
-              <Button type="submit">Send report</Button>
-            </form>
-          </details>
-        )}
+        {r.can.some(x => x === 'report') && <Report key={revision} room={room} view={read()}/>}
 
         {r.phase === 'expired' && <h2>Room expired</h2>}
       </>
     )
   }
 
-  return { Room, Letters, Profile, Withdrawal }
+  return { Room, Letters, Withdrawal }
 }
