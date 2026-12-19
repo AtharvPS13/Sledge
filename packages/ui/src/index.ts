@@ -15,12 +15,14 @@ export * from './components/ReceiptPanel';
 export * from './components/FulfilmentStepper';
 export * from './components/ReportSheet';
 export * from './components/ThemePreviewCard';
+export * from './components/PromptBoard';
 export * from './contracts/entry';
 export * from './contracts/rooms';
 export * from './contracts/wishWait';
 export * from './contracts/reveal';
 export * from './contracts/purchaseExit';
 export * from './contracts/safety';
+export * from './contracts/localPrompt';
 export {
   normalizeGroupRange,
   toFiniteBudgetInr,
@@ -50,3 +52,4 @@ export * from './screens/PurchaseProgressScreen';
 export * from './screens/ExitAndRevisionScreen';
 export * from './screens/SafetySurfacesScreen';
 export * from './screens/FestivalThemesScreen';
+export * from './screens/LocalPromptRoomScreen';

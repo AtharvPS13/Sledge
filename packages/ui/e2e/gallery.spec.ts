@@ -1263,6 +1263,221 @@ test.describe("U7 Festival themes gallery views", () => {
   });
 });
 
+const U9_E2E_VIEWS = [
+  {
+    buttonName: "U9 · Missing board",
+    heading: "Prompt board unavailable",
+    screenshot: "u9-missing-board",
+  },
+  { buttonName: "U9 · Empty board", heading: "No preset answers yet" },
+  { buttonName: "U9 · Loading", heading: "Loading preset prompt board" },
+  {
+    buttonName: "U9 · Active board",
+    heading: "Preset prompt board",
+    screenshot: "u9-active",
+  },
+  {
+    buttonName: "U9 · Cooldown",
+    heading: "Wait 60 seconds before posting again",
+  },
+  {
+    buttonName: "U9 · 3-post limit",
+    heading: "3-post room limit reached",
+  },
+  {
+    buttonName: "U9 · Stale revision",
+    heading: "Room revision is out of date",
+  },
+  { buttonName: "U9 · Blocked", heading: "Personal block active" },
+  { buttonName: "U9 · Paused", heading: "Board paused for safety hold" },
+  {
+    buttonName: "U9 · No reviewer",
+    heading: "Board paused: independent reviewers unavailable",
+  },
+  {
+    buttonName: "U9 · Post-draw",
+    heading: "Draw started — prompt board removed",
+  },
+  { buttonName: "U9 · Forbidden role", heading: "Board paused for case review" },
+  {
+    buttonName: "U9 · Missing reason",
+    heading: "Board paused for independent review",
+    screenshot: "u9-missing-reason",
+  },
+  {
+    buttonName: "U9 · Refresh conflict",
+    heading: "Room revision changed during review",
+  },
+] as const;
+
+test.describe("U9 Local postcard prompt room gallery views", () => {
+  for (const vp of VIEWPORTS) {
+    test(`renders all U9 views with zero overflow, >=48px touch targets, 0 axe violations, 0 forbidden controls, and 0 console errors at ${vp.width}px`, async ({
+      page,
+    }) => {
+      test.setTimeout(60_000);
+      const consoleErrors: string[] = [];
+      page.on("console", (msg) => {
+        if (msg.type() === "error") {
+          consoleErrors.push(msg.text());
+        }
+      });
+      page.on("pageerror", (err) => {
+        consoleErrors.push(err.message);
+      });
+
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto("/");
+
+      for (const view of U9_E2E_VIEWS) {
+        await selectGalleryView(page, view.buttonName);
+        await expect(
+          page.getByRole("heading", { level: 1, name: "Winter Postcard Pilot" }),
+        ).toBeVisible();
+        await expect(
+          page.getByRole("heading", { level: 2, name: view.heading }),
+        ).toBeVisible();
+
+        const overflow = await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth >
+            document.documentElement.clientWidth,
+        );
+        expect(overflow, `${view.buttonName} overflow at ${vp.width}px`).toBe(
+          false,
+        );
+
+        const forbiddenCount = await page
+          .locator(
+            'main textarea, main input[type="text"], main input[type="file"], main a[href]',
+          )
+          .count();
+        expect(
+          forbiddenCount,
+          `${view.buttonName} forbidden elements at ${vp.width}px`,
+        ).toBe(0);
+
+        const smallTargets = await getSmallTouchTargets(page);
+        expect(
+          smallTargets,
+          `${view.buttonName} touch targets at ${vp.width}px`,
+        ).toEqual([]);
+
+        const axeResults = await new AxeBuilder({ page })
+          .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+          .analyze();
+        expect(
+          axeResults.violations,
+          `${view.buttonName} axe at ${vp.width}px`,
+        ).toEqual([]);
+
+        if (
+          (vp.width === 390 || vp.width === 1440) &&
+          "screenshot" in view &&
+          view.screenshot
+        ) {
+          await page.screenshot({
+            path: `/tmp/sledge-u9-screenshots/${view.screenshot}-${vp.width}px.png`,
+            fullPage: true,
+          });
+        }
+      }
+
+      expect(consoleErrors).toEqual([]);
+    });
+  }
+
+  test("supports keyboard consent toggle, Books/Cocoa choice, hide, hidden-entry report dialog with focus restoration, and reduced motion", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+
+    // Missing board vs Empty board via keyboard opt-in toggle
+    await selectGalleryView(page, "U9 · Missing board");
+    await expect(
+      page.getByRole("heading", { level: 2, name: "Prompt board unavailable" }),
+    ).toBeVisible();
+    const consentBox = page.getByRole("checkbox", {
+      name: /Opt in to preset room prompts/i,
+    });
+    await consentBox.focus();
+    await expect(consentBox).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(consentBox).toBeChecked();
+    await expect(
+      page.getByRole("heading", { level: 2, name: "No preset answers yet" }),
+    ).toBeVisible();
+
+    // Books/Cocoa selection + post
+    const booksRadio = page.getByRole("radio", { name: "Books" });
+    await booksRadio.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(page.getByRole("radio", { name: "Cocoa" })).toBeChecked();
+    await page.getByRole("button", { name: "Post preset answer" }).click();
+    await expect(
+      page.getByRole("heading", {
+        level: 2,
+        name: "Wait 60 seconds before posting again",
+      }),
+    ).toBeVisible();
+
+    // Active board: hide entry + open/Escape/submit report on hidden entry with focus restoration
+    await selectGalleryView(page, "U9 · Active board");
+    const hideBtn = page.getByRole("button", { name: "Hide answer from CedarOwl" });
+    await hideBtn.focus();
+    await page.keyboard.press("Enter");
+    const hiddenCedarEntry = page.getByTestId(
+      "prompt-entry-11111111-1111-4111-8111-111111111101",
+    );
+    await expect(hiddenCedarEntry).toContainText("Hidden response");
+    await expect(hiddenCedarEntry).not.toContainText("Books");
+
+    const hiddenReportBtn = page.getByRole("button", {
+      name: "Report hidden answer 11111111-1111-4111-8111-111111111103",
+    });
+    await hiddenReportBtn.focus();
+    await expect(hiddenReportBtn).toBeFocused();
+    await page.keyboard.press("Enter");
+
+    const reportDialog = page.getByRole("dialog", {
+      name: "Report preset prompt answer",
+    });
+    await expect(reportDialog).toBeVisible();
+    await expect(
+      reportDialog.getByText(/A report alone does not suspend anyone/i),
+    ).toBeVisible();
+
+    await page.keyboard.press("Escape");
+    await expect(reportDialog).toBeHidden();
+    await expect(hiddenReportBtn).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await expect(reportDialog).toBeVisible();
+    await reportDialog.getByRole("radio", { name: "Privacy" }).click();
+    await reportDialog
+      .getByRole("button", { name: "Send private report" })
+      .click();
+    await expect(
+      page.getByRole("dialog", { name: "Private report received" }),
+    ).toBeVisible();
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(hiddenReportBtn).toBeFocused();
+
+    // 200% zoom check on safety/case states
+    await page.setViewportSize({ width: 640, height: 450 });
+    await selectGalleryView(page, "U9 · Missing reason");
+    await expect(page.getByText(/Reason required:/)).toBeVisible();
+    const zoomedOverflow = await page.evaluate(
+      () =>
+        document.documentElement.scrollWidth >
+        document.documentElement.clientWidth,
+    );
+    expect(zoomedOverflow).toBe(false);
+  });
+});
+
 const STICKY_VIEWS = [
   "U5 · Open v1 (included)",
   "U6 · Purchase reserved protected",
@@ -1506,6 +1721,8 @@ test.describe("U11 Accessible release", () => {
       const axe = await new AxeBuilder({ page }).analyze();
       for (const v of axe.violations)
         problems.push(`${label}: axe ${v.id} (${v.nodes.length})`);
+      // AxeBuilder's scan can shift focus (e.g. skip-link checks); restore toggle focus for the next view.
+      await toggle.focus();
     }
     expect(errors).toEqual([]);
     expect(problems, problems.join("\n")).toEqual([]);

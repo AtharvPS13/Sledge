@@ -16,6 +16,7 @@ import {
   InviteAcceptScreen,
   isAaTextAccessible,
   LetterShell,
+  LocalPromptRoomScreen,
   Notice,
   PALETTE,
   PurchaseProgressScreen,
@@ -33,6 +34,8 @@ import {
   WishAndVetoScreen,
   type EntryIntent,
   type FestivalThemesIntent,
+  type LocalPromptIntent,
+  type LocalPromptRoomView,
   type PurchaseExitIntent,
   type RevealIntent,
   type RevealLetterView,
@@ -48,6 +51,7 @@ import { U5_REVEAL_FIXTURES, type U5FixtureId } from '../fixtures/u5Reveal';
 import { U6_PURCHASE_EXIT_FIXTURES, type U6FixtureId } from '../fixtures/u6PurchaseExit';
 import { U7_THEMES_FIXTURES, type U7FixtureId } from '../fixtures/u7Themes';
 import { U8_SAFETY_FIXTURES, type U8FixtureId } from '../fixtures/u8Safety';
+import { U9_LOCAL_PROMPT_FIXTURES, type U9FixtureId } from '../fixtures/u9LocalPrompt';
 
 type GalleryViewId =
   | 'u1-letter-kit'
@@ -57,7 +61,8 @@ type GalleryViewId =
   | U5FixtureId
   | U6FixtureId
   | U7FixtureId
-  | U8FixtureId;
+  | U8FixtureId
+  | U9FixtureId;
 
 const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'u1-letter-kit', label: 'U1 · Letter kit' },
@@ -127,6 +132,20 @@ const GALLERY_VIEWS: ReadonlyArray<{ id: GalleryViewId; label: string }> = [
   { id: 'safetyReportRetryError', label: 'U8 · Report retry' },
   { id: 'safetyReportSubmitted', label: 'U8 · Report submitted' },
   { id: 'safetyHelpAndPrivacy', label: 'U8 · Help & privacy' },
+  { id: 'localPromptMissingBoard', label: 'U9 · Missing board' },
+  { id: 'localPromptEmptyBoard', label: 'U9 · Empty board' },
+  { id: 'localPromptLoading', label: 'U9 · Loading' },
+  { id: 'localPromptActive', label: 'U9 · Active board' },
+  { id: 'localPromptCooldown', label: 'U9 · Cooldown' },
+  { id: 'localPromptLimitReached', label: 'U9 · 3-post limit' },
+  { id: 'localPromptStaleRevision', label: 'U9 · Stale revision' },
+  { id: 'localPromptBlocked', label: 'U9 · Blocked' },
+  { id: 'localPromptPaused', label: 'U9 · Paused' },
+  { id: 'localPromptUnavailableReviewer', label: 'U9 · No reviewer' },
+  { id: 'localPromptPostDraw', label: 'U9 · Post-draw' },
+  { id: 'localPromptForbiddenRole', label: 'U9 · Forbidden role' },
+  { id: 'localPromptMissingReason', label: 'U9 · Missing reason' },
+  { id: 'localPromptRefreshConflict', label: 'U9 · Refresh conflict' },
 ];
 
 const CONTRAST_PAIRS = [
@@ -170,13 +189,23 @@ function formatIntentLabel(
     | RevealIntent
     | PurchaseExitIntent
     | FestivalThemesIntent
-    | SafetyIntent,
+    | SafetyIntent
+    | LocalPromptIntent,
 ): string {
   if ('roomId' in intent && intent.roomId) {
     return `${intent.type} (${intent.roomId})`;
   }
   if (intent.type === 'use-theme-for-private-room') {
     return `${intent.type} (${intent.category})`;
+  }
+  if (intent.type === 'prompt') {
+    return `${intent.type} (${intent.choice})`;
+  }
+  if (intent.type === 'promptConsent') {
+    return `${intent.type} (${intent.accepted ? 'accepted' : 'withdrawn'})`;
+  }
+  if (intent.type === 'hidePrompt' || intent.type === 'openReportPrompt' || intent.type === 'reportPrompt') {
+    return `${intent.type} (${intent.contentId.slice(-4)})`;
   }
   return intent.type;
 }
@@ -478,10 +507,16 @@ export function GalleryApp() {
   const [lastIntent, setLastIntent] = useState<string>('none');
   const [u5RevealOverride, setU5RevealOverride] = useState<'open' | 'sealed' | null>(null);
   const [u8Override, setU8Override] = useState<SafetySurfacesView | null>(null);
+  const [u9Override, setU9Override] = useState<LocalPromptRoomView | null>(null);
 
   const u8Entry =
     activeView in U8_SAFETY_FIXTURES ? U8_SAFETY_FIXTURES[activeView as U8FixtureId] : null;
   const activeU8View = u8Override ?? u8Entry?.view ?? null;
+  const u9Entry =
+    activeView in U9_LOCAL_PROMPT_FIXTURES
+      ? U9_LOCAL_PROMPT_FIXTURES[activeView as U9FixtureId]
+      : null;
+  const activeU9View: LocalPromptRoomView | null = u9Override ?? u9Entry?.view ?? null;
 
   const handleIntent = (
     intent:
@@ -491,7 +526,8 @@ export function GalleryApp() {
       | RevealIntent
       | PurchaseExitIntent
       | FestivalThemesIntent
-      | SafetyIntent,
+      | SafetyIntent
+      | LocalPromptIntent,
   ) => {
     setLastIntent(formatIntentLabel(intent));
     if (intent.type === 'open-letter') {
@@ -546,6 +582,145 @@ export function GalleryApp() {
       intent.type === 'retry-delete-account'
     ) {
       setU8Override(U8_SAFETY_FIXTURES.safetyDeletionSignedOut.view);
+    } else if (activeU9View !== null) {
+      if (intent.type === 'promptConsent') {
+        const nextBoard =
+          !intent.accepted
+            ? U9_LOCAL_PROMPT_FIXTURES.localPromptMissingBoard.view.board
+            : activeU9View.board.kind === 'missing-board'
+              ? U9_LOCAL_PROMPT_FIXTURES.localPromptEmptyBoard.view.board
+              : activeU9View.board;
+        setU9Override({
+          ...activeU9View,
+          consent: { ...activeU9View.consent, accepted: intent.accepted },
+          composer: { ...activeU9View.composer, canPostPrompt: intent.accepted },
+          board: nextBoard,
+        });
+      } else if (intent.type === 'prompt') {
+        const currentPrompts =
+          'prompts' in activeU9View.board && Array.isArray(activeU9View.board.prompts)
+            ? activeU9View.board.prompts
+            : [];
+        const nextId = `11111111-1111-4111-8111-${String(111111111110 + currentPrompts.length).slice(-12)}`;
+        const nextPostsUsed = Math.min(activeU9View.composer.maxPosts, activeU9View.composer.postsUsed + 1);
+        setU9Override({
+          ...activeU9View,
+          composer: {
+            ...activeU9View.composer,
+            selectedChoice: intent.choice,
+            postsUsed: nextPostsUsed,
+            canPostPrompt: false,
+          },
+          board: {
+            kind: 'cooldown',
+            headline: 'Wait 60 seconds before posting again',
+            explanation:
+              'Your preset answer is posted. The pilot allows one answer every 60 seconds.',
+            retryAfterSeconds: 60,
+            prompts: [
+              ...currentPrompts,
+              {
+                kind: 'visible',
+                contentId: nextId,
+                promptId: 'BooksOrCocoa',
+                choice: intent.choice,
+                alias: activeU9View.viewerAlias,
+                canHide: false,
+                canReport: false,
+              },
+            ],
+          },
+        });
+      } else if (
+        intent.type === 'hidePrompt' &&
+        (activeU9View.board.kind === 'active' ||
+          activeU9View.board.kind === 'cooldown' ||
+          activeU9View.board.kind === 'limit-reached' ||
+          activeU9View.board.kind === 'stale-revision' ||
+          activeU9View.board.kind === 'blocked')
+      ) {
+        setU9Override({
+          ...activeU9View,
+          board: {
+            ...activeU9View.board,
+            prompts: activeU9View.board.prompts.map((entry) =>
+              entry.contentId === intent.contentId
+                ? { kind: 'hidden', contentId: entry.contentId, canReport: entry.canReport }
+                : entry,
+            ),
+          },
+        });
+      } else if (intent.type === 'openReportPrompt' && 'prompts' in activeU9View.board && activeU9View.board.prompts) {
+        const target = activeU9View.board.prompts.find((item) => item.contentId === intent.contentId);
+        if (target) {
+          setU9Override({
+            ...activeU9View,
+            reportSheet: {
+              kind: 'open',
+              presentation: 'dialog',
+              contentId: target.contentId,
+              entryKind: target.kind,
+              ...(target.kind === 'visible' ? { targetAlias: target.alias } : {}),
+              selectedCategory: '',
+            },
+          });
+        }
+      } else if (intent.type === 'closeReportPrompt') {
+        setU9Override({
+          ...activeU9View,
+          reportSheet: { kind: 'closed' },
+        });
+      } else if (intent.type === 'reportPrompt') {
+        setU9Override({
+          ...activeU9View,
+          reportSheet: {
+            kind: 'submitted',
+            presentation: 'dialog',
+            contentId: intent.contentId,
+            category: intent.category,
+            redactedCaseRef: 'SLG-••••-9P4M',
+            confirmationMessage:
+              'Private case logged for independent reviewers. A report alone does not suspend anyone.',
+            submittedAtIso: '2026-12-22T10:30:00Z',
+          },
+        });
+      } else if (intent.type === 'refresh') {
+        setU9Override({
+          ...activeU9View,
+          revision: activeU9View.revision + 1,
+          safetyNotice: undefined,
+          board:
+            activeU9View.board.kind === 'stale-revision'
+              ? {
+                  ...U9_LOCAL_PROMPT_FIXTURES.localPromptActive.view.board,
+                  prompts: activeU9View.board.prompts,
+                }
+              : activeU9View.board,
+          statusNotice: {
+            tone: 'info',
+            verb: 'Refreshed',
+            text: `Loaded room revision ${activeU9View.revision + 1}.`,
+          },
+        });
+      } else if (intent.type === 'reviewDecision' && activeU9View.caseReview) {
+        setU9Override({
+          ...activeU9View,
+          safetyNotice: undefined,
+          caseReview: {
+            ...activeU9View.caseReview,
+            action: intent.action,
+            appealed: false,
+            selectedAction: intent.action,
+            selectedReason: intent.reason,
+            reasonError: undefined,
+          },
+          statusNotice: {
+            tone: 'protected',
+            verb: 'Reviewed',
+            text: `Recorded ${intent.action} (${intent.reason}).`,
+          },
+        });
+      }
     }
   };
 
@@ -554,6 +729,7 @@ export function GalleryApp() {
     setLastIntent('none');
     setU5RevealOverride(null);
     setU8Override(null);
+    setU9Override(null);
     document.getElementById('gallery-toggle')?.focus();
     setSwitcherOpen(false);
   };
@@ -615,6 +791,8 @@ export function GalleryApp() {
           <FestivalThemesScreen view={u7Entry.view} onIntent={handleIntent} />
         ) : activeU8View !== null ? (
           <SafetySurfacesScreen view={activeU8View} onIntent={handleIntent} />
+        ) : activeU9View !== null ? (
+          <LocalPromptRoomScreen view={activeU9View} onIntent={handleIntent} />
         ) : (
           <U1LetterKitGallery
             onOpenU2={() => {
