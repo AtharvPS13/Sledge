@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { race, advance, engine, inclination } from './lost.mjs'
+import { race, advance, advice, engine, inclination } from './lost.mjs'
 
 function drive(seed, rider, roof) {
   const g = race(seed, rider)
@@ -145,6 +145,44 @@ test('four ramp jumps, five spins and Mira’s letter are possible on the same t
       assert.ok(g.t < 51)
     }
   }
+})
+
+test('jumping for the letter at the first prompt collects the star above the carriage', () => {
+  for (const speed of [8.1, 9.1, 11.5]) {
+    const g = race(24)
+    Object.assign(g, { d: 215, t: 27, x: 3.25, y: 4.2, speed, riding: true, boost: speed > 10 ? 2 : 0 })
+    while (g.d < 219 && advice(g) !== 'Jump for the letter!') advance(g, {}, 1 / 60)
+    assert.ok(g.d < 219, 'the prompt must precede the star')
+    advance(g, { jump: true }, 1 / 60)
+    while (g.d < 219) advance(g, {}, 1 / 60)
+    assert.equal(g.riding, false)
+    assert.equal(g.score, 1)
+    while (g.d < 222) advance(g, {}, 1 / 60)
+    assert.ok(g.letter)
+  }
+
+  // Neither the snow below the carriage nor an empty section of rail has a roof star.
+  for (const [y, t] of [[0, 27], [5, 20]]) {
+    const miss = race(24)
+    Object.assign(miss, { d: 218.99, speed: 8, x: 3.25, y, t, grounded: false })
+    advance(miss, {}, 1 / 60)
+    assert.equal(miss.score, 0)
+  }
+})
+
+test('landing back on the red ramp allows a second launch but only one spin award', () => {
+  const g = race(24)
+  Object.assign(g, { d: 173.05, t: 21.6, x: 3.2, y: 0.58, speed: 8.1, chain: 3 })
+  for (let launch = 0; launch < 2; launch++) {
+    assert.ok(g.grounded && g.d < 182)
+    advance(g, { jump: true }, 1 / 60)
+    assert.ok(g.vy > 12)
+    advance(g, { jump: true }, 1 / 60)
+    while (!g.grounded && !g.done) advance(g, {}, 1 / 60)
+    assert.equal(g.spins, 1)
+    assert.equal(g.style, 450)
+  }
+  assert.ok(g.riding)
 })
 
 test('a missed launch keeps the chute clear of the approaching carriage', () => {

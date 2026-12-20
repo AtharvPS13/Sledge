@@ -91,7 +91,8 @@ export function race(seed, rider = 0) {
     spin: 0,
     chain: 0,
     style: 0,
-    flight: false,
+    flight: null,
+    rampSpun: false,
     shield: false,
     grounded: true,
     riding: false,
@@ -151,7 +152,9 @@ function step(g, input) {
     g.vy = (ramp ? 12.6 : 7.35) + (rider === 2 ? 1.7 : 0)
     g.buffer = g.grace = 0
     g.grounded = false
-    g.flight = ramp
+    // An early jump can land back on the red ramp. Keep the second launch,
+    // but each ramp can award only one spin.
+    g.flight = ramp && !g.rampSpun ? 'ramp' : null
     if (g.riding) g.route = 'Express'
     g.riding = false
   }
@@ -172,7 +175,7 @@ function step(g, input) {
     const launch = bell.d - 5
     if (d >= launch || launch > g.d) continue
     if (g.grounded && abs(mix(x, g.x, crossing(launch)) - bell.x) < 1.36) {
-      g.flight = true
+      g.flight = 'kicker'
       g.grounded = false
       g.vy = rider === 2 ? 13.5 : 12.2
       if (g.armed === bell) spin(g)
@@ -205,6 +208,7 @@ function step(g, input) {
   if (g.grounded) {
     if (g.flight) {
       if (g.spin === 1) {
+        if (g.flight === 'ramp') g.rampSpun = true
         g.spins++
         g.style += 150 * max(1, g.chain)
         g.surge = 1.45
@@ -213,7 +217,7 @@ function step(g, input) {
       }
       if (g.spin) g.rotation += g.direction
       g.spin = 0
-      g.flight = false
+      g.flight = null
     }
     g.y = g.riding ? height : lip(g.d, g.x)
     g.vy = 0
@@ -265,8 +269,11 @@ function step(g, input) {
     }
   for (const star of g.stars)
     if (!star.caught && d < star.d && star.d <= g.d) {
-      const at = mix(x, g.x, crossing(star.d))
-      if (abs(at - star.x) < 1.28 || (split(star.d) && g.riding)) collect(g, star)
+      const f = crossing(star.d)
+      const at = mix(x, g.x, f)
+      // Jumping for the letter leaves the roof before the 219 m star.
+      const overCar = split(star.d) && mix(y, g.y, f) >= roof(star.d) && onCar(star.d, at, g.t - dt * (1 - f))
+      if (abs(at - star.x) < 1.28 || overCar) collect(g, star)
     }
   if (d < 78 && g.d >= 78 && abs(g.x - 1.8) < 1.6) {
     g.shield = true
@@ -1572,7 +1579,7 @@ function recording(rider) {
   }
 }
 
-function advice(g) {
+export function advice(g) {
   const d = g.d
   if (g.armed && onKicker(g)) return 'Spin ready!'
   if (canSpin(g) || onKicker(g)) return 'Tap Spin or press ↑'
@@ -1589,7 +1596,7 @@ function advice(g) {
     }
   }
   if (d > 204 && d < 222 && (g.riding || g.x < 0.1))
-    return d > 217 && g.grounded ? 'Jump for the letter!' : 'Catch Mira’s letter  ·  +500'
+    return g.grounded && 222 - d <= g.speed * 0.52 ? 'Jump for the letter!' : 'Catch Mira’s letter  ·  +500'
   // Give a jump cue only when the rider is on a collision course.
   for (const o of g.obstacles)
     if (o.d - d < 24 && o.d > d) {
@@ -1974,7 +1981,7 @@ export function mount(launcher, onExit) {
     }
     if (mode === 'run') {
       if (tilt) {
-        if (now - received > 1800 && (zero === undefined || target)) {
+        if (now - received > 1800) {
           window.removeEventListener('deviceorientation', orient)
           tilt = false
           get('.drive > div').innerHTML = arrows
@@ -2065,6 +2072,9 @@ export function mount(launcher, onExit) {
     if (!target) return
     if (e.detail && target.closest('.drive')) return
     action(target.dataset.do)
+    // Pointer users go straight back to jumping with Space. Keyboard users
+    // retain native Space/Enter activation while tabbed onto the camera.
+    if (e.detail && target.dataset.do === 'panorama') root.focus({ preventScroll: true })
   })
   listen(scene, 'pointerdown', (e) => {
     if (mode === 'platform' && !reader && e.target === scene && !drag) {

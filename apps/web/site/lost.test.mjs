@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
 import { evidence } from './evidence.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -79,10 +80,14 @@ async function play(page, local) {
   await camera.click()
   assert.equal(await camera.getAttribute('aria-pressed'), 'false')
   assert.match(await page.locator('.gap').innerText(), /ahead|behind|Level/)
-  await page.locator('dialog.alpine').focus()
+  assert.ok(await page.locator('dialog.alpine').evaluate(el => el.matches(':focus')))
   await page.keyboard.down('ArrowLeft')
   await page.keyboard.press('Space')
   await page.keyboard.up('ArrowLeft')
+  assert.equal(await camera.getAttribute('aria-pressed'), 'false')
+  await camera.press('Space')
+  assert.equal(await camera.getAttribute('aria-pressed'), 'true')
+  assert.ok(await camera.evaluate(el => el.matches(':focus')))
   await page.keyboard.press('Escape')
   await text(page, 'Game paused')
   const paused = await page.locator('.paper').innerText()
@@ -164,6 +169,11 @@ async function hosted(page, files, settings) {
   })
   assert.equal((await page.goto(origin + unknown)).status(), 404)
   await button(page, 'Race the Alpine Express').tap()
+  const original = page.viewportSize()
+  await page.setViewportSize({ width: 844, height: 500 })
+  const contrast = await new AxeBuilder({ page }).include('.boarding').withRules(['color-contrast']).analyze()
+  assert.deepEqual(contrast.violations, [])
+  await page.setViewportSize(original)
   await button(page, 'Start turn-based race').tap()
   await button(page, 'Right').tap()
   await text(page, 'Stop 2 of 6')
@@ -254,8 +264,11 @@ async function hosted(page, files, settings) {
   await text(page, 'A little more sky')
 }
 
-// Use the real control surface and substitute only the phone sensors.
+// Freeze game time while Playwright resizes and taps. Advance the sensor
+// timeout explicitly, independent of how quickly the host renders WebGL.
 async function tiltControls(page) {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'))
   await page.evaluate(() => {
     const active = new Set()
     const add = window.addEventListener, remove = window.removeEventListener
@@ -281,6 +294,17 @@ async function tiltControls(page) {
   await tap('Race the Alpine Express')
   assert.equal(await page.evaluate(() => window.requests), 0)
   assert.equal(await button(page, 'Buttons').getAttribute('aria-pressed'), 'true')
+  await page.setViewportSize({ width: 568, height: 320 })
+  await tap('Next rider')
+  const sign = await page.locator('.title').boundingBox()
+  const next = await button(page, 'Next rider').boundingBox()
+  assert.ok(sign.y + sign.height <= next.y || next.x + next.width <= sign.x)
+  assert.ok(await button(page, 'Buttons').evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el.lastChild)
+    return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth
+  }))
+  await page.setViewportSize({ width: 390, height: 844 })
   await tap('Tilt')
   await text(page, 'Motion access off. Buttons are ready.')
   assert.equal(await listeners(), 0)
@@ -295,12 +319,16 @@ async function tiltControls(page) {
     assert.ok(await centre.evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 68))
   }
   await page.evaluate(() => { lean(5); lean(19) })
-  await page.waitForFunction(() => +document.querySelector('.drive circle')?.getAttribute('cx') > 60)
+  const gauge = () => page.locator('.drive circle').getAttribute('cx')
+  await page.clock.fastForward(120)
+  assert.ok(+await gauge() > 60)
   await tap('Recenter')
   await page.evaluate(() => { lean(19); lean(18) })
-  await page.waitForFunction(() => document.querySelector('.drive circle')?.getAttribute('cx') === '42')
+  await page.clock.fastForward(120)
+  assert.equal(await gauge(), '42')
   await page.evaluate(() => lean(2))
-  await page.waitForFunction(() => +document.querySelector('.drive circle')?.getAttribute('cx') < 20)
+  await page.clock.fastForward(120)
+  assert.ok(+await gauge() < 20)
   await tap('Pause')
   assert.equal(await listeners(), 0)
   await tap('Buttons')
@@ -314,7 +342,22 @@ async function tiltControls(page) {
   assert.equal(await listeners(), 1)
   // A phone may expose the API but never supply valid data.
   await page.evaluate(() => lean(null))
+  await page.clock.fastForward(1900)
   await button(page, 'Left').waitFor()
+  assert.equal(await listeners(), 0)
+  // A neutral reading is valid. Invalid readings after calibration cannot
+  // keep tilt alive indefinitely, even when the last steering target was zero.
+  await tap('Pause')
+  await tap('Tilt')
+  await tap('Resume')
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => lean(5))
+    await page.clock.fastForward(1000)
+    assert.equal(await gauge(), '42')
+  }
+  await page.evaluate(() => lean(null))
+  await page.clock.fastForward(1000)
+  await button(page, 'Right').waitFor()
   assert.equal(await listeners(), 0)
   await tap('Pause')
   await tap('Tilt')
@@ -324,6 +367,7 @@ async function tiltControls(page) {
   assert.equal(await listeners(), 0)
   await tap('Exit')
   assert.equal(await listeners(), 0)
+  await page.clock.resume()
 }
 
 export async function testRecoveryPages(browser, local, files, settings) {

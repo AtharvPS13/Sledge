@@ -201,12 +201,6 @@ dialog.alpine {
   .alpine small { display:none }
   .alpine .cue { top: 20% }
 }
-@media(max-height: 480px) and (min-width: 520px) {
-  .alpine .boarding { align-self: flex-start; width: 34%; background: #e5f5ffed; padding: .5rem }
-  .alpine .choice { gap: .1rem }
-  .alpine .choice strong { font-size: 1rem; min-width: 0 }
-  .alpine .title { top: 4% }
-}
 @media(prefers-reduced-motion:reduce),(forced-colors:active) {
   .alpine[data-mode="result"] .ticket { animation:none }
   :is(.lost,.alpine) button { transition: none }
@@ -361,11 +355,18 @@ dialog.alpine { container-type: size }
   .alpine .title { top: .6rem; padding: .72rem 1rem .52rem }
   .alpine .title div { font-size: .78rem }
   .alpine .boarding { align-self: flex-start; width: min(36%,21rem); background: #e5f5ffed; padding: .54rem; border-radius: .72rem }
+  .alpine canvas[hidden] + .scene .boarding { color: var(--ink) }
   .alpine .boarding:before { display: none }
   .alpine .boarding .steering button { font-size: .83rem; gap: .15rem }
   .alpine .choice { gap: 2px }
   .alpine .choice strong { min-width: 0; font-size: 1rem }
   .alpine .cue { max-width: 53%; font-size: .83rem; top: 3.95rem }
+}
+@container (max-height: 540px) and (min-width: 520px) and (max-width: 700px) {
+  .alpine .title { padding: .6rem .85rem .48rem }
+  .alpine .title h2 { font-size: 1.3rem }
+  .alpine .title :is(p,div), .alpine .steering :is(svg,span) { display: none }
+  .alpine .boarding .steering button { white-space: nowrap }
 }
 @container (max-width: 300px) {
   .alpine .chimes { top: 6.5rem }
