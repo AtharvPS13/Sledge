@@ -1,3 +1,5 @@
+import './actions.mjs'
+
 // Metres along the snow ribbon, metres right of its centre and metres above it.
 // No wall clock, document, account or storage in the simulation.
 const dt = 1 / 120
@@ -1169,7 +1171,7 @@ function advice(g) {
 const button = (action, text, extra = '') => `<button type="button" data-do="${action}" ${extra}>${text}</button>`
 const exitButton = button('exit', 'Exit')
 const pauseButton = button('pause', 'Pause')
-const restart = button('start', 'Restart')
+const restart = button('start', 'Restart', 'data-action="secondary"')
 const turnNames = ['Left', 'Centre', 'Right']
 
 // The alternative uses the same seeded course and timetable in six decisions.
@@ -1272,7 +1274,7 @@ export function mount(launcher, onExit) {
         <div class="choice">${button('prev', '‹', 'aria-label="Previous rider"')}
         <strong aria-live="polite">${riders[selected]}</strong>${button('next', '›', 'aria-label="Next rider"')}</div>
         <p>${reader ? 'Pick a path at each stop. Avoid hazards and collect stars.' : hints[selected]}</p>
-        ${button('start', reader ? 'Start turn-based race' : 'Start race', 'class="go"')}
+        ${button('start', reader ? 'Start turn-based race' : 'Start race', 'class="go" data-action="primary"')}
         ${reader ? '' : '<small>← → or A/D steer · ↑ or Space jumps · B boosts</small>'}
       </div>`,
       'start',
@@ -1348,7 +1350,7 @@ export function mount(launcher, onExit) {
     show(
       'paused',
       `<div class="paper"><h2>Game paused</h2><p>${floor(g.d)} m · ${g.score} stars</p>
-      ${button('resume', 'Resume', 'class="go"')} ${restart} ${exitButton}</div>`,
+      ${button('resume', 'Resume', 'class="go" data-action="primary"')} ${restart} ${exitButton}</div>`,
       'resume',
     )
   }
@@ -1388,8 +1390,9 @@ export function mount(launcher, onExit) {
         <path fill="#e5f1ff" d="M0 89Q67 92 114 106Q191 110 300 85V108H0Z"/>
       </svg>
       <p>For Mira’s brother · ${g.score} of 18 stars</p>
-      <div>${button('start', 'Retry', 'class="go"')} ${button('new', 'New run')} ${button('rider', 'Change rider')}
-      ${best && !reader ? button('watch', 'Seat 24 replay') : ''} ${exitButton}</div></div>`,
+      <div>${button('start', 'Retry', 'class="go" data-action="primary"')} ${button('new', 'New run', 'data-action="secondary"')}
+      ${button('rider', 'Change rider', 'data-action="secondary"')}
+      ${best && !reader ? button('watch', 'Seat 24 replay', 'data-action="secondary"') : ''} ${exitButton}</div></div>`,
       'start',
     )
   }

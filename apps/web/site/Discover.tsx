@@ -158,7 +158,7 @@ export function Discover({ draft, joinClub }: { joinClub?: () => void; draft?: (
         <div>
           <p className="rail-sign">Winter collection</p>
           <h1>Discover</h1>
-          {joinClub && <button className="wax" onClick={joinClub}>Open postcard club</button>}
+          {joinClub && <button data-action="primary" className="wax" onClick={joinClub}>Open postcard club</button>}
           <p>Browse sample exchanges. Pick a theme and set your own dates.</p>
         </div>
         <MountainPost/>
@@ -169,7 +169,7 @@ export function Discover({ draft, joinClub }: { joinClub?: () => void; draft?: (
         </label>
         <Dropdown label="Interest" value={category} onChange={value => filter(value as FestivalThemeFilter)}
           options={[['all', 'All themes'], ['books', 'Books'], ['indie', 'Indie'], ['handmade', 'Handmade']]}/>
-        <button onClick={() => { filter('all'); search('') }}>Reset filters</button>
+        <button data-action="secondary" onClick={() => { filter('all'); search('') }}>Reset filters</button>
       </div>
       {!results.length && <p role="status">No matching themes</p>}
       <div className="prints">
@@ -184,7 +184,7 @@ export function Discover({ draft, joinClub }: { joinClub?: () => void; draft?: (
               <p>{theme.sampleWishIdeas[0]}</p>
               {draft ? <>
                 <p>Review the new dates in your draft before creating the room.</p>
-                <button onClick={() => draft(theme)}>Use this theme</button>
+                <button data-action="primary" onClick={() => draft(theme)}>Use this theme</button>
               </> : <p>Sign in and pick this theme in Discover to start your own exchange.</p>}
             </details>
           </article>

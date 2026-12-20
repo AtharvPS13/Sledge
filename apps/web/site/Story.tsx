@@ -59,7 +59,7 @@ export function TicketOffice({ message, signIn, children }: { message: string, s
           <p role="status">{message}</p>
           <p>On the next screen, sign in or choose <strong>Create an account</strong> and verify your email.
             If you have an invitation, use the address your host invited.</p>
-          <button onClick={signIn}>Sign in</button>
+          <button data-action="primary" onClick={signIn}>Sign in</button>
           <p className="invite-note">We clear private links from the address bar. After signing in, open
             <strong> Join by invitation</strong> on Departures and paste the original link from your host.</p>
           <AccountHelp/>
@@ -126,7 +126,7 @@ function Wish() {
               placeholder="I wish for…" />
           </label>
           <p id="wish-privacy">Only you can see it. Your words disappear when you make a wish or leave this page.</p>
-          <button>Make a wish</button>
+          <button data-action="primary">Make a wish</button>
         </form>
       )}
     </div>
@@ -208,7 +208,7 @@ export function Story({ signIn }: { signIn: () => void }) {
       <header className="rail-header">
         <Wordmark/>
         {!done && <button onClick={() => choose(scenes.length)}>Skip story</button>}
-        <button onClick={signIn}>Sign in</button>
+        <button data-action={done ? undefined : 'primary'} onClick={signIn}>Sign in</button>
       </header>
       <main ref={main} tabIndex={-1}
         onPointerDown={e => {
@@ -240,8 +240,8 @@ export function Story({ signIn }: { signIn: () => void }) {
               <h2>Be someone’s Secret Santa</h2>
               <p>Everyone gets a private letter with one name inside. New here? Choose <strong>Create an account</strong> on the next screen and verify your email.</p>
               <div className="row">
-                <button onClick={signIn}>Sign up or sign in</button>
-                <button className="story-link" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>
+                <button data-action="primary" onClick={signIn}>Sign up or sign in</button>
+                <button data-action="secondary" onClick={() => { moveFocus.current = true; browse(true) }}>Explore themes</button>
                 <button className="story-link" onClick={() => choose(0)}>Replay story</button>
               </div>
               <AccountHelp/>

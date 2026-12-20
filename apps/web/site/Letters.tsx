@@ -46,7 +46,7 @@ export function LetterList({ entry, select, resume }: {
       </div>
       <div className="booking-page" ref={list} tabIndex={-1}>
         <h1>Letters</h1>
-        {entry.error ? <button onClick={() => resume()}>Refresh letters</button> :
+        {entry.error ? <button data-action="primary" onClick={() => resume()}>Refresh letters</button> :
           !entry.busy && !letters?.length && entry.nextCursor ? <p>No draws on this page. Check your other rooms.</p> :
           !entry.busy && letters?.length === 0 ? <>
             <h2>No private letters yet.</h2>
@@ -62,7 +62,7 @@ export function LetterList({ entry, select, resume }: {
               </button>
             </li>)}
         </ul>}
-        {entry.nextCursor && <button onClick={() => {
+        {entry.nextCursor && <button data-action="secondary" onClick={() => {
           previous.current = letters?.length ?? 0
           resume(true)
         }}>More rooms</button>}
@@ -134,7 +134,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
         <div className="ticket-stub" aria-hidden="true"><i/>24</div>
       </div>
       <div className="ticket-controls">
-        <button ref={control} data-conceal={revealed ? '' : undefined} className="wax" disabled={!!busy && !revealed}
+        <button data-action={revealed ? undefined : 'primary'} ref={control} data-conceal={revealed ? '' : undefined} className="wax" disabled={!!busy && !revealed}
           onClick={() => {
             if (revealed) {
               flushSync(room.hide)
@@ -146,7 +146,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
           }}>{revealed ? 'Hide letter' : 'Open my letter'}</button>
         {busy && revealed && <span role="status">{checking ? 'Checking your receipt…' :
           busy === 'open' ? 'Checking your seat and draw…' : 'Updating your gift…'}</span>}
-        {letter?.can.includes('check') && <button onClick={() => act('check')}>Check receipt</button>}
+        {letter?.can.includes('check') && <button data-action="secondary" onClick={() => act('check')}>Check receipt</button>}
       </div>
       {letter && <>
         {letter.verification !== 'serverOnly' && <p className="receipt-note" role="status">
@@ -192,7 +192,7 @@ export function LetterRoom({ room, view, host, children }: {
             <Timetable terms={r}/>
             <p>{r.summary.active} players · {organiser ? 'Organiser' : host ? 'Host and player' : 'Player'}</p>
           </details>
-          <button onClick={room.refresh}>Refresh</button>
+          <button data-action="secondary" onClick={room.refresh}>Refresh</button>
         </fieldset>
       </div>
       <Incoming room={room} view={view} host={host}/>

@@ -1,5 +1,7 @@
 # Sledge First Light release handoff
 
+> **Later update** — [Snow line takeover](snow-line-handoff.md) records the deployed web revision, draft PR #221 and the outstanding secondary button redesign. The release snapshot below is historical.
+
 Snapshot at 05:02 IST on 20 December 2026. See the [coordination board](https://github.com/LightCreator1007/Sledge/issues/2) and [release log](https://github.com/LightCreator1007/Sledge/issues/119) for later changes.
 
 ## What is live

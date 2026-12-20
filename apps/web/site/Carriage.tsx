@@ -27,7 +27,7 @@ function WishDesk({ room, read, host, change, guard }: Controls & {
   if (ready) return <>
     <h2 ref={heading} tabIndex={-1}>You’re ready</h2>
     <p>The host can draw once everyone confirms. A change to the guest list means everyone reviews it again.</p>
-    {r.can.includes('saveCard') && <button onClick={() => edit(true)}>Edit wishes</button>}
+    {r.can.includes('saveCard') && <button data-action="secondary" onClick={() => edit(true)}>Edit wishes</button>}
   </>
   if (reviewing) return <>
     <h2 ref={heading} tabIndex={-1}>Wishes saved</h2>
@@ -38,7 +38,7 @@ function WishDesk({ room, read, host, change, guard }: Controls & {
         ? `Private exclusions: ${ownDraft.avoidSeatIds.length}` : 'No exclusions'}</p>
     </div>
     <p>Confirming means you’ll take part with this guest list, gift limit and schedule.</p>
-    {r.can.includes('ready') && <button className="wax" onClick={async () => {
+    {r.can.includes('ready') && <button data-action="primary" className="wax" onClick={async () => {
       await room.act({ type: 'ready', revision: r.revision, consent: true })
       const next = read()
       if (!next.error && next.room?.id === r.id && next.room.epoch === r.epoch && next.room.self.ready) {
@@ -46,7 +46,7 @@ function WishDesk({ room, read, host, change, guard }: Controls & {
         else edit(false)
       }
     }}>Confirm I’m ready</button>}
-    <button onClick={() => review(false)}>Edit wishes</button>
+    <button data-action="secondary" onClick={() => review(false)}>Edit wishes</button>
   </>
   return (
     <form className="wishes" autoComplete="off" onChange={() => change(true)} onSubmit={async e => {
@@ -92,9 +92,9 @@ function WishDesk({ room, read, host, change, guard }: Controls & {
           <bdi>{p.display}</bdi>
         </label>)}
       </details>
-      {r.can.includes('saveCard') && <button className="wax">Save wishes</button>}
-      {host ? <button type="button" onClick={() => guard(back)}>Back to host view</button>
-        : r.self.ready && <button type="button" onClick={() => guard(() => edit(false))}>Cancel</button>}
+      {r.can.includes('saveCard') && <button data-action="primary" className="wax">Save wishes</button>}
+      {host ? <button data-action="secondary" type="button" onClick={() => guard(back)}>Back to host view</button>
+        : r.self.ready && <button data-action="secondary" type="button" onClick={() => guard(() => edit(false))}>Cancel</button>}
     </form>
   )
 }
@@ -115,7 +115,7 @@ function HostDesk({ r, room, clearInvite, Invitations, now }: {
     <p>{active < 4 ? 'At least 4 players are needed to draw.' :
       !canLock ? 'Leave at least two hours for confirmations before the send deadline.' :
       'Everyone aboard? Lock the list to close invitations and start collecting wishes.'}</p>
-    {r.can.includes('freeze') && <button className="wax" disabled={!canLock} onClick={() => ask(true)}>Lock guest list</button>}
+    {r.can.includes('freeze') && <button data-action="primary" className="wax" disabled={!canLock} onClick={() => ask(true)}>Lock guest list</button>}
     {confirming && canLock && <Confirm title="Lock the guest list?" cancel={() => ask(false)}
       cancelLabel="Keep inviting" acceptLabel="Close admissions" accept={() => {
         ask(false)
@@ -129,14 +129,14 @@ function HostDesk({ r, room, clearInvite, Invitations, now }: {
     <h2>{playing ? r.self.ready ? 'You’re ready' : 'Add your wishes' : 'Organiser only'}</h2>
     {playing ? <>
       <p>Your private wish list is in your player view. As host, you can check who’s ready.</p>
-      <button onClick={() => room.enter(r.id, 'player')} className={r.self.ready ? '' : 'wax'}>
+      <button data-action={r.self.ready ? 'secondary' : 'primary'} onClick={() => room.enter(r.id, 'player')} className={r.self.ready ? '' : 'wax'}>
         {r.self.ready ? 'Edit wishes' : 'Write my wishes'}
       </button>
     </> : <p>You’re managing this draw without a seat. Only the players can open letters.</p>}
     <div className="draw-ready">
       <p>{active < 4 ? 'Too few players remain. You need at least 4 for a draw.' :
         canDraw ? 'Everyone has confirmed. You can draw names now.' : 'You can draw once everyone confirms this guest list.'}</p>
-      {r.can.includes('draw') && <button className="wax" disabled={!canDraw} onClick={() => ask(true)}>Draw names</button>}
+      {r.can.includes('draw') && <button data-action="primary" className="wax" disabled={!canDraw} onClick={() => ask(true)}>Draw names</button>}
     </div>
     {confirming && canDraw && <Confirm title="Draw names?" cancel={() => ask(false)}
       cancelLabel="Go back" acceptLabel="Confirm draw" accept={() => {
@@ -197,7 +197,7 @@ export function Carriage({ room, read, host, Invitations, clearInvite, children,
         <h2>Guest list</h2>
         <div className="guest-count">
           <strong>{confirming ? `${ready} of ${active} ready` : `${active} ${active === 1 ? 'player' : 'players'}`}</strong>
-          <button onClick={() => guard(() => { clearInvite(); void room.refresh() })}>Refresh</button>
+          <button data-action="secondary" onClick={() => guard(() => { clearInvite(); void room.refresh() })}>Refresh</button>
         </div>
         {confirming && active > 0 && <progress aria-label="Players ready" value={ready} max={active}/>}
         {rows && (rows.length > 0 || guest) ? <ul aria-label="Guest list">
@@ -231,7 +231,7 @@ export function Carriage({ room, read, host, Invitations, clearInvite, children,
           </>}
       </div>
       {children}
-      {leaving && <Confirm title="Leave this draft?" cancelLabel="Keep editing" acceptLabel="Discard draft"
+      {leaving && <Confirm acceptAction="negative" title="Leave this draft?" cancelLabel="Keep editing" acceptLabel="Discard draft"
         cancel={() => leave(undefined)} accept={() => {
           change(false)
           leave(undefined)

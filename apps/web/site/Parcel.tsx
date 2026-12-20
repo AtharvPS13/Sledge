@@ -49,10 +49,10 @@ export function Outgoing({ view, act }: { view: View; act: (type: Progress) => v
     {letter.progress === 'bought' && <p>Mark it sent once you’ve handed it over or sent it on its way.</p>}
     {letter.progress === 'sent' && <p>Your recipient can now confirm arrival.</p>}
     <div className="row">
-      {can.includes('ack') && <button className="wax" onClick={() => act('ack')}>Confirm recipient</button>}
-      {can.includes('reserve') && <button className="wax" onClick={() => act('reserve')}>Reserve gift</button>}
-      {can.includes('sent') && <button className="wax" onClick={() => act('sent')}>Mark sent</button>}
-      {can.includes('bought') && <button className={handmade ? undefined : 'wax'} onClick={() => act('bought')}>Mark bought</button>}
+      {can.includes('ack') && <button data-action="primary" className="wax" onClick={() => act('ack')}>Confirm recipient</button>}
+      {can.includes('reserve') && <button data-action="primary" className="wax" onClick={() => act('reserve')}>Reserve gift</button>}
+      {can.includes('sent') && <button data-action="primary" className="wax" onClick={() => act('sent')}>Mark sent</button>}
+      {can.includes('bought') && <button data-action={handmade ? 'secondary' : 'primary'} className={handmade ? undefined : 'wax'} onClick={() => act('bought')}>Mark bought</button>}
     </div>
   </div>
 }
@@ -77,13 +77,13 @@ export function Incoming({ view, room, host }: Props & { host: boolean }) {
           <p>The room stays open until everyone confirms or the host closes it.</p>
         </> : canReceive ? <>
           <p>Your Santa marked your gift as sent. Confirm only when it reaches you.</p>
-          <button disabled={!!view.busy} onClick={() => {
+          <button data-action="primary" disabled={!!view.busy} onClick={() => {
             if (view.letter) flushSync(room.hide)
             ask(true)
           }}>Confirm delivery</button>
         </> : host ? <>
           {view.delivery === 'none' && <p role="status" tabIndex={-1}>No delivery to confirm yet.</p>}
-          <button disabled={!!view.busy} onClick={() => room.act({ type: 'checkIncoming', revision: r.revision })}>
+          <button data-action="secondary" disabled={!!view.busy} onClick={() => room.act({ type: 'checkIncoming', revision: r.revision })}>
             Check delivery
           </button>
         </> : <p>When there’s a delivery to confirm, it’ll appear here.</p>}
@@ -92,8 +92,8 @@ export function Incoming({ view, room, host }: Props & { host: boolean }) {
     {confirming && canReceive && incoming && <RailDialog sensitive title="Has your gift arrived?" cancel={() => ask(false)}>
       <p>Confirm the gift you received. Your own gift to send is a separate step.</p>
       <div className="row">
-        <button onClick={() => ask(false)}>Not yet</button>
-        <button className="wax" onClick={() => {
+        <button data-action="secondary" onClick={() => ask(false)}>Not yet</button>
+        <button data-action="primary" className="wax" onClick={() => {
           ask(false)
           void room.act({ type: 'received', revision: r.revision, ...incoming })
         }}>Yes, it’s here</button>
@@ -107,7 +107,7 @@ export function CloseExchange({ room, view }: Props) {
   if (!view.canClose) return null
   const revision = view.room!.revision
   return <>
-    <button onClick={() => {
+    <button data-action="negative" onClick={() => {
       if (view.letter) flushSync(room.hide)
       show(true)
     }}>Close exchange</button>
@@ -124,8 +124,8 @@ export function CloseExchange({ room, view }: Props) {
           <input type="checkbox" name="incomplete" required/> I understand this closes the room with deliveries unconfirmed.
         </label>
         <div className="row">
-          <button type="button" onClick={() => show(false)}>Keep open</button>
-          <button className="wax">Close as incomplete</button>
+          <button data-action="secondary" type="button" onClick={() => show(false)}>Keep open</button>
+          <button data-action="negative" className="wax">Close as incomplete</button>
         </div>
       </form>
     </RailDialog>}
@@ -151,7 +151,7 @@ export function Closure({ view, home, children }: { view: View; home: () => void
         early ? 'The exchange ended before every delivery was confirmed. Stop shopping. Existing reservations stay protected.' :
           'This exchange has ended. No more gifts can be recorded.'}</p>
       <details><summary>Exchange details</summary><Timetable terms={r}/></details>
-      <button className="wax" onClick={home}>Back to departures</button>
+      <button data-action="primary" className="wax" onClick={home}>Back to departures</button>
       {children}
     </div>
   </div>

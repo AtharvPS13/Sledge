@@ -159,7 +159,7 @@ function Invitations() {
         pendingLink = undefined
         choose(name)
       }}/>
-      <Button
+      <Button data-action="primary"
         onClick={async () => {
           pendingLink = undefined
           await desk.select(id)
@@ -179,7 +179,7 @@ function Invitations() {
             Host.
           </p>
           <div className="row">
-            <Button onClick={() => location.assign(link)}>Review as {friend}</Button>
+            <Button data-action="secondary" onClick={() => location.assign(link)}>Review as {friend}</Button>
             <CopyInvitation link={link}/>
           </div>
         </div>
@@ -187,7 +187,7 @@ function Invitations() {
       </>}
       {r.role !== 'participant' &&
         r.unusedInvites?.map((inv, i) => (
-          <Button
+          <Button data-action="negative"
             variant="secondary"
             key={inv.id}
             onClick={() => confirm(inv.id)}
@@ -195,7 +195,7 @@ function Invitations() {
             Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString()}
           </Button>
         ))}
-      {revoke && <Confirm title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
+      {revoke && <Confirm acceptAction="negative" title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
         cancel={() => confirm(undefined)} accept={async () => {
           confirm(undefined)
           pendingLink = undefined
@@ -298,7 +298,7 @@ function Exchange({ busy, pass, editPass }: { busy: boolean; pass?: Pass; editPa
           <p role="alert">{messages[error] ?? 'Could not complete that action. Refresh and try again.'}</p>
         )}
         {error && !view.caseId && !invited && id && !offer && !r && !entry.retryPending && (
-          <Button onClick={() => location.reload()}>Reload room</Button>
+          <Button data-action="primary" onClick={() => location.reload()}>Reload room</Button>
         )}
         {entry.retryPending && <RetryRequest entry={entry} retry={async () => { await desk.retry(); follow() }}/>}
         {view.verification === 'mismatch' && !r && <p role="alert">Receipt mismatch. Stop shopping.</p>}

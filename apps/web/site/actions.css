@@ -1,0 +1,207 @@
+/* One normalized position drives the sunrise and locomotive. Art stays behind the
+   label, never participates in layout and never intercepts a click. */
+@property --day {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: .105;
+}
+
+@media (forced-colors: none) {
+  /* Match the different page shells without overriding unrelated controls. */
+  :is(#app, #root, body.lost, body.receipts, dialog.alpine) :is(button,a)[data-action] {
+    --day: .105;
+    --position: var(--day);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    box-sizing: border-box;
+    max-inline-size: 100%;
+    min-height: 48px;
+    padding: .9rem 1.5rem;
+    border-radius: 6px;
+    border: 1px solid var(--edge);
+    background: var(--surface);
+    color: var(--ink-button);
+    text-decoration: none;
+    text-align: center;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+    box-shadow: none;
+    transition: none;
+
+    &::before, &::after {
+      content: "";
+      position: absolute;
+      pointer-events: none;
+      z-index: -1;
+    }
+    &:focus-visible {
+      outline: 2px solid #234a81;
+      outline-offset: 3px;
+      box-shadow: 0 0 0 3px #ffedba;
+    }
+    &:active:not(:disabled,[aria-disabled=true]) {
+      transform: none;
+      translate: none;
+      box-shadow: inset 0 3px 5px #09183655;
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      transition: --day .15s ease-out;
+      &:focus-visible:not(:hover) { --position: .62 }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      --position: .105;
+    }
+    &[data-action=primary] {
+      --edge: #607ea3;
+      --ink-button: #fffdf5;
+      --surface: #142e55;
+      --x: calc(5% + 90% * var(--position));
+      --distance: calc(2 * var(--position) - 1);
+      --dusk: calc(var(--distance) * var(--distance));
+      --low: calc(var(--dusk) * var(--dusk));
+      --y: calc(7px + var(--low) * var(--drop, 21px));
+      --nightfall: clamp(0%, (var(--position) - .8) * 500%, 100%);
+      --evening: clamp(0%, (var(--position) - .5) * 335%, 100%);
+      --noon: max(0%, 100% - var(--dusk) * 124%);
+      --sunlight: color-mix(in srgb, #ffdf98, transparent var(--nightfall));
+      --horizon: color-mix(in srgb, #ffa779, #f77a4e var(--evening));
+      --peak: color-mix(in srgb, #ffce91, #e0f5ff var(--noon));
+      --sky: color-mix(in srgb, #343f6c, #62365b var(--evening));
+      --paper: color-mix(in srgb, var(--peak), #97b4d8 var(--nightfall));
+      text-shadow: 0 1px 2px #122c51;
+      padding-inline: 2.35rem;
+      background:
+        radial-gradient(ellipse 53% 36% at 50% 51%, #0c2754ad 50%, transparent),
+        radial-gradient(circle at var(--x) var(--y), var(--sunlight) 5.4px, transparent 6px,
+          transparent 7.5px, color-mix(in srgb, var(--sunlight) 42%, transparent) 8px, transparent 8.5px),
+        radial-gradient(ellipse 37px 29px at var(--x) var(--y), var(--sunlight), transparent),
+        radial-gradient(circle at 9% 16%, #ffe3ac 1px, transparent 1.4px),
+        radial-gradient(circle at 79% 24%, #ffeabd 1px, transparent 1.4px),
+        radial-gradient(circle at 94% 12%, #fff6d8 1px, transparent 1.4px),
+        radial-gradient(circle at 37% 11%, #fef5d2 0.6px, transparent 1px),
+        linear-gradient(color-mix(in srgb, var(--sky), #155987 var(--noon)), transparent 78%),
+        linear-gradient(#14284c 12%, color-mix(in srgb, var(--sky), #235f88 var(--noon)) 52%,
+          color-mix(in srgb, color-mix(in srgb, var(--horizon), #9fd4e5 var(--noon)), #364679 var(--nightfall)) 89%),
+        var(--surface);
+      &::before, &::after { inset: auto 0 0; height: min(62%, var(--ridge-height, 1.9rem)) }
+      &::before {
+        background: color-mix(in srgb, #496b99, #784961 var(--evening));
+        clip-path: polygon(0 9%,6% 42%,13% 6%,20% 60%,24% 47%,34% 81%,50% 93%,68% 69%,76% 42%,81% 59%,87% 12%,93% 46%,100% 10%,100% 100%,0 100%);
+      }
+      &::after {
+        background: radial-gradient(ellipse 72% 95% at 50% 0, transparent 89%, #152f52 90% 98%, transparent 99%), var(--paper);
+        clip-path: polygon(
+          0 9%, 5% 37%, 0 27%, 0 9%, 13% 6%,
+          18% 45%, 13% 24%, 14% 37%, 11% 26%, 7% 37%, 13% 6%,
+          87% 12%, 92% 40%, 87% 29%, 88% 40%, 85% 32%, 82% 50%, 87% 12%,
+          100% 10%, 100% 27%, 95% 35%, 100% 10%, 87% 12%, 13% 6%, 0 9%,
+          0 58%, 8% 68%, 13% 63%, 22% 80%, 32% 84%, 50% 93%, 72% 82%, 81% 68%,
+          85% 76%, 93% 58%, 100% 71%, 100% 100%, 0 100%
+        );
+      }
+    }
+    @media (max-width: 370px) {
+      .pass-fields .row > &[data-action=secondary] { padding-inline: 1rem }
+      .pass-fields .row > &[data-action=primary], .story .rail-header > &[data-action=primary] {
+        padding-inline: 1.2rem;
+        --ridge-height: 1rem;
+        --drop: 5px;
+      }
+    }
+    /* Leave the caption clear of the peaks on the small station board. */
+    @container (max-width: 25rem) {
+      .rail-actions > &[data-action=primary] {
+        --ridge-height: .98rem;
+        --drop: 4px;
+        padding-inline: .85rem;
+      }
+    }
+    /* Keep the station's equal columns when Create and Join share a narrow row. */
+    @supports selector(details::details-content) {
+      @container (min-width: 15rem) and (max-width: 22rem) {
+        .rail-actions > &[data-action=primary] { padding-inline: 0 }
+      }
+    }
+    &[data-action=secondary] {
+      --ink-button: #142e55;
+      --surface: #f6fbff;
+      --edge: #436184;
+      padding: .62rem 1.35rem 1.18rem;
+      &:is(:disabled,[aria-disabled=true]) { padding-block: .9rem }
+      .alpine .paper &, .mail-tools > &, .guest-count > & { padding-inline: .65rem }
+      @media (max-width: 410px) {
+        .theme-filters > & { padding-inline: .5rem }
+      }
+      &:not(:disabled,[aria-disabled=true]):is(:hover,:focus-visible,:active) {
+        --surface: #e1efff;
+        --edge: #142e55;
+      }
+      /* Keep the sleepers fixed as the rail extends just past the engine. */
+      --track: calc(32px + (100% - 32px) * var(--position));
+      &::before {
+        left: 0;
+        bottom: 1px;
+        width: var(--track);
+        height: 3px;
+        background:
+          linear-gradient(#294568 1px, transparent 1px),
+          repeating-linear-gradient(90deg, transparent 0 3px, #6985a4 3px 5px);
+      }
+      &::after {
+        left: calc(var(--track) - 30px);
+        bottom: 4px;
+        width: 28px;
+        height: 14px;
+        --steel: linear-gradient(#193455 0 0);
+        --brass: linear-gradient(#ffcd70 0 0);
+        --wheel: radial-gradient(circle, #ffcd70 1px, #142e55 1.3px 2.7px, transparent 3px);
+        background:
+          var(--wheel) 3px 8px / 6px 6px,
+          var(--wheel) 10px 8px / 6px 6px,
+          var(--wheel) 18px 8px / 6px 6px,
+          linear-gradient(45deg, #a3243a 50%, transparent 51%) 23px 9px / 5px 5px,
+          linear-gradient(#af2e41 0 0) 0 9px / 24px 2px,
+          var(--brass) 4px 3px / 4px 4px,
+          var(--steel) 0 0 / 12px 2px,
+          var(--steel) 2px 2px / 8px 7px,
+          var(--brass) 23px 5px / 2px 2px,
+          var(--brass) 12px 2px / 4px 2px,
+          linear-gradient(90deg, #32638a 8px, #193455 8px) 10px 4px / 13px 5px,
+          var(--steel) 17px 0 / 7px 2px,
+          var(--steel) 19px 2px / 3px 2px;
+        background-repeat: no-repeat;
+      }
+    }
+    &[data-action=negative] {
+      --ink-button: white;
+      --edge: #8f2538;
+      --surface: #a3243a;
+      &:enabled:hover { --surface: #861c31 }
+      @media (prefers-reduced-motion: no-preference) {
+        &::before, &::after { transition: translate .18s ease-out }
+        &:enabled:is(:hover,:focus-visible)::before { translate: 2px 0 }
+        &:enabled:is(:hover,:focus-visible)::after { translate: -2px 0 }
+      }
+      &::before, &::after {
+        top: 6px;
+        bottom: 6px;
+        width: 5px;
+        border-block: 1px solid;
+        color: #f4b599;
+      }
+      &::before { left: 6px; border-left: 1px solid }
+      &::after { right: 6px; border-right: 1px solid }
+    }
+    &:is(:disabled,[aria-disabled=true]) {
+      background: #e6edf4;
+      color: #465774;
+      text-shadow: none;
+      border: 1px dashed #6a7f98;
+      opacity: 1;
+      cursor: not-allowed;
+      &::before, &::after { display:none }
+    }
+  }
+}

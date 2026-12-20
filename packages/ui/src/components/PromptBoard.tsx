@@ -93,7 +93,7 @@ function renderBoardNotice(
           verb="Stale revision"
           action={
             board.canRefresh ? (
-              <Button variant="secondary" onClick={() => onIntent?.({ type: 'refresh' })}>
+              <Button data-action="secondary" variant="secondary" onClick={() => onIntent?.({ type: 'refresh' })}>
                 {board.refreshLabel ?? 'Refresh room'}
               </Button>
             ) : undefined
@@ -426,6 +426,7 @@ export function PromptBoard({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="submit"
+              data-action="primary"
               variant="primary"
               disabled={!composerEnabled}
               busy={Boolean(composer.busy)}

@@ -122,7 +122,7 @@ async function boot() {
         ? 'We couldn’t reach Sledge. Reconnect to the internet, then try again.'
         : 'Sledge couldn’t open sign-in safely. Try again later. If this continues, contact the site owner.'}</p>
       {(callback || invited) && <p>Start a new sign-in. If you have an invitation, use the original link after signing in.</p>}
-      <button onClick={() => {
+      <button data-action="primary" onClick={() => {
         // A retry starts from the clean URL. Never replay a callback or invitation.
         start()
       }}>Try again</button>
@@ -234,7 +234,7 @@ async function boot() {
           Your sign-in provider manages its own account.</p>}
         {!revoked && <p role="alert">We couldn’t revoke your session with the sign-in provider.
           Finish signing out there before leaving this device.</p>}
-        <button onClick={() => location.replace(url)}>Finish signing out</button>
+        <button data-action="primary" onClick={() => location.replace(url)}>Finish signing out</button>
       </TicketOffice>)
     } else if (reason === 'switch') await signIn()
     else location.replace(url)
@@ -347,20 +347,20 @@ async function boot() {
               onChange={() => { if (link) { clearInvite(); paint() } }} />
           </label>
           <div className="row">
-            {!entry.reissue && <button className="wax">Create invitation</button>}
-            {(unused.length > 0 || entry.reissue) && <button>Reissue invitation</button>}
+            {!entry.reissue && <button data-action="primary" className="wax">Create invitation</button>}
+            {(unused.length > 0 || entry.reissue) && <button data-action="secondary">Reissue invitation</button>}
           </div>
         </form>
         {link && unused.length > 0 && <div className="share-invite"><CopyInvitation link={link}/></div>}
         </>}
         {unused.map((inv, i) => (
-          <button className="revoke" key={inv.id} onClick={() => confirm(inv.id)}>
+          <button data-action="negative" className="revoke" key={inv.id} onClick={() => confirm(inv.id)}>
             Revoke invitation {i + 1} · expires {new Date(inv.expiresAt).toLocaleString('en-IN', {
               timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short',
             })} IST
           </button>
         ))}
-        {revoke && <Confirm title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
+        {revoke && <Confirm acceptAction="negative" title="Revoke this invitation?" cancelLabel="Cancel" acceptLabel="Confirm revocation"
           cancel={() => confirm(undefined)} accept={async () => {
             confirm(undefined)
             clearInvite()
@@ -409,7 +409,7 @@ async function boot() {
           if (pass) passenger = pass
           paint()
         }}/>}
-        {leaving && <Confirm title="Leave this draft?" cancelLabel="Keep editing" acceptLabel="Discard draft"
+        {leaving && <Confirm acceptAction="negative" title="Leave this draft?" cancelLabel="Keep editing" acceptLabel="Discard draft"
           cancel={() => { leaving = undefined; paint() }} accept={() => {
             const next = leaving
             leaving = undefined
@@ -445,7 +445,7 @@ async function boot() {
               <div className="booking-retry">
                 <h1>We couldn’t verify the update</h1>
                 <p role="alert">Check the room before trying again.</p>
-                <button onClick={room.refresh}>Refresh room</button>
+                <button data-action="primary" onClick={room.refresh}>Refresh room</button>
               </div>
             ) : !busy && !view.caseId ? (
               <p role="alert">
@@ -492,7 +492,7 @@ async function boot() {
                     Private invitation
                     <input name="invite" type="url" required autoComplete="off" spellCheck={false} />
                   </label>
-                  <button>Review invitation</button>
+                  <button data-action="primary">Review invitation</button>
                 </form>
               </details>
             </Departures>

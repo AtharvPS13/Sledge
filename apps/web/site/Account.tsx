@@ -115,7 +115,7 @@ function Liveries() {
           </label>
         ))}
       </div>
-      <button type="button" disabled={selected === 'first-light'} onClick={() => {
+      <button data-action="secondary" type="button" disabled={selected === 'first-light'} onClick={() => {
         apply('first-light')
         choices.current?.querySelector('input')?.focus()
       }}>Reset colours</button>
@@ -159,7 +159,7 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
         </a></p>}
         <h2>Account</h2>
         <p>{identity}</p>
-        {switchAccount && <button onClick={switchAccount}>Switch account</button>}
+        {switchAccount && <button data-action="secondary" onClick={switchAccount}>Switch account</button>}
         <div className="account-help">
           <details>
             <summary>Privacy and room safety</summary>
@@ -175,13 +175,13 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
           </details>}
         </div>
         <p>To leave just one exchange, open it and choose “Leave room”.</p>
-        <button className="delete-link" onClick={begin}>Delete account</button>
+        <button data-action="negative" className="delete-link" onClick={begin}>Delete account</button>
       </div>
       {renew && <RailDialog title="Sign in again to continue" cancel={() => requireLogin(false)}>
         <p>Deleting an account requires a sign-in within the last five minutes. Your pass will clear.
           Return to Profile after signing in to review the request.</p>
-        <button onClick={() => requireLogin(false)}>Cancel</button>
-        <button className="wax" onClick={switchAccount}>Sign in again</button>
+        <button data-action="secondary" onClick={() => requireLogin(false)}>Cancel</button>
+        <button data-action="primary" className="wax" onClick={switchAccount}>Sign in again</button>
       </RailDialog>}
       {remove && <RailDialog title="Delete this account?" cancel={cancel} sensitive>
         <p><strong>{identity}</strong></p>
@@ -203,8 +203,8 @@ export function Profile({ identity, room, recentLogin, switchAccount, children }
           <label className="delete-consent"><input type="checkbox" name="consent" required/>
             Disable this account and request data cleanup.</label>
           <div className="row">
-            <button type="button" onClick={cancel}>Cancel</button>
-            <button className="wax">Confirm deletion</button>
+            <button data-action="secondary" type="button" onClick={cancel}>Cancel</button>
+            <button data-action="negative" className="wax">Confirm deletion</button>
           </div>
         </form>
       </RailDialog>}
@@ -242,8 +242,8 @@ export function Report({ room, view }: { room: Room; view: View }) {
           })}/>
           <Dropdown label="Reason" name="reason" options={reasons}/>
           <div className="row">
-            <button type="button" onClick={() => show(false)}>Cancel</button>
-            <button className="wax">Send report</button>
+            <button data-action="secondary" type="button" onClick={() => show(false)}>Cancel</button>
+            <button data-action="primary" className="wax">Send report</button>
           </div>
         </form>
       </RailDialog>}
@@ -263,7 +263,7 @@ export function ReportReceipt({ view, retry }: { view: View; retry: () => void }
       <p>Case reference: <bdi data-case="" translate="no">{view.caseId}</bdi></p>
       {view.error && <>
         <p>Your report went through. Only the room failed to refresh.</p>
-        <button onClick={retry}>Refresh room</button>
+        <button data-action="secondary" onClick={retry}>Refresh room</button>
       </>}
     </div>
   )
