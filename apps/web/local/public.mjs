@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { writeFile } from 'node:fs/promises'
+import { connect } from 'node:net'
 import { chromium } from 'playwright'
 import { start } from './server.ts'
 import { names, pilotNames } from './shared.ts'
@@ -551,7 +552,10 @@ async function promptJourney() {
     return pApi(i, { type, id: rid, revision: rev, ...fields })
   }
 
+  // A browser may connect without ever sending an HTTP request.
+  const preconnect = connect(promptServer.address().port, '127.0.0.1')
   try {
+    await once(preconnect, 'connect')
     const hostP = await playerOn(promptBase, 0, 1440)
     await choose(hostP, 'Room theme', 'Christmas Without Money')
     await click(hostP, 'List a postcard room')
@@ -864,7 +868,9 @@ async function promptJourney() {
     await click(targetP, 'Acknowledge postcard')
     await see(targetP, 'Postcard received')
   } finally {
+    const closed = once(promptServer, 'close', { signal: AbortSignal.timeout(5000) })
     promptServer.close()
-    await once(promptServer, 'close')
+    promptServer.closeAllConnections()
+    await assert.doesNotReject(closed.finally(() => preconnect.destroy()), 'Closing the postcard fixture')
   }
 }
