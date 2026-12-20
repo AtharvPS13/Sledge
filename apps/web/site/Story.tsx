@@ -107,12 +107,24 @@ function Wish() {
             field.reportValidity()
           }
         }}>
-          <label>My Christmas wish
-            <textarea ref={note} required rows={2} maxLength={180} autoComplete="off" spellCheck={false}
+          <label className="wish-lines">
+            <svg viewBox="0 0 36 36" aria-hidden="true" fill="none">
+              <g transform="rotate(38 18 18)">
+                <path d="M14 18V6a4 4 0 0 1 8 0v12z" fill="#a8253b"/>
+                <path d="M16 6v10" stroke="#ef8163" strokeWidth="1.4" strokeLinecap="round"/>
+                <path d="M14 7h8m-8 9h8" stroke="#ffe09a" strokeWidth="2"/>
+                <path d="M14 18h8l-1 4h-6z" fill="#15305e"/>
+                <path d="M15 22h6l1 3-4 8-4-8z" fill="#f5c16c" stroke="#864620" strokeLinejoin="round"/>
+                <path d="M18 26v6" stroke="#864620"/>
+                <circle cx="18" cy="26" r="1.1" fill="#864620"/>
+              </g>
+            </svg>
+            <textarea ref={note} aria-label="My Christmas wish" aria-describedby="wish-privacy" dir="auto"
+              required rows={3} maxLength={180} autoComplete="off" spellCheck={false}
               onInput={e => e.currentTarget.setCustomValidity('')}
               placeholder="I wish for…" />
           </label>
-          <p>Only you can see it. Your words disappear when you make a wish or leave this page.</p>
+          <p id="wish-privacy">Only you can see it. Your words disappear when you make a wish or leave this page.</p>
           <button>Make a wish</button>
         </form>
       )}

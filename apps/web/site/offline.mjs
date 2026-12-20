@@ -257,6 +257,16 @@ async function passPrivacy() {
   await p.context().close()
 }
 
+async function checkWritingField(field) {
+  await field.focus()
+  const style = await field.evaluate(el => {
+    const css = getComputedStyle(el)
+    return { focused: el === document.activeElement, size: parseFloat(css.fontSize),
+      height: el.offsetHeight, ring: parseFloat(css.outlineWidth), width: el.clientWidth }
+  })
+  assert.ok(style.focused && style.size >= 16 && style.height >= 48 && style.ring >= 2 && style.width > 0)
+}
+
 const passenger = 'तारा 林'
 async function customizePass(p) {
   const editor = p.getByRole('dialog', { name: 'Your passenger pass' })
@@ -265,6 +275,7 @@ async function customizePass(p) {
   const calls = []
   const record = req => calls.push(req.url())
   p.on('request', record)
+  await checkWritingField(name)
   const suggestion = await name.inputValue()
   assert.ok(suggestion.trim().length)
   await click(p, 'Suggest another')
@@ -382,7 +393,13 @@ async function story(p) {
   await click(p, 'Next scene')
   await see(p, 'What’s your wish this Christmas?')
   assert.equal(await p.locator('main:focus').count(), 1)
-  await p.getByLabel('My Christmas wish').fill('  ')
+  const note = p.getByRole('textbox', { name: 'My Christmas wish' })
+  const paper = await note.evaluate(el => getComputedStyle(el).backgroundImage)
+  await p.keyboard.press('Tab')
+  assert.ok(await note.evaluate(el => el === document.activeElement && getComputedStyle(el).resize === 'none'))
+  assert.notEqual(await note.evaluate(el => getComputedStyle(el).backgroundImage), paper)
+  assert.match(await note.getAttribute('aria-describedby'), /wish-privacy/)
+  await note.fill('  ')
   await click(p, 'Make a wish')
   assert.equal(await p.getByLabel('My Christmas wish').evaluate(el => el.validity.valid), false)
   await p.getByLabel('My Christmas wish').fill('a-private-starry-night')
@@ -511,6 +528,9 @@ async function stationJourney() {
   assert.equal(await p.getByRole('combobox', { name: 'Gift type' }).textContent(), 'Handmade')
   assert.equal(await p.getByLabel(/Gift budget/).inputValue(), '0')
   assert.equal(await p.getByLabel('Room name').inputValue(), 'Handmade Post & Tea Craft')
+  await checkWritingField(p.getByLabel('Room name'))
+  await checkWritingField(p.getByLabel(/Gift budget/))
+  await checkWritingField(p.getByLabel('Join by'))
   await p.getByLabel('Join by').fill(await p.getByLabel('Send by').inputValue())
   await click(p, 'Review terms')
   await see(p, 'Choose a send date after joining closes.')
@@ -773,6 +793,7 @@ async function inviteFirst(host) {
   await click(guest, 'Back to departures')
   await preview(guest, link)
   await see(guest, 'Signed in as a•••@example.test')
+  await checkWritingField(guest.getByLabel('Display name'))
   await guest.getByLabel('Display name').fill('Asha')
   await evidence(guest, 'invitation')
   await click(guest, 'Join room')
@@ -1427,6 +1448,7 @@ try {
   await click(host, 'Write my wishes')
   await see(host, 'Your wish list')
   await see(host, 'Check-in has passed. Everyone keeps their seat and can still confirm.')
+  await checkWritingField(host.getByLabel('Gift wish'))
   await host.getByLabel('Gift wish').fill('An unfinished page')
   await click(host, 'Home')
   await click(host, 'Keep editing')
