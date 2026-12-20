@@ -1,12 +1,10 @@
 # Sledge First Light release handoff
 
-> **Later update** — [Snow line takeover](snow-line-handoff.md) records the deployed web revision, draft PR #221 and the outstanding secondary button redesign. The release snapshot below is historical.
-
-Snapshot at 05:02 IST on 20 December 2026. See the [coordination board](https://github.com/LightCreator1007/Sledge/issues/2) and [release log](https://github.com/LightCreator1007/Sledge/issues/119) for later changes.
+Verified on 20 December 2026. Check the [deployment tracker](https://github.com/LightCreator1007/Sledge/issues/115) and [release log](https://github.com/LightCreator1007/Sledge/issues/119) for later changes.
 
 ## What is live
 
-[Open Sledge](https://lovely-sorbet-c401ed.netlify.app/). This is the hosted staging deployment. The web release is based on 9bcca8a, with matching API and scheduled maintenance code in us-east-1. PRs #200, #204, #205 and #206 are merged. The Cognito client uses the custom First Light station image, wordmark, colors and favicon from #208.
+[Open Sledge](https://lovely-sorbet-c401ed.netlify.app/). Netlify serves the [Snow line web release](https://github.com/LightCreator1007/Sledge/issues/119#issuecomment-7885465747) at `b2e62f0`. The API and scheduled maintenance handlers in `us-east-1` match the earlier `9bcca8a` release archive. Cognito uses the custom First Light station image, wordmark, colors and favicon from #208.
 
 - Choose **Sign in** and **Create an account**. Private exchanges allow self-registration with email verification. The first signed request provisions a profile. The first passenger name is free, with two subsequent changes. Appearance remains editable from Profile.
 - A host creates an invitation for the recipient’s verified email and shares it privately. After sign-in, the guest opens **Join by invitation** on Departures and pastes the original link. The app clears private links from the address bar.
@@ -18,14 +16,14 @@ Snapshot at 05:02 IST on 20 December 2026. See the [coordination board](https://
 
 Every served file matched the Netlify archive. The live checks covered five independent sessions, pass persistence, email-bound invitations, readiness, distinct non-self private assignments, withdrawal and automatic repair. The approved postcard group finished a full exchange including acknowledgement. The hosted receipt reader verified both records. Keyboard and touch-sized browser checks covered game start, pause and resume.
 
-Both Lambda handlers were verified after updating code. Their environments, IAM roles and timeouts remained unchanged. The schedule stayed enabled. A 15-minute sample showed 15 maintenance and 655 API invocations without Lambda errors or throttles. This is a point-in-time check.
+The [API review](https://github.com/LightCreator1007/Sledge/issues/118) matched the client settings, gateway integration and active Lambda packages. The one-minute rule targets the maintenance function. The [rollback rehearsal](https://github.com/LightCreator1007/Sledge/issues/119) restored `f9a0eee` and returned to `b2e62f0` in isolation. The simulated write fence and paused scheduler preserved room revisions at each swap. No live traffic was interrupted.
 
 ## Next operator
 
-1. Check the latest head and CI for #209. Its initial Linux run failed the 320 × 620 Join visibility assertion. Keep the assertion, verify keyboard focus and test the merged tree before shipping the station CSS. See [incident](https://github.com/LightCreator1007/Sledge/issues/3#issuecomment-7876667517).
+1. Check [the board](https://github.com/LightCreator1007/Sledge/issues/2), confirm the current release and review the [budget and deployment gate](../../infra/local/README.md#budget-and-deployment-gate). Verify the prior archive before releasing changes.
 2. Check #211 before any future auth stack update. For this pool, retain verified email registration and the current managed style. Keep the URLs and existing client. Review the change set for replacement or a branding reset. Follow the [auth guide](../../services/api/auth/README.md).
 3. Under #119, verify actual email delivery, confirmation and recovery with an approved inbox. Repeat the invitation and 404 flows on physical phones. Record redacted results. Synthetic sessions and browser emulation do not cover those checks.
-4. Rehearse rollback in isolation. Preserve the previous complete site archive with settings, headers and redirects, compatible handler archives, the current style and service configuration. For a live recovery, coordinate the write fence and scheduler pause first. Verify current room revisions after restoring compatible code. Never overwrite newer room data with an old snapshot.
+4. Before an authorized live rollback, fence writes and pause the maintenance rule. Preserve settings, redirects, headers, handlers, branding and current room versions. Restore the compatible site and handlers. Verify sign-in and current room revisions before resuming the schedule and writes. Never restore stale membership over newer data.
 5. Keep general stranger admission closed pending trained, independent moderation. Track any additional publisher work in #120 and captain-only submission in #53. Neither is part of this release.
 
 ## Release checks

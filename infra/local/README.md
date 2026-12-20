@@ -61,11 +61,11 @@ The B9 SAM assembly workflow invokes the built API Lambda locally with the check
 **Policy was NOT validated — manual review required before attachment.** IAM Policy Autopilot 0.5.0 generated baseline actions for the SDK call sites. Generate again from updated source, then narrow the baseline using the review script. Example commands (all arguments are placeholders for an explicitly approved staging environment; no role is created or attached):
 
 ```sh
-DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@0.5.0 generate-policies services/api/rooms/{rooms,commands,seats,draw,progress,repair,privacy,transport,lambda}.ts --pretty > /tmp/sledge-api-baseline.json
+DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@0.5.0 generate-policies services/api/rooms/{rooms,commands,seats,draw,progress,repair,privacy,postcards,transport,lambda}.ts --pretty > /tmp/sledge-api-baseline.json
 DISABLE_IAM_POLICY_AUTOPILOT_TELEMETRY=true uvx iam-policy-autopilot@0.5.0 generate-policies services/publisher/settlement.ts --pretty > /tmp/sledge-publisher-baseline.json
-python infra/iam-review.py --api-baseline /tmp/sledge-api-baseline.json --publisher-baseline /tmp/sledge-publisher-baseline.json --account "$APPROVED_ACCOUNT" --region ap-south-1 --table "$TABLE_NAME" --stack "$STACK_NAME" --parameter "$INVITE_MAC_PARAMETER" --kms-key "$INVITE_KMS_KEY_ID" --output /tmp/sledge-review
+python infra/iam-review.py --api-baseline /tmp/sledge-api-baseline.json --publisher-baseline /tmp/sledge-publisher-baseline.json --account "$APPROVED_ACCOUNT" --region us-east-1 --table "$TABLE_NAME" --stack "$STACK_NAME" --parameter "$INVITE_MAC_PARAMETER" --kms-key "$INVITE_KMS_KEY_ID" --output /tmp/sledge-review
 for policy in /tmp/sledge-review/*.json; do
-  aws accessanalyzer validate-policy --policy-document "file://$policy" --policy-type IDENTITY_POLICY --region ap-south-1
+  aws accessanalyzer validate-policy --policy-document "file://$policy" --policy-type IDENTITY_POLICY --region us-east-1
 done
 ```
 
@@ -73,7 +73,13 @@ Inspect all findings, confirm trust policies limited to Lambda, simulate both al
 
 ### Budget and deployment gate
 
-Use an approved account in ap-south-1, approved reviewed roles, existing Cognito pool, table, dedicated invite KMS/parameter and static HTTPS origin. The template caps API concurrency at five and HTTP API throttle at 10 requests/second (30 burst); maintenance concurrency is one and scheduling starts disabled. Log groups retain seven days. These settings reduce risk but do not cap spend. Estimate requests, Lambda duration, DynamoDB transaction item sizes, Cognito active users, SSM/KMS requests, hosting, logging and egress with the regional pricing calculator. A minute schedule adds up to 1,440 invocations/day per enabled environment. Set the agreed budget alert (proposal: $5) and check account plan/credits before enablement. No paid upgrade, deployment, scheduling or Cognito deletion command has been run. Authorized IdP removal and publisher configuration are separate gates.
+The [staging tracker](https://github.com/LightCreator1007/Sledge/issues/115) records the deployed environment and open decisions. Verify the approved account and specify `us-east-1` explicitly before any AWS operation. Stop on a mismatch. The local lint examples above do not select a deployment region.
+
+Netlify serves the [guarded browser build](../../apps/web/README.md). Preserve the site origin, callback, sign-out URL, redirects, headers and public settings as a unit. Reuse the existing Cognito pool, client and branding, DynamoDB table, scoped roles and encrypted invite parameter. The API stack does not own all these resources. Inspect the change set for replacement before applying an approved update.
+
+The template defaults scheduling to disabled. Staging runs maintenance once per minute, up to 1,440 scheduled runs per day. Check the live rule and target before updating the stack. Retain the reviewed concurrency, throttling and seven-day log retention settings. Estimate requests, Lambda duration, DynamoDB transactions and backups, active users, SSM/KMS requests, logs, hosting and egress before expanding traffic. Verify actual and forecast notifications against [the budget decision](https://github.com/LightCreator1007/Sledge/issues/116). Alerts do not cap spend.
+
+For rollback, follow the [operator handoff](../../docs/agents/first-light-handoff.md#next-operator). Keep private evidence, account identifiers and recovery archives outside Git. Authorize resource removal and any signing service separately.
 
 ### B11 local release recording (#49)
 
