@@ -385,6 +385,9 @@ dialog.alpine { container-type: size }
 
 /* A hanging enamel sign and a perforated boarding pass on wide screens. */
 .alpine .wide, .alpine .crest { display: none }
+.alpine[data-mode=platform] canvas:not([hidden]) + .scene { touch-action: pan-y; cursor: grab }
+.alpine[data-mode=platform] canvas:not([hidden]) + .scene:active { cursor: grabbing }
+.alpine .top [data-do=rotate] { display: grid; place-items: center; padding: 0 }
 .alpine .top button { border-radius: .55rem; box-shadow: 0 2px #0a2148 }
 .alpine .top [aria-pressed=true] { background: var(--brass); color: var(--ink) }
 .alpine kbd {
@@ -416,7 +419,7 @@ dialog.alpine { container-type: size }
     --pass: min(35cqw, 29rem);
     --edge: clamp(2rem, 5cqw, 8rem);
   }
-  .alpine[data-mode=platform] .top { position: absolute; inset: .6rem .65rem auto; width: auto }
+  .alpine[data-mode=platform] canvas:not([hidden]) + .scene .top { position: absolute; inset: .6rem .65rem auto; width: auto }
   .alpine canvas:not([hidden]) + .scene .title {
     position: relative;
     top: auto;

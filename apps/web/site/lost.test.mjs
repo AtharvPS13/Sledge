@@ -65,6 +65,8 @@ async function play(page, local) {
   await text(page, 'Workshop elf')
   await button(page, 'Previous rider').press('Enter')
   await evidence(page, 'express-platform')
+  await button(page, 'Rotate rider').press('Enter')
+  await text(page, 'Santa')
   const hd = button(page, 'HD scenery')
   assert.equal(await hd.getAttribute('aria-pressed'), 'false')
   await hd.click()
@@ -111,6 +113,11 @@ async function play(page, local) {
   await button(page, 'Exit').press('Enter')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
   assert.deepEqual(requests.slice(before), [])
+  await page.emulateMedia({ forcedColors: 'active' })
+  await start.click()
+  await button(page, 'Start turn-based race').click()
+  await button(page, 'Exit').click()
+  await page.emulateMedia({ forcedColors: 'none' })
   assert.ok(await page.evaluate(() => !sessionStorage.length && !localStorage.length))
 }
 
