@@ -158,7 +158,7 @@ dialog.alpine {
 }
 .alpine .cue:empty { display: none }
 .alpine .drive button { min-width: clamp(54px,8vw,84px); min-height: 57px; padding: .5rem; touch-action: none }
-.alpine .drive > div:first-child button { font-size: 1.7rem }
+.alpine .drive :is([data-do=left], [data-do=right]) { font-size: 1.7rem }
 .alpine .signal { color: var(--brass); display:block }
 .alpine .lit { background: #2c509a; outline: 3px solid var(--brass); outline-offset: -5px }
 .alpine .paper {
@@ -329,6 +329,7 @@ dialog.alpine { container-type: size }
 }
 .alpine .chimes svg { width: 1.08rem }
 .alpine .drive button {
+  -webkit-tap-highlight-color: transparent;
   padding: .45rem;
   border-radius: 24%;
   box-shadow: 0 .25rem 0 #071c39,inset 0 0 0 2px #fffae54a;
@@ -337,7 +338,7 @@ dialog.alpine { container-type: size }
 }
 .alpine .drive button:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--brass) }
 .alpine .drive .go { background: #b8223d; box-shadow: 0 .25rem 0 #711930,inset 0 0 0 2px #ffe4a879 }
-.alpine .drive [data-do=centre] { border-radius: .78rem; font-size: .85rem; width: clamp(90px,27cqw,130px) }
+.alpine .drive [data-do=centre] { border-radius: .78rem; font-size: .85rem; width: clamp(90px,27cqw,130px); white-space: nowrap }
 .alpine .drive [data-do=centre] svg { display: block; fill: var(--brass); margin-bottom: .28rem }
 .alpine .drive .lit { background: var(--brass); color: var(--ink); outline-color: var(--ink) }
 .alpine .lit .signal { color: var(--wax) }

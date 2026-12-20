@@ -270,6 +270,11 @@ async function tiltControls(page) {
   assert.equal(await button(page, 'Tilt').getAttribute('aria-pressed'), 'true')
   await tap('Start race')
   assert.equal(await listeners(), 1)
+  const centre = button(page, 'Recenter')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(await centre.evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 68))
+  }
   await page.evaluate(() => { lean(5); lean(19) })
   await page.waitForFunction(() => +document.querySelector('.drive circle')?.getAttribute('cx') > 60)
   await tap('Recenter')
