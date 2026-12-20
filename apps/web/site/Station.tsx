@@ -147,7 +147,7 @@ export function Departures({ entry, select, resume, create, children }: {
               'Open your private invitation to join an exchange.'}</p>
           </>
         ) : null}
-        {entry.nextCursor && <button type="button" onClick={more}>More rooms</button>}
+        {entry.nextCursor && <button data-action="secondary" type="button" onClick={more}>More rooms</button>}
       </div>
       <div className="rail-actions">
         {create && <Route primary action={create} disabled={!!busy}>Create exchange</Route>}

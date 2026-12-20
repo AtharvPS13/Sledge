@@ -93,7 +93,7 @@ function renderBoardNotice(
           verb="Stale revision"
           action={
             board.canRefresh ? (
-              <Button variant="secondary" onClick={() => onIntent?.({ type: 'refresh' })}>
+              <Button data-action="secondary" variant="secondary" onClick={() => onIntent?.({ type: 'refresh' })}>
                 {board.refreshLabel ?? 'Refresh room'}
               </Button>
             ) : undefined

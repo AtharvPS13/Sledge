@@ -197,7 +197,7 @@ export function Carriage({ room, read, host, Invitations, clearInvite, children,
         <h2>Guest list</h2>
         <div className="guest-count">
           <strong>{confirming ? `${ready} of ${active} ready` : `${active} ${active === 1 ? 'player' : 'players'}`}</strong>
-          <button onClick={() => guard(() => { clearInvite(); void room.refresh() })}>Refresh</button>
+          <button data-action="secondary" onClick={() => guard(() => { clearInvite(); void room.refresh() })}>Refresh</button>
         </div>
         {confirming && active > 0 && <progress aria-label="Players ready" value={ready} max={active}/>}
         {rows && (rows.length > 0 || guest) ? <ul aria-label="Guest list">

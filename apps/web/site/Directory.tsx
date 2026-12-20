@@ -168,7 +168,7 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
           ) : (
             <>
               {r.version > 1 && <p>The draw changed. Open your current assignment before sending.</p>}
-              <button data-open="reveal" onClick={() => act('reveal')}>Open assignment</button>
+              <button data-action="primary" data-open="reveal" onClick={() => act('reveal')}>Open assignment</button>
             </>
           )}
           <div className="mail-incoming">
@@ -256,7 +256,7 @@ function Prompts({ r, notice, reported, hidden, onIntent }: {
   if (r.status === 'Paused' || r.status === 'Hold')
     return <p role="status">Board paused</p>
   if (!['Open', 'Full', 'Confirming'].includes(r.status)) return null
-  if (hidden) return <button onClick={() => onIntent({ type: 'refresh' })}>Show prompts</button>
+  if (hidden) return <button data-action="secondary" onClick={() => onIntent({ type: 'refresh' })}>Show prompts</button>
   const prompts: PromptBoardEntry[] = (r.prompts ?? []).map(item => {
     const canReport = !reported.includes(item.contentId)
     if ('hidden' in item) return { kind: 'hidden', contentId: item.contentId, canReport }
@@ -458,7 +458,7 @@ export function Directory({ role, send }: {
           <div className="mail-tools">
             {detail && <a href="#">All rooms</a>}
             {!inbox && !reviewing && <a href="#inbox">Postcard inbox</a>}
-            <button onClick={() => update(undefined, reviewRoom.current === detail)}>Refresh</button>
+            <button data-action="secondary" onClick={() => update(undefined, reviewRoom.current === detail)}>Refresh</button>
           </div>
           <h1 tabIndex={-1} ref={heading} className={detail && !inbox ? 'mail-title' : undefined}>
             {inbox ? 'Postcard inbox' : reviewing ? 'Steward desk' : detail ? 'Room details' : 'Discover'}

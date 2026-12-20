@@ -1,4 +1,14 @@
-# Snow line takeover · 20 December 2026
+# Snow line · 20 December 2026
+
+## Sitewide update · [#220](https://github.com/LightCreator1007/Sledge/issues/220)
+
+The user selected the single locomotive from `4de6f56` for secondary actions across the site. This supersedes the earlier design notes below. The engine follows the pointer across the whole button. The rail extends or retracts beneath its wheels while the label stays fixed. The earlier Valley line and inset border experiments are retired.
+
+Use `data-action="secondary"` for neutral actions, including cancellation, refresh, filters, pagination and race menus. Keep navigation, inline field helpers, concealment, reporting shortcuts, story playback and steering plain. The sunrise remains on primary actions, including the postcard submit and assignment reveal. Disabled controls have no artwork or text shadow. The cranberry treatment still awaits design approval.
+
+See [PR #221](https://github.com/LightCreator1007/Sledge/pull/221) for checks and [#119](https://github.com/LightCreator1007/Sledge/issues/119) for release status. Rehearsals use synthetic data. Physical phone checks and the hosted release are separate.
+
+## Original handoff at `1ad1460` (historical)
 
 **Continue [#220](https://github.com/LightCreator1007/Sledge/issues/220) on draft [PR #221](https://github.com/LightCreator1007/Sledge/pull/221).** The user requested a handoff during design review. Code snapshot `f07fd1b` on `feature/220-snow-line` is pushed. **Valley line was rejected. Keep the PR in draft and replace that secondary treatment before shipping.** No part of #221 has been deployed.
 

@@ -76,7 +76,7 @@ function CaseQueue({ cases, r, update }: Pick<Props, 'r' | 'update'> & { cases: 
   if (index === undefined) return <div className="case-list" ref={queue}>
     {cases.map((c, i) => <div key={c.id} className="mail-heading">
       <span>{c.category} · {c.appealed ? 'Independent appeal' : c.action ?? 'Open'}</span>
-      <button onClick={() => {
+      <button data-action="secondary" onClick={() => {
         flushSync(() => select(i))
         back.current?.focus()
       }}>View case {i + 1}</button>
@@ -84,7 +84,7 @@ function CaseQueue({ cases, r, update }: Pick<Props, 'r' | 'update'> & { cases: 
   </div>
   const c = cases[index]
   return <>
-    {cases.length > 1 && <button ref={back} onClick={() => {
+    {cases.length > 1 && <button data-action="secondary" ref={back} onClick={() => {
       flushSync(() => select(undefined))
       queue.current?.querySelectorAll('button')[index]?.focus()
     }}>Back to reports</button>}
@@ -129,7 +129,7 @@ function Cases({ r, update, conceal }: Omit<Props, 'appealed'>) {
   return <div className="steward-cases" ref={panel}>
     {hidden ? <>
       <p role="status">Case details hidden.</p>
-      <button onClick={() => update()}>Review cases</button>
+      <button data-action="secondary" onClick={() => update()}>Review cases</button>
     </> : !r.cases?.length ? <h3>No cases to review.</h3> : <>
       <div className="mail-heading">
         <h3>Restricted reports</h3>

@@ -281,7 +281,7 @@ export function PassengerPass({ saved, welcome, close, account }: {
             : 'Name changes used. You can still change your look.')}</p>
           <div className="row">
             <button data-action="primary" type="submit">{saving ? 'Saving…' : 'Save pass'}</button>
-            <button className="pass-link" type="button" onClick={() => close()}>{welcome ? 'Skip for now' : 'Cancel'}</button>
+            <button data-action="secondary" type="button" onClick={() => close()}>{welcome ? 'Skip for now' : 'Cancel'}</button>
           </div>
         </fieldset>
       </form>

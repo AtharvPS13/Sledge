@@ -62,7 +62,7 @@ export function LetterList({ entry, select, resume }: {
               </button>
             </li>)}
         </ul>}
-        {entry.nextCursor && <button onClick={() => {
+        {entry.nextCursor && <button data-action="secondary" onClick={() => {
           previous.current = letters?.length ?? 0
           resume(true)
         }}>More rooms</button>}
@@ -146,7 +146,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
           }}>{revealed ? 'Hide letter' : 'Open my letter'}</button>
         {busy && revealed && <span role="status">{checking ? 'Checking your receipt…' :
           busy === 'open' ? 'Checking your seat and draw…' : 'Updating your gift…'}</span>}
-        {letter?.can.includes('check') && <button onClick={() => act('check')}>Check receipt</button>}
+        {letter?.can.includes('check') && <button data-action="secondary" onClick={() => act('check')}>Check receipt</button>}
       </div>
       {letter && <>
         {letter.verification !== 'serverOnly' && <p className="receipt-note" role="status">
@@ -192,7 +192,7 @@ export function LetterRoom({ room, view, host, children }: {
             <Timetable terms={r}/>
             <p>{r.summary.active} players · {organiser ? 'Organiser' : host ? 'Host and player' : 'Player'}</p>
           </details>
-          <button onClick={room.refresh}>Refresh</button>
+          <button data-action="secondary" onClick={room.refresh}>Refresh</button>
         </fieldset>
       </div>
       <Incoming room={room} view={view} host={host}/>

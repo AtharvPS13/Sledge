@@ -71,6 +71,7 @@ async function play(page, local) {
   await page.keyboard.up('ArrowLeft')
   await page.keyboard.press('Escape')
   await text(page, 'Game paused')
+  assert.equal(await button(page, 'Restart').getAttribute('data-action'), 'secondary')
   const paused = await page.locator('.paper').innerText()
   await page.keyboard.press('ArrowRight')
   assert.equal(await page.locator('.paper').innerText(), paused)
@@ -95,6 +96,7 @@ async function play(page, local) {
   await button(page, 'Mute').click()
   await button(page, 'Sound on').press('Space')
   await button(page, 'Mute').waitFor()
+  assert.equal(await page.locator('.drive [data-action]').count(), 0)
   await button(page, 'Pause').click()
   await button(page, 'Exit').press('Enter')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
@@ -162,6 +164,8 @@ async function hosted(page, files, settings) {
   }
   await text(page, 'First to the station!')
   await page.emulateMedia({ forcedColors: 'none', reducedMotion: 'reduce' })
+  for (const name of ['New run', 'Change rider'])
+    assert.equal(await button(page, name).getAttribute('data-action'), 'secondary')
   await evidence(page, 'express-ticket')
   await button(page, 'Retry').tap()
   for (let i = 0; i < 4 && await page.locator('.paper:not(.ticket)').count(); i++) {

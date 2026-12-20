@@ -317,6 +317,7 @@ try {
   await host.reload()
   await click(host, 'Draw postcard names')
   await see(host, 'Open assignment')
+  assert.equal(await host.getByRole('button', { name: 'Open assignment' }).getAttribute('data-action'), 'primary')
   await click(host, 'Open assignment')
   const original = await host.locator('[data-assignment] h3').innerText()
   assert.notEqual(original, 'For ' + excluded)
@@ -506,6 +507,7 @@ try {
   await click(steward, 'Review cases')
   const first = steward.getByRole('button', { name: 'View case 1' })
   await first.waitFor()
+  assert.equal(await first.getAttribute('data-action'), 'secondary')
   assert.ok(!(await steward.locator('main').innerHTML()).includes(contentId))
   assert.equal(await steward.getByRole('button', { name: 'Record decision' }).count(), 0)
   await evidence(steward, 'steward-queue')
@@ -651,6 +653,7 @@ async function promptJourney() {
     assert.equal(await readerP.getByRole('checkbox', { name: /Opt in to preset room prompts/i }).isChecked(), false)
     expectedStatus.delete(readerP)
     await see(readerP, 'Christmas Without Money')
+    assert.equal(await readerP.getByRole('button', { name: 'Refresh room' }).getAttribute('data-action'), 'secondary')
     await click(readerP, 'Refresh room')
     await see(readerP, 'Prompt board unavailable')
 

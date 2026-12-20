@@ -148,7 +148,7 @@
   .ledger li { min-height: 2rem; padding: .27rem 0 }
   .ledger ul { grid-template-columns: minmax(0,1fr) }
   .ledger h2 { float: left; margin-right: .75rem; padding-top: .6rem }
-  .ledger .guest-count { margin: 0; justify-content: end }
+  .ledger .guest-count { margin: 0 0 .5rem; justify-content: end }
   .ledger .guest-count strong { margin-right: auto }
   .ledger .guest-count + * { clear: both }
   .ledger .check-in strong { margin-top: .15rem }

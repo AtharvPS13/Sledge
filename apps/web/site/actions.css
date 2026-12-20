@@ -103,7 +103,8 @@
       }
     }
     @media (max-width: 370px) {
-      .story .rail-header > &[data-action=primary] {
+      .pass-fields .row > &[data-action=secondary] { padding-inline: 1rem }
+      .pass-fields .row > &[data-action=primary], .story .rail-header > &[data-action=primary] {
         padding-inline: 1.2rem;
         --ridge-height: 1rem;
         --drop: 5px;
@@ -128,6 +129,11 @@
       --surface: #f6fbff;
       --edge: #436184;
       padding: .62rem 1.35rem 1.18rem;
+      &:is(:disabled,[aria-disabled=true]) { padding-block: .9rem }
+      .alpine .paper &, .mail-tools > &, .guest-count > & { padding-inline: .65rem }
+      @media (max-width: 410px) {
+        .theme-filters > & { padding-inline: .5rem }
+      }
       &:not(:disabled,[aria-disabled=true]):is(:hover,:focus-visible,:active) {
         --surface: #e1efff;
         --edge: #142e55;

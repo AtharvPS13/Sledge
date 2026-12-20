@@ -272,6 +272,7 @@ async function customizePass(p) {
   const editor = p.getByRole('dialog', { name: 'Your passenger pass' })
   const name = editor.getByLabel('Passenger name')
   await editor.waitFor()
+  assert.equal(await editor.getByRole('button', { name: 'Skip for now' }).getAttribute('data-action'), 'secondary')
   const calls = []
   const record = req => calls.push(req.url())
   p.on('request', record)
@@ -489,6 +490,7 @@ async function dropdownJourney(p) {
   await p.keyboard.press('ArrowDown')
   await p.keyboard.press('Tab')
   assert.equal(await p.locator(':focus').textContent(), 'Reset filters')
+  assert.equal(await p.locator(':focus').getAttribute('data-action'), 'secondary')
   assert.equal(await trigger.textContent(), 'All themes')
   await p.emulateMedia({ forcedColors: 'active', reducedMotion: 'reduce' })
   await trigger.press('i')
@@ -504,6 +506,15 @@ async function dropdownJourney(p) {
   await p.keyboard.press('End')
   await p.keyboard.press('Enter')
   assert.equal(await trigger.textContent(), 'Handmade')
+  const viewport = p.viewportSize()
+  for (const width of [320, 375, 390]) {
+    await p.setViewportSize({ width, height: 844 })
+    const reset = p.getByRole('button', { name: 'Reset filters' })
+    const field = await trigger.boundingBox()
+    const action = await reset.boundingBox()
+    assert.ok(Math.abs(field.y - action.y) < 5 && field.height <= action.height, `Discover filter row at ${width}`)
+  }
+  await p.setViewportSize(viewport)
 }
 
 async function stationJourney() {
@@ -527,6 +538,7 @@ async function stationJourney() {
   const board = p.getByRole('list', { name: 'My exchanges' })
   await see(p, 'No exchanges yet')
   assert.deepEqual(await nav.getByRole('button').allTextContents(), ['Home', 'Discover', 'Create', 'Letters', 'Profile'])
+  assert.equal(await nav.locator('[data-action]').count(), 0)
   assert.equal(await p.getByLabel('Room name').count(), 0)
   assert.equal(await p.locator('main:focus').count(), 1)
   await p.emulateMedia({ reducedMotion: 'reduce' })
@@ -612,8 +624,10 @@ async function stationJourney() {
   await click(p, 'Home')
   await board.waitFor()
   assert.equal(await board.getByRole('button').count(), 25)
+  const more = p.getByRole('button', { name: 'More rooms' })
+  assert.equal(await more.getAttribute('data-action'), 'secondary')
   const pageTwo = p.waitForResponse(r => r.url().includes('/v1/me/rooms?cursor=') && r.request().method() === 'GET')
-  await click(p, 'More rooms')
+  await more.click()
   const [last] = (await (await pageTwo).json()).data
   await board.getByText(last.title, { exact: true }).waitFor()
   assert.equal(await board.getByRole('button').count(), 26)
@@ -628,7 +642,8 @@ async function stationJourney() {
   await click(p, 'Letters')
   await see(p, 'No draws on this page. Check your other rooms.')
   assert.equal(await p.getByText('No private letters yet.').count(), 0)
-  await p.getByRole('button', { name: 'More rooms' }).press('Enter')
+  assert.equal(await more.getAttribute('data-action'), 'secondary')
+  await more.press('Enter')
   await see(p, 'No private letters yet.')
   assert.equal(await p.locator('.letter-list .booking-page:focus').count(), 1)
   assert.equal(await p.getByText(/Alpine club/).count(), 0)
@@ -786,6 +801,7 @@ async function inviteFirst(host) {
   const link = await host.evaluate(() => window.link)
   assert.ok(old !== link)
   await evidence(host, 'invitations')
+  assert.equal(await host.getByRole('button', { name: 'Refresh', exact: true }).getAttribute('data-action'), 'secondary')
   await click(host, 'Refresh')
   await host.getByLabel('Verified email').waitFor()
   assert.equal(await host.getByRole('button', { name: 'Copy invitation' }).count(), 0)
@@ -995,6 +1011,8 @@ async function receiptJourney() {
   await click(p, 'Open my letter')
   await see(p, 'Maple Leaf')
   await see(p, 'Check the receipt before confirming your recipient.')
+  assert.equal(await p.getByRole('button', { name: 'Check receipt' }).getAttribute('data-action'), 'secondary')
+  assert.equal(await p.getByRole('button', { name: 'Hide letter' }).getAttribute('data-action'), null)
   await click(p, 'Check receipt')
   await see(p, 'Receipt unavailable. Keep shopping paused and try again.')
   assert.equal(await p.getByRole('button', { name: /Confirm recipient|Reserve gift/ }).count(), 0)

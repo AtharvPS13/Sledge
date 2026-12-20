@@ -1171,7 +1171,7 @@ function advice(g) {
 const button = (action, text, extra = '') => `<button type="button" data-do="${action}" ${extra}>${text}</button>`
 const exitButton = button('exit', 'Exit')
 const pauseButton = button('pause', 'Pause')
-const restart = button('start', 'Restart')
+const restart = button('start', 'Restart', 'data-action="secondary"')
 const turnNames = ['Left', 'Centre', 'Right']
 
 // The alternative uses the same seeded course and timetable in six decisions.
@@ -1390,8 +1390,9 @@ export function mount(launcher, onExit) {
         <path fill="#e5f1ff" d="M0 89Q67 92 114 106Q191 110 300 85V108H0Z"/>
       </svg>
       <p>For Mira’s brother · ${g.score} of 18 stars</p>
-      <div>${button('start', 'Retry', 'class="go" data-action="primary"')} ${button('new', 'New run')} ${button('rider', 'Change rider')}
-      ${best && !reader ? button('watch', 'Seat 24 replay') : ''} ${exitButton}</div></div>`,
+      <div>${button('start', 'Retry', 'class="go" data-action="primary"')} ${button('new', 'New run', 'data-action="secondary"')}
+      ${button('rider', 'Change rider', 'data-action="secondary"')}
+      ${best && !reader ? button('watch', 'Seat 24 replay', 'data-action="secondary"') : ''} ${exitButton}</div></div>`,
       'start',
     )
   }

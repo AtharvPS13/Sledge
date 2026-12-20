@@ -401,6 +401,11 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
   .theme-filters > button { padding-inline: .1rem }
   .discover .poster { max-width: 30rem; justify-self: center }
 }
+@media (max-width: 370px) {
+  .theme-filters { column-gap: .5rem }
+  .theme-filters > .dropdown { flex-basis: 10rem; gap: .25rem; font-size: .9375rem }
+  .rail .theme-filters .dropdown-trigger { gap: .25rem; padding-inline: 0; font-size: inherit }
+}
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .discover .poster { transition: transform .35s cubic-bezier(.2,.8,.25,1) }
   .discover summary:is(:hover, :focus-visible) .poster { transform: translateY(-5px) rotate(-1deg) }

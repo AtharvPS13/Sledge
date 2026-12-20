@@ -169,7 +169,7 @@ export function Discover({ draft, joinClub }: { joinClub?: () => void; draft?: (
         </label>
         <Dropdown label="Interest" value={category} onChange={value => filter(value as FestivalThemeFilter)}
           options={[['all', 'All themes'], ['books', 'Books'], ['indie', 'Indie'], ['handmade', 'Handmade']]}/>
-        <button onClick={() => { filter('all'); search('') }}>Reset filters</button>
+        <button data-action="secondary" onClick={() => { filter('all'); search('') }}>Reset filters</button>
       </div>
       {!results.length && <p role="status">No matching themes</p>}
       <div className="prints">

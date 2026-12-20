@@ -115,7 +115,7 @@ function Liveries() {
           </label>
         ))}
       </div>
-      <button type="button" disabled={selected === 'first-light'} onClick={() => {
+      <button data-action="secondary" type="button" disabled={selected === 'first-light'} onClick={() => {
         apply('first-light')
         choices.current?.querySelector('input')?.focus()
       }}>Reset colours</button>
@@ -263,7 +263,7 @@ export function ReportReceipt({ view, retry }: { view: View; retry: () => void }
       <p>Case reference: <bdi data-case="" translate="no">{view.caseId}</bdi></p>
       {view.error && <>
         <p>Your report went through. Only the room failed to refresh.</p>
-        <button onClick={retry}>Refresh room</button>
+        <button data-action="secondary" onClick={retry}>Refresh room</button>
       </>}
     </div>
   )
