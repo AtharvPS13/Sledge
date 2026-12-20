@@ -147,6 +147,30 @@ test('four ramp jumps, five spins and Mira’s letter are possible on the same t
   }
 })
 
+test('a missed launch keeps the chute clear of the approaching carriage', () => {
+  const g = race(24)
+  Object.assign(g, { d: 180, x: 3.2, y: 1.55, t: 21.8, speed: 10 })
+  while (g.d < 197) {
+    advance(g, { turn: 1 }, 1 / 60)
+    if (g.d >= 187) assert.ok(g.x <= 0.61)
+  }
+  assert.equal(g.route, 'Chute')
+  assert.equal(g.lives, 3)
+})
+
+test('one tap on the blue paint queues a spin only for that strip', () => {
+  for (const leave of [true, false]) {
+    const g = race(24)
+    Object.assign(g, { d: 15.1, x: -1.45, speed: 8 })
+    advance(g, { jump: true }, 0.02)
+    assert.ok(g.grounded)
+    while (g.d < 30) advance(g, { turn: leave && g.d < 20 ? 1 : 0 }, 1 / 60)
+    assert.equal(g.armed, null)
+    assert.equal(g.spins, leave ? 0 : 1)
+    assert.equal(g.style, leave ? 0 : 400)
+  }
+})
+
 test('a straight idle run cannot beat the train, ice breaks can be jumped or shielded', () => {
   for (let seed = 1; seed <= 50; seed++) {
     const g = race(seed)

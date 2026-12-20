@@ -35,6 +35,12 @@ const bells = [
   { d: 132, x: -2 },
   { d: 369, x: -1.8 },
 ]
+const onKicker = (g) => g.grounded && bells.find((b) => b.d - g.d > 5 && b.d - g.d <= 9 && abs(g.x - b.x) < 1.36)
+const canSpin = (g) => g.flight && !g.spin && g.vy > -3
+function spin(g) {
+  g.spin = 0.001
+  g.direction = g.vx < 0 ? -1 : 1
+}
 const cracks = [
   { d: 116, x: 1.4, width: 2.45 },
   { d: 212, x: 1.6, width: 2.15 },
@@ -80,6 +86,7 @@ export function race(seed, rider = 0) {
     bells: 0,
     letter: false,
     spins: 0,
+    armed: null,
     rotation: 0,
     spin: 0,
     chain: 0,
@@ -127,10 +134,11 @@ function step(g, input) {
   g.t += dt
   for (const key of ['boost', 'buffer', 'grace', 'guard', 'surge']) g[key] = max(0, g[key] - dt)
   if (input.jump) {
-    if (g.flight && !g.spin && g.vy > -3) {
-      g.spin = 0.001
-      g.direction = g.vx < 0 ? -1 : 1
-    } else g.buffer = 0.17
+    // Accept one tap anywhere on the blue paint or during the climb.
+    const strip = onKicker(g)
+    if (strip) g.armed = strip
+    else if (canSpin(g)) spin(g)
+    else if (!g.flight) g.buffer = 0.17
   }
   if (input.boost && g.bank && !g.boost) {
     g.bank--
@@ -162,11 +170,14 @@ function step(g, input) {
   const crossing = (z) => (z - d) / (g.d - d)
   for (const bell of bells) {
     const launch = bell.d - 5
-    if (d < launch && launch <= g.d && g.grounded && abs(mix(x, g.x, crossing(launch)) - bell.x) < 1.36) {
+    if (d >= launch || launch > g.d) continue
+    if (g.grounded && abs(mix(x, g.x, crossing(launch)) - bell.x) < 1.36) {
       g.flight = true
       g.grounded = false
       g.vy = rider === 2 ? 13.5 : 12.2
+      if (g.armed === bell) spin(g)
     }
+    g.armed = null
   }
   if (g.spin) g.spin = min(1, g.spin + dt * 2.8)
   const height = roof(g.d)
@@ -189,10 +200,6 @@ function step(g, input) {
       notify(g, 'Aboard the Express')
     } else if (g.y <= lip(g.d, g.x) && g.vy <= 0) {
       g.grounded = true
-      if (!g.route && split(g.d) && g.x > 1) {
-        g.route = 'Chute'
-        notify(g, 'Snow chute')
-      }
     }
   }
   if (g.grounded) {
@@ -213,7 +220,11 @@ function step(g, input) {
   }
   if (split(g.d) && g.y < height - 0.15 && !g.riding && g.vy <= 0) {
     // The bank catches a miss and guides it clear of the viaduct piers.
-    g.x = min(g.x, 0.6 + max(0, 197 - g.d) * 0.34)
+    if (!g.route && g.x > 1) {
+      g.route = 'Chute'
+      notify(g, 'Snow chute')
+    }
+    g.x = min(g.x, rail(g.d) - 2.65)
     if (!g.route && g.d > 197) g.route = 'Arches'
   }
 
@@ -319,12 +330,16 @@ void main() {
       color = mix(fog, mix(vec3(.026,.38,.73),vec3(.39,.14,.46),sunset), h);
       color = mix(color, mix(fog, vec3(.016,.031,.16),h),night);
     } else {
-      xy.x += curve.w * p.z;
+      if (p.z < 0.) {
+        float f=fract(clock*(.21-p.z*.009)+p.z*.37);
+        xy+=vec2(.82,-.83)*f;
+        if (-p.z>layer) xy.y=3.;
+      } else xy.x += curve.w * p.z;
       if (ink.w >= 4. && p.z > 0.) {
         xy.y += sin(xy.x * 9. + clock*.48) * .057;
         color *= .94+.28*sin(xy.x*62.+clock*.73);
       }
-      if (ink.w == 2.) { color = mix(color,vec3(1.,.65,.39),sunset); }
+      if (ink.w == 2.) color = mix(mix(color,vec3(1.,.65,.39),sunset),vec3(.84,.96,1.),night);
       else if (ink.w == 1.) color *= mix(vec3(1.),vec3(1.,.62,.64),sunset);
       else if (ink.w == 3.) color = mix(color,vec3(.77,.86,1.),night);
       else if (ink.w<4.) color *= mix(vec3(1.),vec3(.37,.45,.79),night);
@@ -513,6 +528,14 @@ function renderer(canvas) {
       [a, 1],
     ])
       point(high ? top(x) : base(x), high ? 0x915eff : 0x44ffd6, 1, high ? 4.08 : 4.91)
+  }
+  // Each bell adds a pair of shooting stars. Batch their fading tails with the sky.
+  for (let i = 1; i <= 9; i++) {
+    const x = ((i % 3) - 1) * 0.38 - 0.18 * (i % 2) - 0.28
+    point([x - 0.22, 1.38, -i], 0x79ccff, 1, 4)
+    point([x + 0.005, 1.164, -i], 0xffedb7, 1, 5)
+    point([x - 0.005, 1.156, -i], 0xffedb7, 1, 5)
+    quad([x - 0.009, 1.16, -i], [x, 1.18, -i], [x + 0.009, 1.16, -i], [x, 1.14, -i], 0xfffeed, 1, 5)
   }
   const sun = [-0.19, 0.62, 0.11]
   for (const r of [0.252, 0.199, 0.162, 0.131, 0.109])
@@ -1214,7 +1237,7 @@ function renderer(canvas) {
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT)
     gl.disable(gl.DEPTH_TEST)
     gl.enable(gl.BLEND)
-    gl.uniform1f(u.layer, 1)
+    gl.uniform1f(u.layer, 1 + 2 * (g.bells || 0))
     sky()
     gl.uniform1f(u.layer, 0)
     gl.disable(gl.BLEND)
@@ -1533,7 +1556,8 @@ function recording(rider) {
 
 function advice(g) {
   const d = g.d
-  if (g.flight && !g.spin && g.vy > -3) return 'Jump in midair to spin!'
+  if (g.armed && onKicker(g)) return 'Spin ready!'
+  if (canSpin(g) || onKicker(g)) return 'Tap Spin or press ↑'
   if (d > 158 && d < 183 && g.grounded) {
     const gap = engine(g.t) - d
     if (gap > 46 || gap < 3) return 'Train out of reach · keep left'
@@ -1551,7 +1575,7 @@ function advice(g) {
   // Give a jump cue only when the rider is on a collision course.
   for (const o of g.obstacles)
     if (o.d - d < 24 && o.d > d) {
-      if (g.riding) break
+      if (g.riding || g.y >= roof(d)) break
       if (g.grounded && abs(g.x - o.x) < o.width && o.d - d < g.speed * 0.55) return 'Jump now!'
       if (o.d - d < 16 || o.kind === 'gate' || o.kind === 'sack') {
         const name = {
@@ -1568,8 +1592,7 @@ function advice(g) {
   if (d > 104 && d < 116) return 'Millpond · slippery ice'
   if (d < 8) return 'Beat the train · 3 stars charge boost'
   for (const bell of bells) {
-    if (bell.d - d > 5 && bell.d - d < 19)
-      return bell.x < 0 ? '← Blue ramp · tap Spin in flight' : 'Blue ramp · tap Spin in flight →'
+    if (bell.d - d > 5 && bell.d - d < 19) return bell.x < 0 ? '← Tap Spin on blue' : 'Tap Spin on blue →'
   }
   if (g.riding && d > 199) return 'Mail car · stay between the lines'
   if (d > 378) return 'Sledge Station'
@@ -1774,7 +1797,7 @@ export function mount(launcher, onExit) {
   function hud() {
     const { lives, score, d, bank } = g
     const message = advice(g)
-    const ready = g.flight && !g.spin && g.vy > -3
+    const ready = canSpin(g) || onKicker(g)
     const key = [lives, score, floor(d), bank, message, g.shield, g.style, ready].join('/')
     if (scene.dataset.reading === key) return
     scene.dataset.reading = key

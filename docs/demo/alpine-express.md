@@ -10,7 +10,7 @@ Keep Sledge’s original 404-metre descent, three riders and 51-second train. A 
 
 | Metres | What the player sees | What they can do |
 | --- | --- | --- |
-| 0–40 | Flags, a blue kicker and a brass bell above the snow | Steer left onto the blue arrows. The kicker launches automatically. Tap Spin during the climb to turn in the air. |
+| 0–40 | Flags, a blue kicker and a brass bell above the snow | Steer left onto the blue arrows. The kicker launches automatically. Tap Spin once on the blue paint or during the climb to turn in the air. |
 | 40–100 | A fallen log, another bell, a wax seal and the gremlin’s barrier | Cross to the right. Take the seal as insurance or steer for an easier line. |
 | 100–158 | The millpond, poles flanking broken ice and a bell between crystal spires | Commit to the turn early. Ice carries sideways speed. Jump a crack or take the snow beside it. |
 | 158–199 | The mail car pulls alongside the red takeoff ramp | Boost right and jump from the lip. Take the low road to keep a charge for later. A miss feeds into the chute. |
@@ -25,7 +25,7 @@ Each bell is worth 250 points times the current chain. A missed bell or an unpro
 - Use the locomotive and a navy enamel departure sign as the rider picker. Keep the original stacked characters and pivot their whole rigs through a spin. Frame the nearest hazard, the takeoff surface and the train together.
 - Offer **Buttons** and **Tilt** before starting and when paused. Default to buttons. Ask for motion permission only on a deliberate selection. On a supported secure page, hold the phone still at the driving angle when starting. Lean the phone left and right. Recenter after changing grip. Stop listening on pause or exit and recalibrate on resume or rotation. Restore arrows if motion is unavailable. Never record sensor readings.
 - Keep Jump and Boost reachable with one thumb. The Jump control becomes Spin on special launches. On a keyboard use A/D or arrows, Up or Space, B and Escape. Keep the six-stop choice game for reduced motion, forced colours, missing WebGL or a manual switch.
-- Build one WebGL scene with reusable geometry, a cut-paper skyline and changing light. Compose a rising four-note bell phrase from the pickups. Leave the road readable at 320 px. A timely warning takes priority over a reward message.
+- Build one WebGL scene with reusable geometry, a cut-paper skyline and changing light. Compose a rising four-note bell phrase from the pickups. Each collected bell adds two shooting stars to the night sky. Leave the road readable at 320 px. A timely warning takes priority over a reward message.
 
 ## Definition of done
 
@@ -35,6 +35,7 @@ Check a real recording of the roof, an intentional miss and the arches. Inspect 
 
 ## Sources that shaped the revision
 
+- [Team Alto’s Odyssey press kit](https://www.altosodyssey.com/press/) shows how changing light separates landscapes and describes a one-touch trick system. Use the existing jump control for a trick, accept a tap as soon as the rider reaches the blue paint and let a clean run change the view on the train approach.
 - [Parkbound](https://developers.openai.com/showcase/parkbound) and its [author’s notes](https://github.com/rustyameadows/national-park-racer) describe chase framing, elevation and weather. [Métro Paris](https://developers.openai.com/showcase/metro-paris) connects motor sound to motion. Both showcases credit GPT-6.3 Astra. The [Afterlight build diary](https://developers.openai.com/blog/building-afterlight-with-astra) describes returning to the same camera position to check defects. Apply that to the overhead flags and to both sides of the viaduct.
 - [Paper Glider](https://developers.openai.com/showcase/paper-glider) describes a dependency-free WebGL course and distance limits. [Velocity Loop](https://developers.openai.com/showcase/velocity-loop) describes deterministic replays, skill rewards and a separate mobile controls pass. [Tiny Rails Rollercoaster](https://developers.openai.com/showcase/tiny-rails-rollercoaster) iterates on banking and recovery before simplifying the interface.
 - [Microsoft Edge Surf](https://blogs.windows.com/msedgedev/2020/05/26/surf-game-edge-stable/) keeps the player in the game after missing a gate. [WCAG motion actuation](https://www.w3.org/WAI/WCAG22/Understanding/motion-actuation.html), [MDN permission guidance](https://developer.mozilla.org/en-US/docs/Web/API/DeviceOrientationEvent/requestPermission_static) and the [orientation specification](https://www.w3.org/TR/orientation-event/) inform the adjustable control scheme.
