@@ -27,7 +27,7 @@ Use a dedicated, low-balance Devnet publisher and a trusted RPC configured outsi
 
 Use `kmsSigner` with the exact ARN of an `ECC_NIST_EDWARDS25519` signing key. It returns a Solana Kit signer with the public address derived from the KMS key. Pin that address separately in the publisher and room configuration. Use this adapter only for the dedicated Devnet wallet. The Memo adapter checks the network, fee and exact signed transaction and writes the journal before submission.
 
-Give the publisher role `kms:GetPublicKey` and `kms:Sign` on that one key. Keep signing access out of the API, browser and room maintenance. The existing independently scoped publisher journal policy remains required. Set transport and job deadlines before enabling the scheduler. Verify the first draw and repair with the live reader before enabling new anchored exchanges.
+Give the publisher role `kms:GetPublicKey` and `kms:Sign` on that one key. Keep signing access out of the API, browser and room maintenance. The existing independently scoped publisher journal policy remains required. The scheduler runs once a minute with no EventBridge retries. Its 25-second invocation is shorter than the 30-second job lease. Duplicate invocations use the journal fence to avoid competing sends. This uses the account’s shared Lambda concurrency. Verify the first draw and repair with the live reader before enabling new anchored exchanges.
 
 ## Stop publication and retire the signer
 
