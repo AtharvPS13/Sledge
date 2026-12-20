@@ -36,11 +36,11 @@ function ParticipantHelp({ r, update, close }: Pick<Props, 'r' | 'update'> & { c
       <p>You and <bdi>{peer.alias}</bdi> won’t be paired. If you’re already paired, sending will pause for the room.</p>
       <p>This block also applies to future postcard rooms.</p>
       <div className="row">
-        <button ref={back} onClick={() => {
+        <button data-action="secondary" ref={back} onClick={() => {
           flushSync(() => confirm(false))
           block.current?.focus()
         }}>Go back</button>
-        <button className="wax" onClick={() => {
+        <button data-action="negative" className="wax" onClick={() => {
           confirm(false)
           update({ type: 'block', ...ref })
         }}>Confirm block</button>
@@ -55,13 +55,13 @@ function ParticipantHelp({ r, update, close }: Pick<Props, 'r' | 'update'> & { c
           onChange={alias => { pick(alias); choose('') }}
           options={[['', 'Choose a player'], ...r.peers?.map(p => p.alias) ?? []]}/>
         {peer && (peer.hidden ? <strong role="status">Hidden</strong> :
-          <button ref={block} type="button" onClick={() => confirm(true)}>Hide and block</button>)}
+          <button data-action="negative" ref={block} type="button" onClick={() => confirm(true)}>Hide and block</button>)}
         {peer?.reported ? <p role="status">Report recorded</p> :
           <Dropdown label="Category" name="category" value={category} onChange={choose} required disabled={!peer}
             options={[['', 'Choose a category'], 'Harassment', 'Privacy', 'Other']}/>}
         <div className="row">
-          <button type="button" onClick={close}>Close</button>
-          {!peer?.reported && <button className="wax" type="submit">Report privately</button>}
+          <button data-action="secondary" type="button" onClick={close}>Close</button>
+          {!peer?.reported && <button data-action="primary" className="wax" type="submit">Report privately</button>}
         </div>
       </form>
     </>}
@@ -113,7 +113,7 @@ function CaseQueue({ cases, r, update }: Pick<Props, 'r' | 'update'> & { cases: 
             options={[['', 'Choose a reason'], 'Safety', 'Evidence reviewed', 'Appeal upheld']}/>
         </div>
         <p>Quarantine and suspension pause the exchange. Restore lifts this restriction only.</p>
-        <button className="wax">Record decision</button>
+        <button data-action="primary" className="wax">Record decision</button>
       </> : <p>Another steward must decide this appeal.</p>}
     </form>
   </>
@@ -151,7 +151,7 @@ export function Safety({ r, update, conceal, appealed }: Props) {
       <h3>Request another review</h3>
       <p>A steward has paused the room. A different steward can review the decision.</p>
       {r.appeals.map((caseId, i) =>
-        <button key={caseId} onClick={() => update({ id: r.id, revision: r.revision, type: 'appeal', caseId })}>
+        <button data-action="secondary" key={caseId} onClick={() => update({ id: r.id, revision: r.revision, type: 'appeal', caseId })}>
           Appeal decision{r.appeals!.length > 1 ? ` ${i + 1}` : ''}
         </button>)}
     </div>}

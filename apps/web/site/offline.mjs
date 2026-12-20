@@ -399,6 +399,18 @@ async function story(p) {
   assert.ok(await note.evaluate(el => el === document.activeElement && getComputedStyle(el).resize === 'none'))
   assert.notEqual(await note.evaluate(el => getComputedStyle(el).backgroundImage), paper)
   assert.match(await note.getAttribute('aria-describedby'), /wish-privacy/)
+  const wish = p.getByRole('button', { name: 'Make a wish' })
+  assert.equal(await wish.getAttribute('data-action'), 'primary')
+  assert.ok(await p.evaluate(() => matchMedia('(prefers-reduced-motion: no-preference)').matches))
+  await wish.hover()
+  const { x, y, width, height } = await wish.boundingBox()
+  for (const fraction of [.2, .8]) {
+    await p.mouse.move(x + width * fraction, y + height / 2)
+    await p.waitForFunction(target => {
+      const button = document.querySelector('.wish-slip button[data-action="primary"]')
+      return Math.abs(parseFloat(button.style.getPropertyValue('--day')) - target) < .05
+    }, fraction)
+  }
   await note.fill('  ')
   await click(p, 'Make a wish')
   assert.equal(await p.getByLabel('My Christmas wish').evaluate(el => el.validity.valid), false)
@@ -1370,6 +1382,8 @@ try {
   const deletion = spare.getByRole('dialog', { name: 'Delete this account?' })
   await deletion.getByText('Signed in as o•••@example.test').waitFor()
   assert.equal(await deletion.locator('.porter, .snow').count(), 0)
+  assert.equal(await deletion.getByRole('button', { name: 'Cancel' }).getAttribute('data-action'), 'secondary')
+  assert.equal(await deletion.getByRole('button', { name: 'Confirm deletion' }).getAttribute('data-action'), 'negative')
   await spare.getByRole('button', { name: 'Cancel' }).focus()
   await spare.keyboard.press('Enter')
   assert.equal(await spare.locator(':focus').innerText(), 'Delete account')

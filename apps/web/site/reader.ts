@@ -1,3 +1,4 @@
+import './actions.mjs'
 import { address, createSolanaRpc } from '@solana/kit'
 import { readMemo } from '../../../services/publisher/reader.ts'
 const publisher = address('7gWvbfwKSx111HiSi4645ZCTLAzUC7MgTS3KxsYZrs2V')

@@ -1,3 +1,4 @@
+@import './actions.css';
 .lost, .alpine {
   --ink: #132d59;
   --brass: #ffda94;

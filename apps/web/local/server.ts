@@ -1,6 +1,8 @@
 // Only this local process issues demo identities. Nothing here is a release entry.
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto'
 import { createServer } from 'node:http'
+import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 import { init, localStore } from '../../../infra/local/store.ts'
@@ -116,7 +118,11 @@ export async function start(port: number, options?: { reviewers?: string[] }) {
       }
       const lostAsset = lostAssets.get(path)
       if (req.method === 'GET' && lostAsset) {
-        const content = await readFile(new URL('../site/' + lostAsset[0], import.meta.url))
+        const file = new URL('../site/' + lostAsset[0], import.meta.url)
+        // Match the release's two self-contained 404 files even before a release build.
+        const content = path.startsWith('/lost.')
+          ? (await build({ entryPoints: [fileURLToPath(file)], bundle: true, format: 'esm', write: false })).outputFiles[0].contents
+          : await readFile(file)
         res.writeHead(200, { 'Content-Type': lostAsset[1] }).end(content)
         return
       }

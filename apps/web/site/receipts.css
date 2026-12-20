@@ -1,3 +1,4 @@
+@import './actions.css';
 @font-face {
   font-family: 'Libre Caslon Display';
   src: url('./libre-caslon.woff2') format('woff2');

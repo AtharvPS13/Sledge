@@ -1,3 +1,4 @@
+import './actions.mjs'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { EntryView } from '../entry.ts'
 import { SleighSpinner, StationScene } from './Scenery.tsx'
@@ -19,16 +20,18 @@ export function Wordmark() {
   )
 }
 
-function Route({ action, current, children, disabled }: {
+function Route({ action, current, children, disabled, primary }: {
+  primary?: boolean
   action: Action
   current?: boolean
   children: ReactNode
   disabled?: boolean
 }) {
   const page = current ? 'page' : undefined
+  const role = primary ? 'primary' : undefined
   return typeof action === 'string'
-    ? <a href={disabled ? undefined : action} aria-disabled={disabled} aria-current={page}>{children}</a>
-    : <button type="button" onClick={action} disabled={disabled} aria-current={page}>{children}</button>
+    ? <a href={disabled ? undefined : action} aria-disabled={disabled} aria-current={page} data-action={role}>{children}</a>
+    : <button type="button" onClick={action} disabled={disabled} aria-current={page} data-action={role}>{children}</button>
 }
 
 export function StationShell({ routes, current, account, busy, children }: {
@@ -116,7 +119,7 @@ export function Departures({ entry, select, resume, create, children }: {
                 : error.action === 'retry' ? 'We couldn’t load your exchanges. Try again.'
                 : 'This exchange is unavailable. Refresh your list to check access.'}
             </p>
-            <button type="button" onClick={() => resume()}>Retry</button>
+            <button data-action="primary" type="button" onClick={() => resume()}>Retry</button>
           </>
         ) : busy ? (
           <p role="status" className="rail-loading"><SleighSpinner/>{busy === 'resume' ? 'Loading exchanges…' :
@@ -147,7 +150,7 @@ export function Departures({ entry, select, resume, create, children }: {
         {entry.nextCursor && <button type="button" onClick={more}>More rooms</button>}
       </div>
       <div className="rail-actions">
-        {create && <Route action={create} disabled={!!busy}>Create exchange</Route>}
+        {create && <Route primary action={create} disabled={!!busy}>Create exchange</Route>}
         {children}
       </div>
     </div>

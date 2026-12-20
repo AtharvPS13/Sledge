@@ -46,7 +46,7 @@ export function LetterList({ entry, select, resume }: {
       </div>
       <div className="booking-page" ref={list} tabIndex={-1}>
         <h1>Letters</h1>
-        {entry.error ? <button onClick={() => resume()}>Refresh letters</button> :
+        {entry.error ? <button data-action="primary" onClick={() => resume()}>Refresh letters</button> :
           !entry.busy && !letters?.length && entry.nextCursor ? <p>No draws on this page. Check your other rooms.</p> :
           !entry.busy && letters?.length === 0 ? <>
             <h2>No private letters yet.</h2>
@@ -134,7 +134,7 @@ function Ticket({ view, room }: { view: View; room: Room }) {
         <div className="ticket-stub" aria-hidden="true"><i/>24</div>
       </div>
       <div className="ticket-controls">
-        <button ref={control} data-conceal={revealed ? '' : undefined} className="wax" disabled={!!busy && !revealed}
+        <button data-action={revealed ? undefined : 'primary'} ref={control} data-conceal={revealed ? '' : undefined} className="wax" disabled={!!busy && !revealed}
           onClick={() => {
             if (revealed) {
               flushSync(room.hide)

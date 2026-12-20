@@ -56,8 +56,8 @@ export function Play() {
     </button>
     {state === 'failed' && <div>
       <p role="alert">The race couldn’t load. Check your connection.</p>
-      <button type="button" onClick={play}>Retry</button>
-      <button type="button" onClick={() => {
+      <button data-action="primary" type="button" onClick={play}>Retry</button>
+      <button data-action="secondary" type="button" onClick={() => {
         setState('idle')
         requestAnimationFrame(restore)
       }}>Back</button>

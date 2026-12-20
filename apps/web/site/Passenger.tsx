@@ -136,7 +136,7 @@ export function ProfilePass({ pass, edit }: { pass?: Pass; edit: () => void }) {
           <Portrait pass={{ ...original, portrait: 'Snowy owl' }}/>
           <Portrait pass={{ ...original, portrait: 'Fox in a scarf', scarf: 'Marigold' }}/>
         </span>}
-      <button type="button" onClick={edit}>{pass ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
+      <button data-action="primary" type="button" onClick={edit}>{pass ? 'Edit passenger pass' : 'Make a passenger pass'}</button>
     </div>
   </>
 }
@@ -280,7 +280,7 @@ export function PassengerPass({ saved, welcome, close, account }: {
             ? remaining === 1 ? 'One name change left.' : 'Two name changes left.'
             : 'Name changes used. You can still change your look.')}</p>
           <div className="row">
-            <button type="submit">{saving ? 'Saving…' : 'Save pass'}</button>
+            <button data-action="primary" type="submit">{saving ? 'Saving…' : 'Save pass'}</button>
             <button className="pass-link" type="button" onClick={() => close()}>{welcome ? 'Skip for now' : 'Cancel'}</button>
           </div>
         </fieldset>

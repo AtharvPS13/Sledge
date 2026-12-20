@@ -19,6 +19,7 @@ const entries = [
 ];
 const productionSources = new Set([
   ...entries.map(entry => entry[1]),
+  'apps/web/site/actions.mjs',
   'apps/web/site/private.tsx',
   'apps/web/site/Station.tsx',
   'apps/web/site/Scenery.tsx',
@@ -125,7 +126,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   }
   // Check reviewed source as well as the emitted code: bundling removes unused assignments.
   for (const path of sources) checkReleaseText(await readFile(resolve(root, path), 'utf8'));
-  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','receipts.html','receipts.css','postcard.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
+  if (!lambdaOnly) for (const name of ['index.html','404.html','lost.css','receipts.html','receipts.css','actions.css','postcard.css','site.css','station.css','booking.css','coach.css','station.svg','carriage.svg','coach.svg',
     'letters.css','scenery.css','sorting.svg','morning.svg','signal.svg',
     'libre-caslon.woff2','barlow.woff2','dm-sans.woff2','fonts.txt']) {
     results.push({path:resolve(dest,'site',name),contents:await readFile(resolve(root,'apps/web/site',name))})
@@ -134,17 +135,19 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
     const site = resolve(dest, 'site');
     const allowed = new Set(results.map(file => file.path));
     // Resolve imports at build time so accessibility tools can use the real sheets under strict CSP.
-    const styles = await build({
-      absWorkingDir: resolve(root, 'apps/web/site'), entryPoints: ['site.css'], bundle: true,
-      write: false, metafile: true, external: ['*.svg', '*.woff2'], outfile: resolve(site, 'site.css'),
-    });
-    const approved = path => allowed.has(resolve(site, path)) && dirname(resolve(site, path)) === site;
-    for (const [name, sheet] of Object.entries(styles.metafile.inputs)) {
-      if (!approved(name) || sheet.imports.some(ref => !approved(ref.path))) {
-        throw new Error('Unreviewed website stylesheet input');
+    for (const name of ['site.css', 'lost.css', 'receipts.css']) {
+      const styles = await build({
+        absWorkingDir: resolve(root, 'apps/web/site'), entryPoints: [name], bundle: true,
+        write: false, metafile: true, external: ['*.svg', '*.woff2'], outfile: resolve(site, name),
+      });
+      const approved = path => allowed.has(resolve(site, path)) && dirname(resolve(site, path)) === site;
+      for (const [path, sheet] of Object.entries(styles.metafile.inputs)) {
+        if (!approved(path) || sheet.imports.some(ref => !approved(ref.path))) {
+          throw new Error('Unreviewed website stylesheet input');
+        }
       }
+      results.find(file => file.path === resolve(site, name)).contents = styles.outputFiles[0].contents;
     }
-    results.find(file => file.path === resolve(site, 'site.css')).contents = styles.outputFiles[0].contents;
     await mkdir(site, { recursive: true });
     const previous = await readdir(site, { withFileTypes: true });
     if (previous.some(file => !file.isFile() || !allowed.has(resolve(site, file.name)))) {

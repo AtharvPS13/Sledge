@@ -138,15 +138,16 @@ export function RailDialog({ title, children, cancel, sensitive = false }: {
   )
 }
 
-export function Confirm({ title, children, cancel, accept, cancelLabel, acceptLabel }: {
+export function Confirm({ title, children, cancel, accept, cancelLabel, acceptLabel, acceptAction = 'primary' }: {
   title: string; children: ReactNode; cancel: () => void; accept: () => void; cancelLabel: string; acceptLabel: string
+  acceptAction?: 'primary' | 'negative'
 }) {
   return (
     <RailDialog title={title} cancel={cancel}>
       {children}
       <div className="row">
-        <button type="button" onClick={cancel}>{cancelLabel}</button>
-        <button type="button" className="wax" onClick={accept}>{acceptLabel}</button>
+        <button data-action="secondary" type="button" onClick={cancel}>{cancelLabel}</button>
+        <button data-action={acceptAction} type="button" className="wax" onClick={accept}>{acceptLabel}</button>
       </div>
     </RailDialog>
   )
@@ -249,14 +250,14 @@ export function Create({ desk, follow, template, dirty }: {
         </fieldset>
         <label className="tick"><input type="checkbox" name="organise"/> Organise without taking part in the draw</label>
         {error?.field !== 'title' && message}
-        <button className="wax">Review terms</button>
+        <button data-action="primary" className="wax">Review terms</button>
       </form>
       {terms && <>
         <Terms terms={terms}/>
         <p><strong>{terms.plays ? 'Host and player' : 'Organiser only'}</strong> · Terms are fixed once created.</p>
         <div className="row">
-          <button className="wax" onClick={async () => { await desk.create(terms); follow() }}>Create room</button>
-          <button ref={button} onClick={() => review(undefined)}>Edit terms</button>
+          <button data-action="primary" className="wax" onClick={async () => { await desk.create(terms); follow() }}>Create room</button>
+          <button data-action="secondary" ref={button} onClick={() => review(undefined)}>Edit terms</button>
         </div>
       </>}
     </Booking>
@@ -291,8 +292,8 @@ export function Invitation({ offer, desk, account, alias, follow, decline }: {
           : 'Choose a unique name for this room. Everyone on the guest list will see it.'}</p>
         <label className="tick"><input type="checkbox" required name="agree"/> I agree to the room terms and budget.</label>
         <div className="row">
-          <button className="wax">Join room</button>
-          <button type="button" onClick={decline}>Decline invitation</button>
+          <button data-action="primary" className="wax">Join room</button>
+          <button data-action="negative" type="button" onClick={decline}>Decline invitation</button>
         </div>
       </form>
     </Booking>
@@ -306,7 +307,7 @@ export function InvitationProblem({ error, desk, back }: { error: NonNullable<En
     <Booking heading={stale ? 'The room changed' : 'Invitation unavailable'} caption="Private invitations belong to one verified inbox.">
       {retry ? <RetryRequest entry={{ error }} retry={desk.preview} preview/> :
         <p role="alert">Use the original link with the invited account. The room may be full, or the link may have expired or been used. Check with your host.</p>}
-      <button onClick={back}>Back to departures</button>
+      <button data-action="primary" onClick={back}>Back to departures</button>
     </Booking>
   )
 }
@@ -324,7 +325,7 @@ export function RetryRequest({ entry, retry, preview }: { entry: EntryView; retr
       <p role="alert">{waiting ? 'Too many attempts. Wait before checking again.' :
         preview ? 'Review the latest terms before joining.' :
         'The result is uncertain. Retry the same request to check it.'}</p>
-      <button disabled={waiting || !!entry.busy} onClick={retry}>{preview ? 'Review latest terms' : 'Retry'}</button>
+      <button data-action="primary" disabled={waiting || !!entry.busy} onClick={retry}>{preview ? 'Review latest terms' : 'Retry'}</button>
     </div>
   )
 }
@@ -344,7 +345,7 @@ export function CopyInvitation({ link }: { link: string }) {
     }
   }, [result])
   return <>
-    <button type="button" onClick={async () => {
+    <button data-action="secondary" type="button" onClick={async () => {
       try {
         await navigator.clipboard.writeText(link)
         set('copied')

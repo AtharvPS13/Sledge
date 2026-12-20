@@ -65,7 +65,7 @@ function Compose({ r, send, hide }: { r: Card; send: (art: string, greeting: str
         <Dropdown label="Greeting" value={greeting} onChange={setGreeting} options={greetings}/>
       </div>
       <p>You can send one postcard. Your room alias won’t be printed on it.</p>
-      <button className="wax" onClick={() => send(art, greeting)}>Send postcard</button>
+      <button data-action="primary" className="wax" onClick={() => send(art, greeting)}>Send postcard</button>
     </div>
   )
 }
@@ -96,7 +96,7 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
   if (r.status === 'Open' || r.status === 'Full')
     return r.owner ? <>
       <p>{r.count < 4 ? 'You need at least 4 approved players.' : 'Close requests to let everyone choose a postcard style.'}</p>
-      <button className="wax" disabled={r.count < 4} onClick={() => confirm(true)}>Lock postcard roster</button>
+      <button data-action="primary" className="wax" disabled={r.count < 4} onClick={() => confirm(true)}>Lock postcard roster</button>
       {lock && <Confirm title="Close postcard requests?" cancelLabel="Go back" acceptLabel="Close requests"
         cancel={() => confirm(false)} accept={() => { confirm(false); act('lock') }}>
         <p>Keep {r.count} approved players. Any pending requests will be declined.</p>
@@ -112,7 +112,7 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
           </div>
           {r.ready && !editing ? <>
             <p>You chose {r.preference}. Your Secret Santa can see this preference after the draw.</p>
-            <button onClick={() => edit(true)}>Edit preference</button>
+            <button data-action="secondary" onClick={() => edit(true)}>Edit preference</button>
           </> : <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -142,8 +142,8 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
               </div>
             </details>
             <div className="row">
-              <button className="wax" type="submit">Confirm preference</button>
-              {editing && <button type="button" onClick={() => {
+              <button data-action="primary" className="wax" type="submit">Confirm preference</button>
+              {editing && <button data-action="secondary" type="button" onClick={() => {
                 prefer(r.preference ?? motifs[0])
                 edit(false)
               }}>Cancel changes</button>}
@@ -152,7 +152,7 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
           {r.owner && <div className="mail-draw">
             <p>{r.readyCount === r.count ? 'Everyone is ready. Drawing makes these choices final.' :
               'Everyone needs to confirm before the draw.'}</p>
-            <button disabled={editing || !r.ready || r.readyCount !== r.count} onClick={() => act('draw')}>
+            <button data-action="primary" disabled={editing || !r.ready || r.readyCount !== r.count} onClick={() => act('draw')}>
               Draw postcard names
             </button>
           </div>}
@@ -182,10 +182,10 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
               </div>
               <Postcard {...r.postcard} />
               <p>Once you acknowledge this postcard, the illustration closes.</p>
-              <button className="wax" onClick={() => act('receive', { version: r.version })}>Acknowledge postcard</button>
+              <button data-action="primary" className="wax" onClick={() => act('receive', { version: r.version })}>Acknowledge postcard</button>
             </>
           ) : r.arrived ? (
-            <button className="wax" data-open="inbox" onClick={() => act('inbox')}>Read postcard</button>
+            <button data-action="primary" className="wax" data-open="inbox" onClick={() => act('inbox')}>Read postcard</button>
           ) : (
             <p>Waiting for your postcard</p>
           )}
@@ -195,7 +195,7 @@ function Play({ r, update, hide }: { r: Card; update: (body: object) => void; hi
       <details>
         <summary>Leave exchange</summary>
         <p>Leaving ends your access and may pause the exchange.</p>
-        <Button variant="wax" onClick={() => act('leave')}>
+        <Button data-action="negative" variant="wax" onClick={() => act('leave')}>
           Confirm departure
         </Button>
       </details>
@@ -217,7 +217,7 @@ function ReportAnswer({ report, close, submit }: {
   return <RailDialog sensitive title={report.sent ? 'Private report received' : 'Report this answer'} cancel={close}>
     {report.sent ? <>
       <p role="status">Only independent stewards can review your report. Your identity stays private.</p>
-      <button onClick={close}>Done</button>
+      <button data-action="secondary" onClick={close}>Done</button>
     </> : <form onSubmit={e => {
       e.preventDefault()
       if (!category) {
@@ -238,8 +238,8 @@ function ReportAnswer({ report, close, submit }: {
         {invalid && <p role="alert">Choose a category before sending.</p>}
       </fieldset>
       <div className="row">
-        <button type="button" onClick={close}>Cancel</button>
-        <button className="wax">Send private report</button>
+        <button data-action="secondary" type="button" onClick={close}>Cancel</button>
+        <button data-action="primary" className="wax">Send private report</button>
       </div>
     </form>}
   </RailDialog>
@@ -526,24 +526,24 @@ export function Directory({ role, send }: {
                         <input type="checkbox" required /> I agree to a ₹0 postcard exchange using an alias,
                         with no contact sharing.
                       </label>
-                      <Button type="submit">Request seat</Button>
+                      <Button data-action="primary" type="submit">Request seat</Button>
                     </form>
                   )}
                   {r.state === 'Pending' && (
-                    <Button onClick={() => update({ type: 'cancel', id: r.id, revision: r.revision })}>
+                    <Button data-action="negative" onClick={() => update({ type: 'cancel', id: r.id, revision: r.revision })}>
                       Cancel request
                     </Button>
                   )}
                   {!!r.requests?.length && <h3>Seat requests</h3>}
                   {r.requests?.map((alias) => (
                     <div className="row" key={alias}>
-                      <Button
+                      <Button data-action="primary"
                         disabled={r.count >= 12 || r.status !== 'Open'}
                         onClick={() => update({ type: 'approve', id: r.id, revision: r.revision, alias })}
                       >
                         Approve {alias}
                       </Button>
-                      <Button
+                      <Button data-action="negative"
                         variant="secondary"
                         disabled={!['Open', 'Full'].includes(r.status)}
                         onClick={() => update({ type: 'decline', id: r.id, revision: r.revision, alias })}
@@ -555,7 +555,7 @@ export function Directory({ role, send }: {
                 </>
               )}
               {r.owner && ['Open', 'Full'].includes(r.status) && (
-                <Button
+                <Button data-action="negative"
                   variant="secondary"
                   onClick={() => update({ type: 'unlist', id: r.id, revision: r.revision })}
                 >
@@ -587,7 +587,7 @@ export function Directory({ role, send }: {
             >
               <Dropdown label="Room theme" name="theme" options={Object.entries(titles)} disabled={busy}/>
               <p>Requests close in two days. After locking, finish within seven days of that deadline.</p>
-              <Button disabled={busy} type="submit">
+              <Button data-action="primary" disabled={busy} type="submit">
                 List a postcard room
               </Button>
             </form>

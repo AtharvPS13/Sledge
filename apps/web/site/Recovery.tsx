@@ -14,7 +14,7 @@ export function LeaveRoom({ room, view, host, clearInvite }: {
   if (r.phase === 'closed' || r.phase === 'expired' || !r.can.some(action => action === 'leave')) return null
   const beforeDraw = r.phase === 'open' || r.phase === 'confirming'
   return <>
-    <button type="button" onClick={() => {
+    <button data-action="negative" type="button" onClick={() => {
       clearInvite()
       if (view.letter || r.phase === 'open') flushSync(room.hide)
       show(true)
@@ -37,8 +37,8 @@ export function LeaveRoom({ room, view, host, clearInvite }: {
       }}>
         <PurchaseQuestion/>
         <div className="row">
-          <button type="button" onClick={() => show(false)}>Stay</button>
-          <button className="wax">Confirm withdrawal</button>
+          <button data-action="secondary" type="button" onClick={() => show(false)}>Stay</button>
+          <button data-action="negative" className="wax">Confirm withdrawal</button>
         </div>
       </form>
     </RailDialog>}
@@ -67,7 +67,7 @@ export function ExitReceipt({ view, home }: { view: View; home: () => void }) {
       : <p role="status">{view.withdrawn === 'pending' ? 'The remaining draw is under review. Stop shopping.' :
         view.withdrawn === 'hold' ? 'Shopping is paused for the group.' : 'Your room access has ended.'}</p>}
     <p>You’re still signed in. Any orders you placed outside Sledge are yours to manage.</p>
-    <button className="wax" onClick={home}>Back to departures</button>
+    <button data-action="primary" className="wax" onClick={home}>Back to departures</button>
   </Signal>
 }
 
@@ -99,9 +99,9 @@ export function Recovery({ room, view, children, home }: {
         <p>{r.mode === 'server-only' ? 'Server-only draw · no blockchain receipt' :
           'Devnet draw · check your receipt before buying'}</p>
       </details>
-      <button className="wax" onClick={room.refresh}>Refresh</button>
+      <button data-action="primary" className="wax" onClick={room.refresh}>Refresh</button>
     </>}
-    <button onClick={home}>Back to departures</button>
+    <button data-action="secondary" onClick={home}>Back to departures</button>
     {children}
   </Signal>
 }
