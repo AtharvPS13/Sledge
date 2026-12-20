@@ -609,6 +609,9 @@ async function promptJourney() {
     assert.equal(firstPost.alias, authorAlias)
     assert.equal(await authorP.locator('.paper').evaluate((el) => /\bAsha\b/i.test(el.textContent ?? '')), false)
     assert.equal(await authorP.getByRole('button', { name: `Hide answer from ${authorAlias}` }).count(), 0)
+    const transition = await authorP.getByRole('button', { name: 'Post preset answer' })
+      .evaluate(el => getComputedStyle(el).transitionProperty)
+    assert.doesNotMatch(transition, /all|color|opacity/, 'busy colors must change together')
     await evidence(authorP, 'c11-active-board')
 
     // 4. Immediate second post from Author returns 429 cooldown without wiping cards.

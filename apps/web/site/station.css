@@ -803,7 +803,7 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
     .wish-slip button, .join-story button:not(.story-link), .rail-confirm button:last-child, .directory button[type=submit]) {
     position: relative;
     overflow: hidden;
-    transition: translate .2s ease-out, box-shadow .2s, background-color .2s;
+    transition: translate .2s ease-out, box-shadow .2s;
     &::after {
       content: "";
       position: absolute;
