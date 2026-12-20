@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-dynamodb": "3.1192.0",
+    "@aws-sdk/client-kms": "3.1192.0",
     "@solana-program/memo": "0.16.0",
     "@solana/kit": "8.6.0"
   }

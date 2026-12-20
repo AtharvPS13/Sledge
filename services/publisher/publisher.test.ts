@@ -1,3 +1,6 @@
+import { generateKeyPairSync, sign } from 'node:crypto'
+import { GetPublicKeyCommand, SignCommand, type KMSClient } from '@aws-sdk/client-kms'
+import { kmsSigner } from './kms.ts'
 import { rehearsal, verifyRehearsal } from './rehearsal.ts'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -87,6 +90,46 @@ test('unsigned simulation, journal before send, exact finalized observation and 
   // Kit omits finalized on the wire because it is the server default.
   assert.deepEqual(params.get('getTransaction'), [signature,
     { encoding: 'base64', maxSupportedTransactionVersion: 0 }])
+})
+
+test('AWS-held signer publishes through the same verified Memo path', async () => {
+  const keyArn = 'arn:aws:kms:us-east-1:123456789012:key/87654321-abcd-4321-abcd-123456789abc'
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519')
+  const metadata = { KeyId: keyArn, KeySpec: 'ECC_NIST_EDWARDS25519', KeyUsage: 'SIGN_VERIFY',
+    SigningAlgorithms: ['ED25519_SHA_512'], PublicKey: publicKey.export({ format: 'der', type: 'spki' }) }
+  let signCalls = 0
+  let wrongSignature = false
+  let wrongAlgorithm = false
+  const client = {
+    async send(command: GetPublicKeyCommand | SignCommand) {
+      assert.equal(command.input.KeyId, keyArn)
+      if (command instanceof GetPublicKeyCommand) return metadata
+      assert.ok(command instanceof SignCommand)
+      assert.equal(command.input.SigningAlgorithm, 'ED25519_SHA_512')
+      assert.equal(command.input.MessageType, 'RAW')
+      signCalls++
+      return { KeyId: keyArn, SigningAlgorithm: wrongAlgorithm ? 'ED25519_PH_SHA_512' : 'ED25519_SHA_512',
+        Signature: sign(null, wrongSignature ? Buffer.from('different message') : command.input.Message!, privateKey) }
+    },
+  } as Pick<KMSClient, 'send'>
+  const awsSigner = await kmsSigner(client, keyArn)
+  const signed = fixture()
+  const config = { publisher: awsSigner.address, signer: awsSigner }
+  const id = await publishOnce(signed.rpc, job, { ...signed.options, ...config })
+  assert.equal(await checkPublication(signed.rpc, awsSigner.address, job, id), 'verified')
+  await assert.rejects(awsSigner.signTransactions([], { abortSignal: AbortSignal.abort() }))
+  assert.equal(signCalls, 1)
+  for (const fault of ['signature', 'algorithm']) {
+    wrongSignature = fault === 'signature'
+    wrongAlgorithm = fault === 'algorithm'
+    const invalid = fixture()
+    await assert.rejects(publishOnce(invalid.rpc, job, { ...invalid.options, ...config }))
+    assert.equal(invalid.attempts.length, 0)
+    assert.ok(!invalid.calls.includes('sendTransaction'))
+  }
+  await assert.rejects(kmsSigner(client, 'alias/devnet'))
+  metadata.KeyId = keyArn.replace('87654321', '12345678')
+  await assert.rejects(kmsSigner(client, keyArn))
 })
 
 test('dry run needs no signer and refuses a private payload, another network or unsafe cost', async () => {
