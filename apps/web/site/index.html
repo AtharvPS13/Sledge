@@ -2,13 +2,22 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; style-src-elem 'self' 'sha256-2M7JIwiCqhIZ7m5+jZRTDs41bBCkANrnj5+D5/X+wYU='; img-src 'self'; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
+    <style>body{margin:0;background:#132d59;color:#ffe5af}
+.opening{min-height:100svh;display:grid;place-content:center;justify-items:center;gap:1rem;background:#132d59;color:#ffe5af;font:1rem/1.5 system-ui,sans-serif}
+.opening .sleigh-spinner{display:block;position:relative;width:7rem;height:7rem}
+.opening .sleigh-spinner>svg:first-child{display:block;width:100%}
+.opening .santa-express{position:absolute;top:-5%;left:10%;width:72%;transform-origin:55.56% 175%}
+.opening:has(h1){padding:1.5rem;text-align:center;box-sizing:border-box}
+.opening h1,.opening p{margin:0}
+.opening button{padding:.75rem 1.5rem;border:none;border-radius:4px;background:#ffe5af;color:#132d59;font:inherit}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){.opening .santa-express{animation:arrival 1.9s linear infinite}@keyframes arrival{to{transform:rotate(360deg)}}}</style>
     <title>Sledge · Private exchanges</title>
   </head>
   <body>
-    <div id="app">Opening Sledge…</div>
+    <div id="app"><div role="status" class="opening"><span class="sleigh-spinner" aria-hidden="true"></span>Opening Sledge…</div></div>
     <script type="module" src="/site.js"></script>
   </body>
 </html>

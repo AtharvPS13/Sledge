@@ -116,9 +116,10 @@ async function hosted(page, files, settings) {
       assert.ok(directives.includes(policy), `${file} requires ${policy}`)
   }
   const calls = []
+  let holdSheet
   let failure = 'settings'
   let blockSheet = true
-  await page.route('**/*', route => {
+  await page.route('**/*', async route => {
     const url = new URL(route.request().url())
     assert.equal(url.origin, origin)
     const path = url.pathname
@@ -131,6 +132,7 @@ async function hosted(page, files, settings) {
       if (failure === 'region') return route.fulfill({ json: { ...settings, userPoolId: 'ap-south-2_example' } })
       return route.fulfill({ json: failure === 'settings' ? { apiOrigin: 'invalid-private-setting' } : settings })
     }
+    if (path === '/site.css' && holdSheet) await holdSheet
     if (blockSheet && failure === 'offline' && path === '/site.css') return route.abort('internetdisconnected')
     if (path === '/cold-pass/private-path') return route.fulfill({
       status: 404, body: files.get('/404.html'), contentType: 'text/html',
@@ -212,6 +214,25 @@ async function hosted(page, files, settings) {
   await button(page, 'Try again').tap()
   await text(page, 'A little more sky')
   assert.equal(await page.locator('link[rel=stylesheet]').count(), 1)
+
+  // Settings can arrive before CSS on a cold return from managed login.
+  const sheet = Promise.withResolvers()
+  holdSheet = sheet.promise
+  try {
+    await page.goto(origin, { waitUntil: 'domcontentloaded' })
+    await connections.waitFor({ state: 'attached' })
+    const loader = page.locator('.opening .sleigh-spinner > svg:first-child')
+    for (const width of [320, 1366]) {
+      await page.setViewportSize({ width, height: 740 })
+      const box = await loader.boundingBox()
+      assert.ok(box && box.width >= 64 && box.width <= 128 && box.height === box.width)
+      assert.equal(await page.locator('body').evaluate(el => getComputedStyle(el).backgroundColor), 'rgb(19, 45, 89)')
+      assert.equal(await page.locator('.story, .ticket-office').count(), 0)
+    }
+  } finally {
+    sheet.resolve()
+  }
+  await text(page, 'A little more sky')
 }
 
 export async function testRecoveryPages(browser, local, files, settings) {
