@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
+import AxeBuilder from '@axe-core/playwright'
 import { evidence } from './evidence.mjs'
 
 const button = (page, name) => page.getByRole('button', { name, exact: true })
@@ -65,10 +66,28 @@ async function play(page, local) {
   await text(page, 'Workshop elf')
   await button(page, 'Previous rider').press('Enter')
   await evidence(page, 'express-platform')
+  await button(page, 'Rotate rider').press('Enter')
+  await text(page, 'Santa')
+  const hd = button(page, 'HD scenery')
+  assert.equal(await hd.getAttribute('aria-pressed'), 'false')
+  await hd.click()
+  assert.equal(await hd.getAttribute('aria-pressed'), 'true')
+  await hd.click()
   await button(page, 'Start race').press('Enter')
+  const camera = page.locator('[data-do=panorama]')
+  await page.keyboard.press('c')
+  assert.equal(await camera.getAttribute('aria-pressed'), 'true')
+  await camera.click()
+  assert.equal(await camera.getAttribute('aria-pressed'), 'false')
+  assert.match(await page.locator('.gap').innerText(), /ahead|behind|Level/)
+  assert.ok(await page.locator('dialog.alpine').evaluate(el => el.matches(':focus')))
   await page.keyboard.down('ArrowLeft')
   await page.keyboard.press('Space')
   await page.keyboard.up('ArrowLeft')
+  assert.equal(await camera.getAttribute('aria-pressed'), 'false')
+  await camera.press('Space')
+  assert.equal(await camera.getAttribute('aria-pressed'), 'true')
+  assert.ok(await camera.evaluate(el => el.matches(':focus')))
   await page.keyboard.press('Escape')
   await text(page, 'Game paused')
   assert.equal(await button(page, 'Restart').getAttribute('data-action'), 'secondary')
@@ -101,6 +120,11 @@ async function play(page, local) {
   await button(page, 'Exit').press('Enter')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
   assert.deepEqual(requests.slice(before), [])
+  await page.emulateMedia({ forcedColors: 'active' })
+  await start.click()
+  await button(page, 'Start turn-based race').click()
+  await button(page, 'Exit').click()
+  await page.emulateMedia({ forcedColors: 'none' })
   assert.ok(await page.evaluate(() => !sessionStorage.length && !localStorage.length))
 }
 
@@ -147,6 +171,11 @@ async function hosted(page, files, settings) {
   })
   assert.equal((await page.goto(origin + unknown)).status(), 404)
   await button(page, 'Race the Alpine Express').tap()
+  const original = page.viewportSize()
+  await page.setViewportSize({ width: 844, height: 500 })
+  const contrast = await new AxeBuilder({ page }).include('.boarding').withRules(['color-contrast']).analyze()
+  assert.deepEqual(contrast.violations, [])
+  await page.setViewportSize(original)
   await button(page, 'Start turn-based race').tap()
   await button(page, 'Right').tap()
   await text(page, 'Stop 2 of 6')
@@ -239,6 +268,112 @@ async function hosted(page, files, settings) {
   await text(page, 'A little more sky')
 }
 
+// Freeze game time while Playwright resizes and taps. Advance the sensor
+// timeout explicitly, independent of how quickly the host renders WebGL.
+async function tiltControls(page) {
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') })
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'))
+  await page.evaluate(() => {
+    const active = new Set()
+    const add = window.addEventListener, remove = window.removeEventListener
+    window.addEventListener = function (name, listener, options) {
+      if (name === 'deviceorientation') active.add(listener)
+      return add.call(this, name, listener, options)
+    }
+    window.removeEventListener = function (name, listener, options) {
+      if (name === 'deviceorientation') active.delete(listener)
+      return remove.call(this, name, listener, options)
+    }
+    window.sensorCount = () => active.size
+    window.requests = 0
+    window.DeviceOrientationEvent.requestPermission = async () => {
+      window.requests++
+      return window.answer
+    }
+    window.answer = 'denied'
+    window.lean = gamma => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 7, gamma }))
+  })
+  const tap = name => button(page, name).tap()
+  const listeners = () => page.evaluate(() => sensorCount())
+  await tap('Race the Alpine Express')
+  assert.equal(await page.evaluate(() => window.requests), 0)
+  assert.equal(await button(page, 'Buttons').getAttribute('aria-pressed'), 'true')
+  await page.setViewportSize({ width: 568, height: 320 })
+  await tap('Next rider')
+  const sign = await page.locator('.title').boundingBox()
+  const next = await button(page, 'Next rider').boundingBox()
+  assert.ok(sign.y + sign.height <= next.y || next.x + next.width <= sign.x)
+  assert.ok(await button(page, 'Buttons').evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el.lastChild)
+    return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth
+  }))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await tap('Tilt')
+  await text(page, 'Motion access off. Buttons are ready.')
+  assert.equal(await listeners(), 0)
+  await page.evaluate(() => { window.answer = 'granted' })
+  await tap('Tilt')
+  assert.equal(await button(page, 'Tilt').getAttribute('aria-pressed'), 'true')
+  await tap('Start race')
+  assert.equal(await listeners(), 1)
+  const centre = button(page, 'Recenter')
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(await centre.evaluate(el => el.scrollWidth <= el.clientWidth && el.offsetHeight <= 68))
+  }
+  await page.evaluate(() => { lean(5); lean(19) })
+  const gauge = () => page.locator('.drive circle').getAttribute('cx')
+  await page.clock.fastForward(120)
+  assert.ok(+await gauge() > 60)
+  await tap('Recenter')
+  await page.evaluate(() => { lean(19); lean(18) })
+  await page.clock.fastForward(120)
+  assert.equal(await gauge(), '42')
+  await page.evaluate(() => lean(2))
+  await page.clock.fastForward(120)
+  assert.ok(+await gauge() < 20)
+  await tap('Pause')
+  assert.equal(await listeners(), 0)
+  await tap('Buttons')
+  await tap('Resume')
+  await button(page, 'Right').waitFor()
+  assert.equal(await listeners(), 0)
+  await tap('Pause')
+  await page.evaluate(() => { delete window.DeviceOrientationEvent.requestPermission })
+  await tap('Tilt')
+  await tap('Resume')
+  assert.equal(await listeners(), 1)
+  // A phone may expose the API but never supply valid data.
+  await page.evaluate(() => lean(null))
+  await page.clock.fastForward(1900)
+  await button(page, 'Left').waitFor()
+  assert.equal(await listeners(), 0)
+  // A neutral reading is valid. Invalid readings after calibration cannot
+  // keep tilt alive indefinitely, even when the last steering target was zero.
+  await tap('Pause')
+  await tap('Tilt')
+  await tap('Resume')
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(() => lean(5))
+    await page.clock.fastForward(1000)
+    assert.equal(await gauge(), '42')
+  }
+  await page.evaluate(() => lean(null))
+  await page.clock.fastForward(1000)
+  await button(page, 'Right').waitFor()
+  assert.equal(await listeners(), 0)
+  await tap('Pause')
+  await tap('Tilt')
+  await tap('Restart')
+  assert.equal(await listeners(), 1)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await listeners(), 0)
+  await tap('Exit')
+  assert.equal(await listeners(), 0)
+  await page.clock.resume()
+}
+
 export async function testRecoveryPages(browser, local, files, settings) {
   await routes(local)
   for (const touch of [false, true]) {
@@ -265,8 +400,11 @@ export async function testRecoveryPages(browser, local, files, settings) {
   const phone = await browser.newPage({ hasTouch: true, viewport: {width: 390, height: 844} })
   const cdp = await phone.context().newCDPSession(phone)
   await phone.goto(local + unknown)
+  await tiltControls(phone)
   await button(phone, 'Race the Alpine Express').tap()
+  assert.equal(await button(phone, 'HD scenery').count(), 0)
   await button(phone, 'Start race').tap()
+  assert.equal(await phone.locator('[data-do=panorama]').isVisible(), false)
   const touches = []
   for (const name of ['Right', 'Jump']) {
     const {x, y, width, height} = await button(phone, name).boundingBox()
@@ -297,7 +435,7 @@ export async function testRecoveryPages(browser, local, files, settings) {
     for (let i = 0; i < 460 && !document.querySelector('.ticket'); i++) {
       const d = parseInt(document.querySelector('.metres').innerText)
       cues.add(document.querySelector('.cue').textContent)
-      if ([49,93,153,226,273,326,346,392].some(n => previous < n && d >= n)) click('jump')
+      if ([49,93,113,153,209,226,273,293,326,346,392].some(n => previous < n && d >= n)) click('jump')
       previous = d
       advance()
     }
