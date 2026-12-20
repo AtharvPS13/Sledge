@@ -928,13 +928,7 @@ function renderer(canvas, display, models) {
         cone(x, 3.16, start, 0.27, 0.21, snow)
       }
     }
-    if (start === 108) {
-      lodge(-9, 116, 1.35)
-      for (let j = 0; j < 14; j++) {
-        const a = (j * PI) / 7
-        box(-6.1, 1.6 + 1.6 * sin(a), 116 + 1.6 * cos(a), 0.5, 0.65, 0.65, wood)
-      }
-    }
+    if (start === 84) lodge(-9, 88, 1.35)
     chunks.at(-1).push(upload())
   }
 
@@ -943,6 +937,20 @@ function renderer(canvas, display, models) {
     for (let i = 0; i < n; i++) tri([x, y, z], edge(i), edge(i + 1), c, 1, e)
   }
   const navy = 0x202343
+  for (let j = 0; j < 14; j++) {
+    const a = (j * PI) / 7
+    box(0, 1.6 * sin(a), 1.6 * cos(a), 0.5, 0.65, 0.65, wood)
+  }
+  box(0, -1.6, 0, 0.35, 3.2, 0.19, wood)
+  box(0, -0.1, 0, 0.35, 0.2, 3.2, wood)
+  const wheel = upload()
+  // Seat 24, behind the left window of the third coach.
+  disc(0, 0.12, 0, 0.18, navy)
+  disc(0, 0.1, -0.01, 0.13, 0xf4af74, 10, 1)
+  cone(0, -0.4, 0, 0.22, 0.42, red, 8, 0.11)
+  box(0.06, -0.32, -0.22, 0.36, 0.24, 0.01, white, 1)
+  tri([-0.09,-0.31,-0.23], [0.04,-0.13,-0.23], [0.2,-0.31,-0.23], pine)
+  const mira = upload()
   const rigs = [['santa', 'bag', 'pompom'], ['elf', 'scarf'], ['deer', 'fore1', 'fore-1', 'hind1', 'hind-1']]
   const art = {}
   for (const [name, [, count, packed]] of Object.entries(models)) {
@@ -1291,6 +1299,10 @@ function renderer(canvas, display, models) {
       for (const k of [0, 1]) snowflakes[k](sin(t) * 0.65, 1 - ((t + k * 3) % 6) * 1.25, -4)
       return
     }
+    if (d > 45 && d < 94) wheel(-5.8, 1.9, 88, 1, 0, 0, t * 0.72)
+    const seat = front - 20.32
+    if (!replay && seat > d - 5 && seat < d + 40)
+      mira(rail(seat) - 1.62, deck(seat) + 2, seat + 0.47, 1, PI / 2)
     for (const z of [84, 240])
       if (z > d && z < d + 49) {
         const offset = sin(t * 0.48) * 12
@@ -1299,23 +1311,25 @@ function renderer(canvas, display, models) {
     if (d > 190 && d < 230 && !g.letter) {
       const high = g.riding || y >= roof(d)
       const fly = max(clamp((209-d)/17), clamp((d-222)/8))
-      letter(mix(high ? rail(222) : -1.45, rail(222)-1.7, fly),
-        mix(high ? roof(222)+1.64 : 1.64, 3.1, fly) + sin(fly*PI)*1.4 + 0.11*sin(t*5),
+      letter(mix(high ? rail(222) - clamp((222-d)/5) : -1.45, rail(222)-1.7, fly),
+        mix(high ? roof(222)+2.45 : 1.8, 3.1, fly) + sin(fly*PI)*1.4 + 0.11*sin(t*5),
         max(222,d+0.8), .83, .14*cos(t), .1)
     }
     if (d > 238 && d < 320 && g.returnLine.length === 3) {
       for (let z = 285; z <= 311; z += .5) {
-        const i = floor((z - 285) / 13)
+        const i = Math.round((z - 285) / 13)
         const pen = g.marks & (1 << i) ? filled : stroke
         const a = inkX(g.returnLine, z)
         pen(a,0,z,1,Math.atan((inkX(g.returnLine,z+.5)-a)*2))
         if (z === 285 + 13*i) pen(a,0,z,1,PI/2)
       }
     }
-    if (g.marks === 7 && d < 351) {
-      for (let i = 0; i < 27; i++) {
-        const f = i / 26
-        filled((inkX(g.returnLine,285+i)-1)*3, f*f*11, 311+i*.72, 1.7, 0, 0, -f*.93)
+    if (g.marks === 7 && d < 340) {
+      for (let i = 0; i < 52; i++) {
+        const f = i / 52
+        const a = inkX(g.returnLine, 285 + i / 2)
+        const b = inkX(g.returnLine, 285 + (i + 1) / 2)
+        filled((a - 1) * 3, f * f * 11, 311 + i * 0.36, 1.4, Math.atan((b - a) * 8.33), 0, -Math.atan(f * 1.17))
       }
     }
     for (const bell of bells)
@@ -1920,7 +1934,8 @@ export function mount(launcher, onExit, models) {
     const win = g.lives && g.t < finishTime
     high = max(high, g.style)
     if (g.lives && !reader && (!best || best.time > g.t)) best = { tape, time: g.t, passage: g.passage, caughtAt: g.caughtAt, boarded: g.boarded }
-    const line = g.opening.map((x, i) => [30 + i * 24, 42 - x * 3].join(',')).join(' ')
+    const line = g.returnLine.map((x, i) => [28 + i * 52, 50 - x * 6].join(',')).join(' ')
+    const [first, second, third] = g.returnLine
     const points = g.stars
       .map((s, i) => {
         const x = 13 + i * 16,
@@ -1942,7 +1957,7 @@ export function mount(launcher, onExit, models) {
         </defs>
         <rect width="300" height="108" fill="url(#evening)"/>${points}
         <polyline points="${line}" fill="none" stroke="#79cbbb" stroke-width="2"/>
-        ${g.marks === 7 ? `<polyline points="${line}" transform="translate(70 -13) scale(2 1.4)" fill="none" stroke="#a4ffda" stroke-width="4"/>` : ''}
+        ${g.marks === 7 ? `<path d="M36 50Q90 ${42-12*first} 143 ${41-7*second}T278 ${9+third*8}Q192 64 125 35T36 50" fill="#79cbbb" opacity=".82"/>` : ''}
         <path fill="#a9cafa" d="M0 81 27 60 34 65 61 47 117 90 158 61 192 84 248 48 274 71 282 66 300 81V108H0Z"/>
         <path fill="#4165ac" d="M61 47 44 86 117 90ZM158 61 144 93 192 84ZM248 48 217 95 274 71Z"/>
         <path fill="#fff1d8" d="M34 65 61 47 90 69 67 61 70 70 58 57 46 74 49 62ZM215 69 248 48 274 71 253 60 249 70 244 58Z"/>
@@ -1954,7 +1969,7 @@ export function mount(launcher, onExit, models) {
         <path fill="#fff2dd" d="M79 84Q67 71 89 72Q93 64 106 69Q115 61 135 67Q109 66 105 73Q80 72 79 84"/>
         <path stroke="#132d59" stroke-width="4" d="M62 93H237M100 93V108M126 93V108M152 93V108M178 93V108M204 93V108"/>
         <path fill="#e5f1ff" d="M0 89Q67 92 114 106Q191 110 300 85V108H0Z"/>
-        ${g.letter ? '<g fill="#172942"><circle cx="250" cy="80" r="5"/><circle cx="262" cy="83" r="4"/><path d="M242 97Q244 75 256 90Q264 81 269 95Z"/></g>' : '<path fill="#fff1d7" stroke="#bd3e32" d="M188 70h17v10h-17zM188 70l8 6 9-6"/>'}
+        ${g.letter ? '<g fill="#172942" stroke="#ffe5bd" stroke-width="1.4"><circle cx="250" cy="78" r="6"/><circle cx="263" cy="82" r="5"/><path d="M242 97Q244 75 256 90Q268 80 271 97Z"/></g>' : '<path fill="#fff1d7" stroke="#bd3e32" d="M188 70h17v10h-17zM188 70l8 6 9-6"/>'}
       </svg>
       <p>${g.letter ? '“I saved you the window.”' : 'Jump for Mira’s letter at 222 m.'}</p>
       <p>${g.route || 'Mountain pass'} · ${[0,1,2,3].map(i => g.notes.includes(i) ? '♪' : '·').join(' ')}${g.marks === 7 ? ' · Aurora drawn' : ''}</p>

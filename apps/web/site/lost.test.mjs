@@ -411,6 +411,18 @@ export async function testRecoveryPages(browser, local, files, settings) {
   assert.equal(await button(phone, 'HD scenery').count(), 0)
   await button(phone, 'Start race').tap()
   assert.equal(await phone.locator('[data-do=panorama]').isVisible(), false)
+  for (const width of [320, 390]) {
+    await phone.setViewportSize({ width, height: 844 })
+    assert.ok(await phone.evaluate(() => {
+      const rect = selector => document.querySelector(selector).getBoundingClientRect()
+      document.querySelector('.punch').textContent = '♥♥♥ ✚'
+      document.querySelector('.count').textContent = '★ 18 / 18'
+      document.querySelector('.metres').textContent = '390 m'
+      document.querySelector('[data-do=mute]').textContent = 'Sound on'
+      const bells = rect('.chimes'), sound = rect('[data-do=mute]')
+      return bells.right <= sound.left || bells.top >= sound.bottom || bells.bottom <= sound.top
+    }), 'The full ticket must leave sound controls clear')
+  }
   const touches = []
   for (const name of ['Right', 'Jump']) {
     const {x, y, width, height} = await button(phone, name).boundingBox()

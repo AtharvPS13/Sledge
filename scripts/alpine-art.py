@@ -61,7 +61,7 @@ def xyz(v):
 
 def save():
     mesh = bpy.data.meshes.new(label)
-    mesh.from_pydata([xyz(v) for v in vertices],[], faces)
+    mesh.from_pydata([xyz(v) for v in vertices], [], [face[::-1] for face in faces])
     assert not mesh.validate()
     obj = bpy.data.objects.new(label,mesh)
     scene.collection.objects.link(obj)

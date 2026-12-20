@@ -106,6 +106,7 @@ dialog.alpine {
   gap: clamp(.32rem,1vw,.85rem);
 }
 .alpine .top, .alpine .drive { width: 100%; flex-wrap: wrap }
+.alpine[data-mode=run] .top > div:last-child { margin-inline-start: auto }
 .alpine .top button { font-size: .875rem; padding: .5rem .75rem }
 .alpine .title { align-self: center; position: absolute; top: 5%; text-align: center; color: var(--ink) }
 .alpine .title p { margin: 0; font-weight: 800 }
@@ -239,6 +240,7 @@ dialog.alpine { container-type: size }
   .alpine .top { justify-content: space-between; gap: 4px }
   .alpine .stub { width: 100% }
   .alpine .top > div:last-child { width: 100%; justify-content: space-between }
+  .alpine[data-mode=run] .top > div:last-child { justify-content: end }
   .alpine .cue { top: 6.4rem; font-size: .85rem; padding: .18rem .3rem }
   .alpine .drive, .alpine .drive > div { gap: 2px }
   .alpine .drive button { min-width: 44px; min-height: 48px; padding: 0; font-size: .78rem }
