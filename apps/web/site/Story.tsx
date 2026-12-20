@@ -11,6 +11,7 @@ const scenes = [
 ]
 const layers = ['mira-seat', 'wrapped-gift', 'sketchbook']
 const motion = matchMedia('(prefers-reduced-motion: reduce)')
+const canAutoplay = () => !motion.matches && !document.hidden
 
 export function RobinStamp() {
   return (
@@ -122,7 +123,7 @@ function Wish() {
 
 export function Story({ signIn }: { signIn: () => void }) {
   const [scene, set] = useState(0)
-  const [playing, play] = useState(!motion.matches && !document.hidden)
+  const [playing, play] = useState(canAutoplay)
   const [themes, browse] = useState(false)
   const main = useRef<HTMLElement>(null)
   const moveFocus = useRef(false)
@@ -138,7 +139,8 @@ export function Story({ signIn }: { signIn: () => void }) {
   function choose(index: number) {
     release()
     moveFocus.current = done || index === scenes.length
-    play(false)
+    const replay = done && index === 0
+    play(replay && canAutoplay())
     set(Math.min(scenes.length, Math.max(0, index)))
   }
   useLayoutEffect(() => {
@@ -150,7 +152,7 @@ export function Story({ signIn }: { signIn: () => void }) {
   }, [scene, themes])
   useEffect(() => {
     function pause() {
-      if (document.hidden || motion.matches) {
+      if (!canAutoplay()) {
         release()
         play(false)
       }
