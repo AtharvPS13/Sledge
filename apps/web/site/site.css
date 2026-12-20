@@ -304,17 +304,63 @@ fieldset fieldset,
 .sealed-note { text-align: center }
 .sealed-note svg { width: min(80%, 16rem); margin-top: 1.25rem }
 .wish-slip h1, .join-story h2 { font-size: clamp(2.5rem, 4.5vw, 5rem) }
-.wish-slip textarea {
-  display: block;
-  font: inherit;
-  margin-top: .5rem;
-  resize: vertical;
-  line-height: 1.8;
-  background: repeating-linear-gradient(transparent 0 calc(1.8em - 1px), #afc3dc 0 1.8em) 0 .5rem;
+/* The first line sits level with the nib. Keep the ruling tied to the
+   line box so it stays aligned when text wraps or the page is zoomed. */
+.story .wish-slip {
+  container: wish / inline-size;
+  padding-inline: clamp(1rem, 6.5%, 3.25rem);
+  background: #fffdf7;
+}
+@container wish (max-width: 16.5rem) {
+  .wish-slip .rail-sign { font-size: 1rem; gap: .5rem }
+  .wish-slip .robin-stamp { width: 4.5rem }
+  .wish-slip h1 { font-size: 2.15rem }
+}
+.wish-lines {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  gap: .35rem;
+  margin: 1.35rem 0 0;
+  cursor: text;
+}
+.wish-lines svg {
+  width: 2rem;
+  transform-origin: 23% 82%;
+}
+.wish-lines textarea {
+  font: clamp(1.4rem, 1.85vw, 1.68rem)/1.55 var(--display);
+  color: var(--night);
+  caret-color: var(--seal);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
   width: 100%;
-  color: inherit;
-  padding: .65rem;
-  border: 1px solid #7187a4;
+  min-height: 3lh;
+  max-height: 8lh;
+  field-sizing: content;
+  resize: none;
+  background: repeating-linear-gradient(transparent 0 calc(1lh - 1px), #9eb1c8 0 1lh) local;
+}
+.wish-lines textarea::placeholder { color: #506682; opacity: 1 }
+@media (forced-colors: none) {
+  .story .wish-lines textarea:focus {
+    background: repeating-linear-gradient(transparent 0 calc(1lh - 2px), #52749d 0 1lh) local;
+    outline: 2px solid transparent;
+  }
+}
+#wish-privacy {
+  color: #425470;
+  font-size: .925rem;
+  line-height: 1.48;
+  margin: 1.1rem 0 .85rem;
+  text-wrap: balance;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wish-lines svg { transition: rotate .35s cubic-bezier(.2,.9,.25,1.35) }
+  .wish-lines:focus-within svg { rotate: -18deg }
+}
+@media (forced-colors: active) {
+  .wish-lines textarea { border: 1px solid CanvasText }
 }
 .rail .wish-slip button { color: white; background: #ad293d; border-radius: 4px; min-height: 48px }
 .rail .wish-slip button:hover { background: #621f18; color: white }

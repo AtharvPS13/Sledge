@@ -115,21 +115,66 @@
   cursor: pointer;
 }
 .booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #132d59 }
-.booking-page input:not([type=checkbox]), .invitation-desk input:not([type=checkbox]) {
-  display: block;
-  min-width: 0;
+@media (forced-colors: none) {
+  .rail .tick input[type=checkbox] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    background: white;
+    border: 1.5px solid #132d59;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .rail .tick:hover input[type=checkbox]:enabled { background: #f4f8fd }
+  .rail .tick input:checked::before {
+    content: '';
+    width: 15px;
+    height: 12px;
+    background: #ad293d;
+    clip-path: polygon(0 48%, 14% 34%, 39% 65%, 89% 0, 100% 12%, 39% 100%);
+  }
+  .rail .tick input:disabled { cursor: not-allowed; opacity: .6 }
+  /* Tint the built-in calendar without replacing the platform picker. */
+  .rail input[type=date]::-webkit-calendar-picker-indicator {
+    filter: invert(25%) sepia(1) saturate(7) hue-rotate(310deg);
+  }
+}
+/* The printed baseline marks where to write, even without a placeholder. */
+.rail :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=search]), .dropdown-trigger) {
+  min-inline-size: 0;
   width: 100%;
-  border: 1px solid #607895;
-  border-radius: 2px;
-  background: #f7fbff;
-  color: #132d59;
   min-height: 48px;
-  font: 500 1rem/1.25 'DM Sans', sans-serif;
-  padding: .6rem;
-  margin-top: .3rem;
+  margin: .35rem 0 0;
+  padding: .65rem .85rem;
+  border: 1px solid #c5d3e4;
+  border-bottom-color: #637e9e;
+  border-radius: 6px 6px 3px 3px;
+  background-color: #f4f8fd;
+  color: #132d59;
+  font: 500 1rem/1.4 'DM Sans', sans-serif;
   color-scheme: light;
 }
-.booking-page input[aria-invalid=true] { border-color: #932034; box-shadow: inset 0 -2px #932034 }
+.rail input:not([type=checkbox],[type=radio],[type=hidden]) { display: block }
+.rail input::placeholder { color: #50637d; opacity: 1 }
+.rail input:where([type=date],[type=number]) {
+  font-variant-numeric: tabular-nums;
+}
+.rail input[type=date] { padding-inline: .6rem }
+.rail input[type=date]::-webkit-calendar-picker-indicator { cursor: pointer; margin: 0 }
+.rail input[readonly] { border-style: dashed; background-color: #eef1f6 }
+.rail input:where(:not([type=checkbox],[type=radio],[readonly],[aria-invalid=true])):enabled:hover {
+  border-bottom-color: var(--night);
+}
+.rail input:not([type=checkbox],[type=radio]):focus {
+  background-color: white;
+  outline: 2px solid #315f9b;
+  outline-offset: 2px;
+}
+.rail input[aria-invalid=true] { border-color: #932034; box-shadow: inset 0 -2px #932034 }
 .booking-page :focus-visible, .rail-confirm :focus-visible, .invitation-desk :focus-visible {
   outline: 3px solid #3767ad;
   outline-offset: 3px;
@@ -437,9 +482,8 @@
   .booking-page { padding: clamp(1.25rem, 5vw, 2rem) }
 }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
-  :is(.booking-page,.invitation-desk,.theme-filters) input:not([type=checkbox],[type=radio],[aria-invalid=true]) {
-    transition: box-shadow .22s, background-color .22s;
-    &:focus { background-color: white; box-shadow: inset 0 -3px #3767ad }
+  .rail input:not([type=checkbox],[type=radio]) {
+    transition: border-color .2s, background-color .2s;
   }
   .booking-page input[type=checkbox]:checked { animation: check-mark .31s ease-out }
   @keyframes check-mark { 38% { transform: scale(1.24) rotate(-8deg) } }

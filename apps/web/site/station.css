@@ -282,15 +282,7 @@
   }
 }
 .rail-actions label { margin: .5rem 0 1rem }
-.rail-actions input {
-  margin-top: .5rem;
-  min-height: 48px;
-  border: 1px solid #607895;
-  border-radius: 2px;
-  background: var(--ivory);
-  color: var(--night);
-  font-size: 1rem;
-}
+.rail .rail-actions input { margin-top: .5rem }
 @container (max-width: 21rem) {
   .rail-actions { font-size: clamp(.875rem, 4.8cqi, 1rem); gap: .25rem 4cqi; padding-block: .75rem }
   .rail-actions form button { padding-inline: 3cqi }
@@ -363,7 +355,7 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
   text-underline-offset: .25em;
 }
 .theme-filters > button:hover { color: var(--night); text-decoration-thickness: 2px }
-.theme-filters input::placeholder { color: #53637d }
+.theme-filters input[type=search] { font: 500 1rem/1.4 'DM Sans', sans-serif }
 .discover details[open] > p { text-wrap: pretty; margin-block: .65rem }
 .discover details[open] > strong { display: block; margin-top: 1.25rem }
 .discover details[open] > button { background: var(--seal); border: 0; border-radius: 4px; min-height: 48px; padding-inline: 1.25rem }
@@ -475,16 +467,7 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
-  width: 100%;
-  min-height: 48px;
   text-align: start;
-  margin: .3rem 0 0;
-  padding: .5rem .7rem;
-  background: #f7fbff;
-  color: #132d59;
-  border: 1px solid #607895;
-  border-radius: 2px;
-  font: 500 1rem/1.35 'DM Sans', sans-serif;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -703,7 +686,6 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
   outline: 3px solid #3767ad;
   outline-offset: 2px;
 }
-.pass-fields #pass-name { color: var(--night); background: #f7fbff; border-radius: 2px; min-height: 48px }
 @media (max-width: 68rem) {
   .pass-badge bdi { display: none }
 }
@@ -753,8 +735,6 @@ main:has(.discover):focus-visible { outline-color: var(--night); outline-offset:
 .pass-fields .pass-link { min-height: 42px }
 .pass-fields .pass-label { gap: .1rem; font-size: .95rem }
 .pass-fields .row { display: flex; align-items: center; gap: 1.2rem }
-.pass-fields #pass-name { width: 100%; padding: .5rem .75rem }
-.pass-fields #pass-name:read-only { border: 1px dashed var(--rule) }
 .stitch { border-block: 1px dashed var(--rule); padding-block: .4rem }
 .pass-dialog .pass-fields .stitch fieldset { display: flow-root; padding: .16rem 0; min-width: 0 }
 .stitch legend { float: left; width: 24%; line-height: 44px }
