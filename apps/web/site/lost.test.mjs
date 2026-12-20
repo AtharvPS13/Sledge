@@ -235,6 +235,73 @@ async function hosted(page, files, settings) {
   await text(page, 'A little more sky')
 }
 
+// Use the real control surface and substitute only the phone sensors.
+async function tiltControls(page) {
+  await page.evaluate(() => {
+    const active = new Set()
+    const add = window.addEventListener, remove = window.removeEventListener
+    window.addEventListener = function (name, listener, options) {
+      if (name === 'deviceorientation') active.add(listener)
+      return add.call(this, name, listener, options)
+    }
+    window.removeEventListener = function (name, listener, options) {
+      if (name === 'deviceorientation') active.delete(listener)
+      return remove.call(this, name, listener, options)
+    }
+    window.sensorCount = () => active.size
+    window.requests = 0
+    window.DeviceOrientationEvent.requestPermission = async () => {
+      window.requests++
+      return window.answer
+    }
+    window.answer = 'denied'
+    window.lean = gamma => window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { beta: 7, gamma }))
+  })
+  const tap = name => button(page, name).tap()
+  const listeners = () => page.evaluate(() => sensorCount())
+  await tap('Race the Alpine Express')
+  assert.equal(await page.evaluate(() => window.requests), 0)
+  assert.equal(await button(page, 'Buttons').getAttribute('aria-pressed'), 'true')
+  await tap('Tilt')
+  await text(page, 'Motion access off. Buttons are ready.')
+  assert.equal(await listeners(), 0)
+  await page.evaluate(() => { window.answer = 'granted' })
+  await tap('Tilt')
+  assert.equal(await button(page, 'Tilt').getAttribute('aria-pressed'), 'true')
+  await tap('Start race')
+  assert.equal(await listeners(), 1)
+  await page.evaluate(() => { lean(5); lean(19) })
+  await page.waitForFunction(() => +document.querySelector('.drive circle')?.getAttribute('cx') > 60)
+  await tap('Recenter')
+  await page.evaluate(() => { lean(19); lean(18) })
+  await page.waitForFunction(() => document.querySelector('.drive circle')?.getAttribute('cx') === '42')
+  await page.evaluate(() => lean(2))
+  await page.waitForFunction(() => +document.querySelector('.drive circle')?.getAttribute('cx') < 20)
+  await tap('Pause')
+  assert.equal(await listeners(), 0)
+  await tap('Buttons')
+  await tap('Resume')
+  await button(page, 'Right').waitFor()
+  assert.equal(await listeners(), 0)
+  await tap('Pause')
+  await page.evaluate(() => { delete window.DeviceOrientationEvent.requestPermission })
+  await tap('Tilt')
+  await tap('Resume')
+  assert.equal(await listeners(), 1)
+  // A phone may expose the API but never supply valid data.
+  await page.evaluate(() => lean(null))
+  await button(page, 'Left').waitFor()
+  assert.equal(await listeners(), 0)
+  await tap('Pause')
+  await tap('Tilt')
+  await tap('Restart')
+  assert.equal(await listeners(), 1)
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  assert.equal(await listeners(), 0)
+  await tap('Exit')
+  assert.equal(await listeners(), 0)
+}
+
 export async function testRecoveryPages(browser, local, files, settings) {
   await routes(local)
   for (const touch of [false, true]) {
@@ -261,6 +328,7 @@ export async function testRecoveryPages(browser, local, files, settings) {
   const phone = await browser.newPage({ hasTouch: true, viewport: {width: 390, height: 844} })
   const cdp = await phone.context().newCDPSession(phone)
   await phone.goto(local + unknown)
+  await tiltControls(phone)
   await button(phone, 'Race the Alpine Express').tap()
   await button(phone, 'Start race').tap()
   const touches = []
@@ -293,7 +361,7 @@ export async function testRecoveryPages(browser, local, files, settings) {
     for (let i = 0; i < 460 && !document.querySelector('.ticket'); i++) {
       const d = parseInt(document.querySelector('.metres').innerText)
       cues.add(document.querySelector('.cue').textContent)
-      if ([49,93,153,226,273,326,346,392].some(n => previous < n && d >= n)) click('jump')
+      if ([49,93,113,153,209,226,273,293,326,346,392].some(n => previous < n && d >= n)) click('jump')
       previous = d
       advance()
     }

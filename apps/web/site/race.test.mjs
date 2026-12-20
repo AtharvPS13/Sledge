@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { race, advance, engine } from './lost.mjs'
+import { race, advance, engine, inclination } from './lost.mjs'
 
 function drive(seed, rider, roof) {
   const g = race(seed, rider)
@@ -97,4 +97,101 @@ test('bank caps at two, boosting spends no stars and offers no immunity', () => 
   assert.ok(g.boost > 2 && g.speed > 8)
   while (g.d < 12) advance(g, {}, 0.02)
   assert.equal(g.lives, 2)
+})
+
+test('four ramp jumps, five spins and Mira’s letter are possible on the same ticket', () => {
+  for (const rider of [0, 1, 2]) {
+    for (const roof of [true, false]) {
+      const g = race(24, rider)
+      let previous = 0
+      while (!g.done) {
+        const { d, x, vx } = g
+        const line =
+          d < 38
+            ? -1
+            : d < 96
+              ? 1.8
+              : d < 159
+                ? -1.8
+                : d < 246
+                  ? roof
+                    ? 3.2
+                    : -1.3
+                  : d < 269
+                    ? 0
+                    : d < 315
+                      ? 1
+                      : d < 375
+                        ? -1.6
+                        : -0.7
+        const turn = Math.abs(line - x) < 0.12 ? 0 : Math.sign(line - x - vx * (d > 110 && d < 148 ? 0.42 : 0.09))
+        const reached = (z) => previous < z && d >= z
+        const jump =
+          [21, 72, 129, 219, 366].some(reached) ||
+          (roof && (reached(178) || reached(181) || reached(246))) ||
+          g.obstacles.some((o) => reached(o.d - 3.1) && !g.riding)
+        previous = d
+        advance(g, { turn, jump, boost: roof && reached(169) }, 1 / 60)
+      }
+      assert.equal(g.d, 404)
+      assert.equal(g.lives, 3)
+      assert.equal(g.bells, 4)
+      assert.equal(g.spins, roof ? 5 : 4)
+      assert.equal(g.chain, 4)
+      assert.equal(g.letter, true)
+      assert.equal(g.route, roof ? 'Express' : 'Arches')
+      assert.equal(g.style, roof ? 4950 : 4500)
+      assert.equal(g.score, 18)
+      assert.ok(g.t < 51)
+    }
+  }
+})
+
+test('a straight idle run cannot beat the train, ice breaks can be jumped or shielded', () => {
+  for (let seed = 1; seed <= 50; seed++) {
+    const g = race(seed)
+    while (!g.done) advance(g, {}, 0.1)
+    assert.equal(g.lives, 0)
+  }
+  for (const jump of [false, true]) {
+    const g = race(1)
+    Object.assign(g, { d: 113, speed: 8, shield: true, chain: 2 })
+    advance(g, { jump }, 0.14)
+    advance(g, {}, 0.14)
+    advance(g, {}, 0.14)
+    assert.equal(g.shield, jump)
+    assert.equal(g.lives, 3)
+    assert.equal(g.chain, jump ? 2 : 0)
+  }
+})
+
+test('a spin scores once on landing, with one bell and no extra boost charges', () => {
+  const g = race(24)
+  Object.assign(g, { d: 18.9, x: -1, speed: 8 })
+  advance(g, {}, 0.05)
+  for (let i = 0; i < 5; i++) advance(g, { jump: true }, 0.13)
+  assert.equal(g.bells, 1)
+  assert.equal(g.spins, 0)
+  assert.equal(g.style, 250)
+  for (let i = 0; i < 6; i++) advance(g, {}, 0.13)
+  assert.equal(g.spins, 1)
+  assert.equal(g.style, 400)
+  assert.equal(g.bank, 0)
+  assert.ok(g.surge > 0)
+  assert.equal(race(24).style, 0)
+})
+
+test('steering projects gravity in all four screen rotations and rejects missing axes', () => {
+  for (const [beta, gamma, angle] of [
+    [0, 15, 0],
+    [15, 0, 90],
+    [0, -15, 180],
+    [-15, 0, 270],
+    [-15, 0, -90],
+  ]) {
+    assert.ok(inclination(beta, gamma, angle) > 0.25)
+    assert.ok(inclination(-beta, -gamma, angle) < -0.25)
+  }
+  assert.equal(inclination(null, 15, 0), undefined)
+  assert.equal(inclination(15, NaN, 0), undefined)
 })

@@ -262,3 +262,122 @@ dialog.alpine { container-type: size }
   .alpine .drive > div { flex-direction: column }
   .alpine .drive { flex-wrap: nowrap }
 }
+
+/* An enamel departure sign, the same punched ticket and two thumb controls. */
+.alpine .title {
+  top: 8%;
+  color: #fff9e9;
+  text-shadow: 0 2px 0 #172e54;
+  background: #112c55;
+  box-shadow: 0 4px 0 #0d2349, inset 0 0 0 3px #112c55, inset 0 0 0 4px #ffda94;
+  border-radius: 50% 50% .65rem .65rem / 19% 19% .65rem .65rem;
+  padding: 1.05rem 2rem .9rem;
+  transform: rotate(-1.25deg);
+}
+.alpine .title p { color: var(--brass); font-size: .73rem; letter-spacing: .18em; text-transform: uppercase }
+.alpine .title p::before, .alpine .title p::after { content:"◆"; margin: 0 .8rem; font-size: .68rem }
+.alpine .title div { font-weight: 650; font-size: clamp(.83rem,1.5vw,1rem) }
+.alpine .title h2 { font-style: italic; margin: .05em 0 .14em }
+.alpine .boarding { padding-top: .45rem; width: min(100%,25rem) }
+.alpine .boarding:before { height: 36%; background: linear-gradient(transparent,#e7f5ff 40%,#f6f9ff) }
+.alpine .boarding .go { width: 100%; border-radius: .62rem; margin-top: .62rem }
+.alpine .boarding p { margin: .36rem 0 .63rem; font-weight: 600 }
+.alpine .steering {
+  display: flex;
+  margin: auto;
+  gap: .2rem;
+  border: 1px solid #3d6089;
+  background: #c8e0f5;
+  border-radius: .66rem;
+  padding: .15rem;
+  max-width: 24rem;
+}
+.alpine .steering button {
+  margin: 0;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .46rem;
+  padding: .32rem;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  border-radius: .5rem;
+  font-size: .95rem;
+}
+.alpine .steering [aria-pressed=true] { color: #fff; background: var(--ink) }
+.alpine .steering span { font-size: 1.35rem }
+.alpine .steering svg, .alpine .chimes svg { width: 1.45rem; height: 1.45rem }
+.alpine .sensor { font-size: .86rem; font-weight: 650 }
+.alpine .sensor:not(:empty), .alpine .paper .steering { margin-bottom: .5rem }
+.alpine .sensor:not(:empty) { margin-top: .36rem }
+.alpine .chimes {
+  position: absolute;
+  top: 3.8rem;
+  left: max(.9rem,env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+  padding: .19rem .55rem;
+  background: #142e55;
+  border-radius: .3rem;
+  font-size: .85rem;
+  font-weight: 800;
+  color: var(--brass);
+  fill: currentColor;
+}
+.alpine .chimes svg { width: 1.08rem }
+.alpine .drive button {
+  padding: .45rem;
+  border-radius: 24%;
+  box-shadow: 0 .25rem 0 #071c39,inset 0 0 0 2px #fffae54a;
+  min-height: clamp(60px,9cqw,81px);
+  font-size: .93rem;
+}
+.alpine .drive button:active { transform: translateY(3px); box-shadow: inset 0 0 0 2px var(--brass) }
+.alpine .drive .go { background: #b8223d; box-shadow: 0 .25rem 0 #711930,inset 0 0 0 2px #ffe4a879 }
+.alpine .drive [data-do=centre] { border-radius: .78rem; font-size: .85rem; width: clamp(90px,27cqw,130px) }
+.alpine .drive [data-do=centre] svg { display: block; fill: var(--brass); margin-bottom: .28rem }
+.alpine .drive .lit { background: var(--brass); color: var(--ink); outline-color: var(--ink) }
+.alpine .lit .signal { color: var(--wax) }
+.alpine .reward { margin-top: .68rem; font-weight: bold; font-size: .94rem }
+.alpine .ticket p { margin-block: .6rem }
+@container (max-width: 650px) {
+  .alpine .title { top: max(68px,10%); padding: .8rem 1.3rem .66rem }
+  .alpine .cue { top: max(100px,13%); font-size: .91rem }
+  .alpine .boarding small { display:none }
+}
+@container (max-height: 685px) {
+  .alpine .title { padding: .64rem 1rem .5rem }
+  .alpine .boarding { padding-block: 0 }
+  .alpine .boarding .go { margin-top: .24rem; padding: .4rem; font-size: 1rem }
+  .alpine .boarding p { margin: .12rem 0 .35rem; font-size: .84rem }
+  .alpine .sensor:not(:empty) { margin: .22rem 0; font-size: .79rem }
+  .alpine .boarding:before { height: 43% }
+}
+@container (max-height: 540px) and (min-width: 520px) {
+  .alpine .title { top: .6rem; padding: .72rem 1rem .52rem }
+  .alpine .title div { font-size: .78rem }
+  .alpine .boarding { align-self: flex-start; width: min(36%,21rem); background: #e5f5ffed; padding: .54rem; border-radius: .72rem }
+  .alpine .boarding:before { display: none }
+  .alpine .boarding .steering button { font-size: .83rem; gap: .15rem }
+  .alpine .choice { gap: 2px }
+  .alpine .choice strong { min-width: 0; font-size: 1rem }
+  .alpine .cue { max-width: 53%; font-size: .83rem; top: 3.95rem }
+}
+@container (max-width: 300px) {
+  .alpine .chimes { top: 6.5rem }
+  .alpine .cue { top: 8.65rem }
+  .alpine .steering :is(svg,span) { display:none }
+  .alpine .steering button { font-size: .79rem }
+  .alpine .drive [data-do=centre] { width: 72px; font-size: .68rem }
+}
+.alpine .reward strong { display: block; color: var(--wax); font-weight: 800; margin-bottom: .2rem }
+@container (max-width: 289px) {
+  .alpine .drive { flex-wrap: nowrap }
+  .alpine .drive > div { flex-direction: column }
+  .alpine .drive button { min-height: 44px; max-width: 66px; padding: .12rem; font-size: .72rem }
+  .alpine .cue { font-size: .75rem }
+  .alpine .chimes { font-size: .74rem; left: .25rem }
+}

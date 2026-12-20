@@ -27,6 +27,19 @@ const roof = (d) => deck(d) + 3.1
 const lip = (d, x) => (x > 1.35 && d <= 182 ? clamp((d - 169) / 13) * 1.85 : 0)
 const ice = (d) => d > 111 && d < 148
 const split = (d) => d > 182 && d < 270
+// The brass bells hang above the star line. A blue kicker sends you up
+// automatically, leaving both thumbs free to steer or time a spin.
+const bells = [
+  { d: 24, x: -1.45 },
+  { d: 75, x: 1.9 },
+  { d: 132, x: -2 },
+  { d: 369, x: -1.8 },
+]
+const cracks = [
+  { d: 116, x: 1.4, width: 2.45 },
+  { d: 212, x: 1.6, width: 2.15 },
+  { d: 296, x: -1.45, width: 2.1 },
+]
 const onCar = (d, x, t) => {
   const offset = engine(t) - d
   return offset > 5 && offset < 48 && abs(x - rail(d)) < 1.57
@@ -64,6 +77,14 @@ export function race(seed, rider = 0) {
     guard: 0,
     surge: 0,
     carve: 0,
+    bells: 0,
+    letter: false,
+    spins: 0,
+    rotation: 0,
+    spin: 0,
+    chain: 0,
+    style: 0,
+    flight: false,
     shield: false,
     grounded: true,
     riding: false,
@@ -80,6 +101,7 @@ function notify(g, note, seconds = 0.9) {
 }
 function damage(g) {
   if (g.guard > 0) return
+  g.chain = 0
   if (g.shield) {
     g.shield = false
     notify(g, 'Seal broken')
@@ -104,7 +126,12 @@ function step(g, input) {
   const turn = input.turn || 0
   g.t += dt
   for (const key of ['boost', 'buffer', 'grace', 'guard', 'surge']) g[key] = max(0, g[key] - dt)
-  if (input.jump) g.buffer = 0.17
+  if (input.jump) {
+    if (g.flight && !g.spin && g.vy > -3) {
+      g.spin = 0.001
+      g.direction = g.vx < 0 ? -1 : 1
+    } else g.buffer = 0.17
+  }
   if (input.boost && g.bank && !g.boost) {
     g.bank--
     g.boost = [2.35, 1.8, 2][rider]
@@ -116,6 +143,7 @@ function step(g, input) {
     g.vy = (ramp ? 12.6 : 7.35) + (rider === 2 ? 1.7 : 0)
     g.buffer = g.grace = 0
     g.grounded = false
+    g.flight = ramp
     if (g.riding) g.route = 'Express'
     g.riding = false
   }
@@ -131,6 +159,16 @@ function step(g, input) {
   g.speed += (target - g.speed) * dt * (grounded ? 2.4 : 0.38)
   g.d = min(404, d + g.speed * dt)
   g.x = clamp(x + g.vx * dt, -5, 5)
+  const crossing = (z) => (z - d) / (g.d - d)
+  for (const bell of bells) {
+    const launch = bell.d - 5
+    if (d < launch && launch <= g.d && g.grounded && abs(mix(x, g.x, crossing(launch)) - bell.x) < 1.36) {
+      g.flight = true
+      g.grounded = false
+      g.vy = rider === 2 ? 13.5 : 12.2
+    }
+  }
+  if (g.spin) g.spin = min(1, g.spin + dt * 2.8)
   const height = roof(g.d)
   const over = onCar(g.d, g.x, g.t) && split(g.d)
   if (g.riding && (!over || g.d >= 262)) {
@@ -158,6 +196,18 @@ function step(g, input) {
     }
   }
   if (g.grounded) {
+    if (g.flight) {
+      if (g.spin === 1) {
+        g.spins++
+        g.style += 150 * max(1, g.chain)
+        g.surge = 1.45
+        g.spark = g.t + 0.36
+        notify(g, g.riding ? 'Roof spin!  ·  360°' : '360°  ·  Landing boost')
+      }
+      if (g.spin) g.rotation += g.direction
+      g.spin = 0
+      g.flight = false
+    }
     g.y = g.riding ? height : lip(g.d, g.x)
     g.vy = 0
   }
@@ -168,7 +218,40 @@ function step(g, input) {
   }
 
   // Sweep the travel segment through each gate at its exact course coordinate.
-  const crossing = (z) => (z - d) / (g.d - d)
+  for (const bell of bells)
+    if (d < bell.d && bell.d <= g.d) {
+      const f = crossing(bell.d)
+      if (abs(mix(x, g.x, f) - bell.x) < 1.46 && mix(y, g.y, f) > 1.9) {
+        g.bells++
+        g.style += 250 * ++g.chain
+        g.spark = g.t + 0.4
+        notify(g, g.bells === 4 ? 'All four bells!' : 'Bell ' + g.bells + '  ·  ×' + g.chain)
+      } else g.chain = 0
+    }
+  // The letter flies across both routes. Jump from the matching surface,
+  // including the carriage below you, to snatch it at the same course mark.
+  if (d < 222 && g.d >= 222) {
+    const f = crossing(222)
+    const at = mix(x, g.x, f),
+      above = mix(y, g.y, f)
+    const high = above > roof(222)
+    if (abs(at - (high ? rail(222) : -1.45)) < 1.5 && above - (high ? roof(222) : 0) > 0.58) {
+      g.letter = true
+      g.style += 500
+      g.spark = g.t + 0.55
+      notify(g, 'Mira’s letter  ·  +500', 1.3)
+    }
+  }
+  for (const gap of cracks)
+    if (d < gap.d && gap.d <= g.d) {
+      const f = crossing(gap.d)
+      if (abs(mix(x, g.x, f) - gap.x) < gap.width && mix(y, g.y, f) < 0.35) {
+        damage(g)
+        // Bounce out of the broken ice. A shield still prevents the hit.
+        g.grounded = false
+        g.vy = 5
+      }
+    }
   for (const star of g.stars)
     if (!star.caught && d < star.d && star.d <= g.d) {
       const at = mix(x, g.x, crossing(star.d))
@@ -224,6 +307,7 @@ uniform vec4 cam, pose, angles, light, curve;
 uniform vec3 fog;
 uniform float aspect, lens, layer, clock;
 uniform vec4 windowView;
+uniform vec3 chase;
 varying vec4 tint;
 void main() {
   float night = light.x, sunset = light.y;
@@ -232,20 +316,21 @@ void main() {
     vec2 xy = p.xy;
     if (ink.w < 0.) {
       float h = clamp((xy.y-.28)*1.45,0.,1.);
-      color = mix(fog, mix(vec3(.19,.65,.84),vec3(.47,.31,.65),sunset), h);
-      color = mix(color, mix(fog, vec3(.025,.043,.19),h),night);
+      color = mix(fog, mix(vec3(.026,.38,.73),vec3(.39,.14,.46),sunset), h);
+      color = mix(color, mix(fog, vec3(.016,.031,.16),h),night);
     } else {
       xy.x += curve.w * p.z;
       if (ink.w >= 4. && p.z > 0.) {
-        xy.y += sin(xy.x * 9. + clock*.48) * .045;
-        color *= .94+.3*sin(xy.x*62.+clock*.73);
+        xy.y += sin(xy.x * 9. + clock*.48) * .057;
+        color *= .94+.28*sin(xy.x*62.+clock*.73);
       }
       if (ink.w == 2.) { color = mix(color,vec3(1.,.65,.39),sunset); }
+      else if (ink.w == 1.) color *= mix(vec3(1.),vec3(1.,.62,.64),sunset);
       else if (ink.w == 3.) color = mix(color,vec3(.77,.86,1.),night);
-      else color *= mix(vec3(1.),vec3(.53,.57,.84),night);
+      else if (ink.w<4.) color *= mix(vec3(1.),vec3(.37,.45,.79),night);
     }
-    gl_Position=vec4(xy.x/aspect,xy.y,0.999,1.);
-    tint=vec4(color, ink.w>3. ? (ink.w-4.)*night : 1.);
+    gl_Position=vec4(xy.x/aspect,xy.y-xy.x*chase.y-chase.x*.55,0.999,1.);
+    tint=vec4(color, ink.w>3. ? (ink.w-4.)*night : ink.w==1. ? .14 : 1.);
     return;
   }
   vec3 v = p * pose.w;
@@ -255,8 +340,8 @@ void main() {
   v += pose.xyz;
   float d=v.z, z=d-cam.z;
   float bend=5.2*sin(d*.049)+2.6*sin(d*.095);
-  float bank=.055*sin(.094*d);
-  float hill=1.6*sin(d*.069)+.62*sin(d*.135);
+  float bank=.083*sin(.094*d);
+  float hill=3.7*sin(d*.069)+1.16*sin(d*.135);
   float x=v.x-cam.x+bend-curve.x-curve.y*z;
   float y=v.y+hill-curve.z+bank*v.x-cam.y;
   float depth=z+cam.w;
@@ -265,11 +350,15 @@ void main() {
     depth=dot(ray,windowView.zw*vec2(-1.,1.));
     x=dot(ray,windowView.wz);
   }
-  gl_Position=vec4(x*lens/aspect,y*lens+depth*.255,depth*1.006-.40,depth);
+  y-=chase.x*z+chase.y*x;
+  gl_Position=vec4(x*lens/aspect,y*lens+depth*chase.z,depth*1.006-.40,depth);
   float glow=clamp(ink.w,0.,1.);
   color *= mix(vec3(1.),vec3(1.,.80,.73),sunset*(1.-glow));
-  color *= mix(vec3(1.),vec3(.41,.53,.87),night*(1.-glow));
+  color *= mix(vec3(1.),vec3(.37,.51,.87),night*(1.-glow));
   if(ink.w<0.) {
+    float glint=sin(d*1.4+v.x*2.1);
+    color+=vec3(.045,.03,.0)*glint;
+    if(d>111. && d<148.) color+=vec3(.06,.13,.15)*max(0.,sin(v.x*.83+clock*.9+d*.6));
     float band=abs(fract((light.z-d)/1.55)-.5);
     float lit=smoothstep(.13,.36,band)*smoothstep(-3.,2.,v.x)
       *step(d,light.z-5.)*step(light.z-48.,d);
@@ -315,6 +404,7 @@ function renderer(canvas) {
   for (const name of [
     'clock',
     'windowView',
+    'chase',
     'cam',
     'pose',
     'angles',
@@ -396,7 +486,12 @@ function renderer(canvas) {
 
   const roll = random(24)
   // Sky, lights and cut-paper ridges, all drawn before the depth pass.
-  quad([-5, -1, 0], [5, -1, 0], [5, 1, 0], [-5, 1, 0], 0, 1, -1)
+  for (const [a, b] of [
+    [-2, 0.28],
+    [0.28, 0.98],
+    [0.98, 1.52],
+  ])
+    quad([-5, a, 0], [5, a, 0], [5, b, 0], [-5, b, 0], 0, 1, -1)
   for (let i = 0; i < 120; i++) {
     const x = roll() * 5 - 2.5,
       y = 0.32 + roll() * 0.68,
@@ -406,8 +501,8 @@ function renderer(canvas) {
   for (let i = 0; i < 70; i++) {
     const a = i * 0.05 - 1.75,
       b = a + 0.05
-    const ribbon = (x) => 0.56 + 0.09 * sin(x * 5) + 0.1 * cos(x * 3)
-    const top = (x) => [x, ribbon(x) + 0.21 + 0.05 * sin(x * 25), 0.18]
+    const ribbon = (x) => 0.59 + 0.09 * sin(x * 5) + 0.075 * cos(x * 3)
+    const top = (x) => [x, ribbon(x) + 0.29 + 0.07 * sin(x * 25), 0.18]
     const base = (x) => [x, ribbon(x), 0.18]
     for (const [x, high] of [
       [a, 0],
@@ -417,13 +512,14 @@ function renderer(canvas) {
       [b, 1],
       [a, 1],
     ])
-      point(high ? top(x) : base(x), high ? 0x71a5fd : 0x65cfff, 1, high ? 4 : 4.82)
+      point(high ? top(x) : base(x), high ? 0x915eff : 0x44ffd6, 1, high ? 4.08 : 4.91)
   }
   const sun = [-0.19, 0.62, 0.11]
-  for (let i = 0; i < 40; i++) {
-    const edge = (a) => [sun[0] + 0.112 * cos((a * PI) / 20), sun[1] + 0.112 * sin((a * PI) / 20), 0.11]
-    tri(sun, edge(i), edge(i + 1), 0xffeda5, 1, 2)
-  }
+  for (const r of [0.252, 0.199, 0.162, 0.131, 0.109])
+    for (let i = 0; i < 40; i++) {
+      const edge = (a) => [sun[0] + r * cos((a * PI) / 20), sun[1] + r * sin((a * PI) / 20), 0.11]
+      tri(sun, edge(i), edge(i + 1), 0xffeda5, 1, r > 0.11 ? 1 : 2)
+    }
   for (let i = 0; i < 18; i++) {
     const x = roll() * 5 - 2.5,
       y = 0.41 + roll() * 0.37,
@@ -432,14 +528,17 @@ function renderer(canvas) {
   }
   for (let i = -10; i <= 10; i++) {
     const x = i * 0.315 + 0.11 * roll(),
-      y = 0.41 + 0.26 * roll(),
+      y = 0.35 + 0.23 * roll() + 0.062 * cos(i * 1.8),
       z = 0.3
     const summit = [x, y, z],
       a = [x - 0.46, 0.1, z],
       b = [x + 0.42, 0.1, z],
       c = [x - 0.08, 0.11, z]
-    tri(a, summit, c, 0x6595b5)
-    tri(b, summit, c, 0x93bcd1)
+    tri(a, summit, c, 0x4d789e)
+    tri(b, summit, c, 0x88b9d0)
+    tri([x - 0.28, 0.1, z], summit, [x - 0.16, 0.1, z], 0x3f668d)
+    tri([x + 0.12, 0.1, z], summit, [x + 0.19, 0.1, z], 0xa3ccdc)
+    tri([x - 0.04, 0.1, z], summit, [x + 0.065, 0.1, z], 0xfff5d9)
     const l = [x - 0.21, mix(y, 0.1, 0.21 / 0.46), z],
       r = [x + 0.21, mix(y, 0.1, 0.5), z]
     tri(l, summit, [x - 0.035, y - 0.14, z], 0xc6e2ed)
@@ -452,6 +551,13 @@ function renderer(canvas) {
       h = 0.27 + roll() * 0.095
     tri([x - 0.32, -0.25, 0.56], [x, h, 0.56], [x + 0.4, -0.25, 0.56], 0x5686a0, 0.76 + 0.25 * roll())
   }
+  // Cut a jagged fir line into the nearer paper ridge.
+  for (let i = 0; i < 230; i++) {
+    const x = i * 0.021 - 2.4,
+      y = 0.237 + 0.055 * sin(x * 9) + 0.042 * cos(x * 5)
+    const h = 0.04 + 0.085 * sin(17 * i) ** 2
+    tri([x - 0.042, 0.08, 0.8], [x, y + h, 0.8], [x + 0.042, 0.08, 0.8], i % 3 ? 0x365f82 : 0x407299)
+  }
   const sky = upload()
   const white = 0xfff7e6,
     snow = 0xe1f4ff,
@@ -460,6 +566,11 @@ function renderer(canvas) {
     gold = 0xffbb47,
     wood = 0x824038
   function tree(x, z, h, y = 0) {
+    const r = h * 0.27
+    for (let j = 0; j < 7; j++) {
+      const edge = (a) => [x + r * cos((a * 2 * PI) / 7), y + 0.045, z + r * sin((a * 2 * PI) / 7)]
+      tri([x - r, y + 0.034, z + 0.3], edge(j), edge(j + 1), 0x94bdd7)
+    }
     box(x, y - 0.3, z, 0.32, h * 0.44, 0.32, wood)
     for (let i = 0; i < 3; i++) {
       const r = h * (0.24 - i * 0.045),
@@ -523,12 +634,105 @@ function renderer(canvas) {
     arch(-2.8, z, 3.45, 5)
     return [z, upload()]
   })
+  const flags = [12, 60, 348, 384].map((z) => {
+    bunting(z)
+    return [z, upload()]
+  })
+  // Suspension cables and lanterns trace the edge of the ravine.
+  function ravine(d, s) {
+    const x = 5.08 * s
+    const cable = (z) => [x, 4.4 - 3.5 * sin((PI * ((z - 264) % 24)) / 24), z]
+    const a = cable(d),
+      b = cable(d + 2)
+    quad(a, b, [x, b[1] + 0.13, d + 2], [x, a[1] + 0.13, d], wood)
+    box(x, -0.6, d, 0.09, a[1] + 0.62, 0.09, wood)
+    box(x, a[1] - 0.17, d, 0.23, 0.27, 0.23, gold, 1)
+    if (!(d % 24)) {
+      box(x, -13, d, 0.42, 18, 0.52, red)
+      cone(x, 5, d, 0.48, 0.58, snow)
+    }
+    quad([x, 0, d], [x, 0, d + 2], [x, -1, d + 2], [x, -1, d], wood)
+  }
+  function glacier(x, z, h) {
+    const tip = [x * 0.84, h, z]
+    for (let j = 0; j < 5; j++) {
+      const facet = (i, k) => {
+        const angle = i * PI * 0.4
+        return [mix(x + cos(angle) * 2.6, tip[0], k), mix(-2, h, k), z + 3.5 * sin(angle) * (1 - k)]
+      }
+      const a = facet(j, 0.67),
+        b = facet(j + 1, 0.67)
+      quad(facet(j, 0), facet(j + 1, 0), b, a, [0x4f8dd7, 0x195a95, 0x359dce, 0x88f4ff, 0x4ab6eb][j], 1, 0.36)
+      tri(a, b, tip, j % 2 ? 0xbcf7ff : 0xf9fdff, 1, 0.42)
+    }
+  }
+  function brokenIce(gap) {
+    const l = gap.x - gap.width,
+      r = gap.x + gap.width,
+      d = gap.d
+    floorPatch(gap.x, d, gap.width, 2, -0.16, 0x133560)
+    for (let i = 0; i < 9; i++) {
+      const a = mix(l, r, i / 9),
+        b = mix(l, r, (i + 1) / 9)
+      for (const s of [-1, 1]) {
+        const z = d + s * 2
+        tri(
+          [a, 0.025, z],
+          [b, 0.025, z],
+          [(a + b) / 2, 0, z - s * (0.35 + 0.53 * sin(i * 2) ** 2)],
+          i % 2 ? 0x89ebff : white,
+          1,
+          0.6,
+        )
+      }
+    }
+    for (const x of [l, r]) {
+      box(x, 0, d - 1.8, 0.12, 1.26, 0.12, red, 0.65)
+      box(x, 0.81, d - 1.8, 0.14, 0.25, 0.14, white, 1)
+    }
+    for (let i = 0; i < 7; i++)
+      box(mix(l, r, (i + 0.5) / 7), 0.05, d - 2.3, (gap.width * 2) / 7, 0.08, 0.4, i % 2 ? white : red, 1)
+  }
+  function bunting(z) {
+    const sag = (i) => [-5.5 + i * 0.55, 7.2 - 1.46 * sin((i * PI) / 20), z]
+    for (let i = 0; i < 20; i++) {
+      const a = sag(i),
+        b = sag(i + 1)
+      tri(a, b, [a[0] + 0.27, a[1] - 0.61, z], [red, white, gold, 0x269e96][i % 4], 1, 0.76)
+      box(a[0], a[1], z, 0.13, 0.16, 0.15, 0xfff4ad, 1)
+    }
+    for (const x of [-5.5, 5.5]) box(x, 0, z, 0.22, 7.5, 0.23, wood)
+  }
+  function belfry(x, z) {
+    box(x, -1, z, 4.3, 12, 4, wood)
+    for (const y of [1, 4, 7, 10.5]) {
+      box(x, y, z, 4.65, 0.25, 4.34, red)
+      box(x, y + 0.21, z, 4.74, 0.14, 4.46, snow)
+      if (y < 7) for (const u of [-1, 0, 1]) box(x + u, y + 0.91, z - 2, 0.51, 1.44, 0.14, gold, 1)
+    }
+    disc(x, 8.94, z - 2.08, 1.55, pine, 16)
+    disc(x, 8.94, z - 2.1, 1.34, 0xffdf93, 16, 1)
+    for (let j = 0; j < 12; j++) {
+      const a = (j * PI) / 6
+      box(x + 1.15 * sin(a), 8.86 + 1.15 * cos(a), z - 2.14, 0.14, 0.15, 0.06, wood)
+    }
+    box(x, 8.87, z - 2.17, 0.18, 1, 0.08, pine)
+    box(x - 0.4, 8.85, z - 2.17, 0.8, 0.16, 0.08, pine)
+    cone(x, 11, z, 3.74, 5.5, 0x245790, 4, 0.26)
+    cone(x, 12, z, 3.26, 4.7, snow, 4, 0.1)
+    cone(x, 16.5, z, 0.52, 1.14, gold, 6, 0.05, 1)
+  }
   const chunks = []
   for (let start = -12; start < 500; start += 12) {
     for (let d = start; d < start + 12; d += 2) {
-      const surface = ice(d) ? 0x8de3f5 : d % 4 ? 0xd4edfb : 0xd9f0fc
+      const surface = ice(d) ? 0x52c8e5 : d % 4 ? 0xd4edfb : 0xd9f0fc
+      const bridge = d >= 288 && d < 336
       for (const s of [-1, 1]) {
-        floorPatch(s * 16, d + 1, 12, 1, 0, 0xb9daee, -1)
+        if (bridge) {
+          ravine(d, s)
+          floorPatch(s * 4.6, d + 1, 0.6, 1, 0, snow)
+          floorPatch(s * 14, d + 1, 14, 1, -12, 0x357aa7)
+        } else floorPatch(s * 16, d + 1, 12, 1, 0, 0xb9daee, -1)
         floorPatch(s * 4.34, d + 1, 0.33, 1, 0.014, white, -1)
         const x = s * (4.67 + roll() * 0.77)
         tri([s * 4.3, 0.04, d], [x, 0.04, d + 1.4], [s * 4.4, 0.04, d + 2], snow)
@@ -537,9 +741,17 @@ function renderer(canvas) {
           box(s * 5.25, 0.59, d, 0.16, 0.17, 0.16, white)
         }
       }
-      floorPatch(0, d + 1, 4.1, 1, 0, surface, -1)
+      const gap = cracks.find((gap) => d === gap.d || d === gap.d - 2)
+      if (gap) {
+        const l = gap.x - gap.width,
+          r = gap.x + gap.width
+        floorPatch((l - 4.1) / 2, d + 1, (l + 4.1) / 2, 1, 0, surface, -1)
+        floorPatch((r + 4.1) / 2, d + 1, (4.1 - r) / 2, 1, 0, surface, -1)
+        if (gap.d === d) brokenIce(gap)
+      } else floorPatch(0, d + 1, 4.1, 1, 0, surface, -1)
       for (let j = 0; j < 3; j++) {
         const x = roll() * 8 - 4
+        if (gap) continue
         tri([x, 0.018, d], [x + 0.06, 0.018, d + 0.5], [x, 0.018, d + 1.1], ice(d) ? white : 0xbcdced)
       }
       if (d >= 168 && d < 182) {
@@ -558,6 +770,20 @@ function renderer(canvas) {
               1,
               1,
             )
+      }
+      if (d >= 112 && d < 148 && !gap) {
+        for (const s of [-1, 1]) {
+          const k = sin(d * 15)
+          tri([s * 4, 0.038, d], [s * (2 + k), 0.042, d + 0.65], [s * 4, 0.038, d + 0.26], 0xb7f6ff, 1, 0.55)
+          tri(
+            [s * (2.4 + k), 0.042, d + 0.48],
+            [s * (1.6 + k), 0.044, d + 1.32],
+            [s * (2.2 + k), 0.042, d + 0.55],
+            0xcdefff,
+            1,
+            0.44,
+          )
+        }
       }
       const left = rail(d),
         right = rail(d + 2),
@@ -580,11 +806,26 @@ function renderer(canvas) {
       }
     }
     chunks.push([start, upload()])
+    if (start === 84 || start === 240) {
+      for (const x of [-13, 13]) {
+        box(x, -1, start, 0.38, 13, 0.56, wood)
+        box(x, 10.52, start, 2, 0.45, 0.72, red)
+      }
+      box(0, 10.68, start, 27, 0.12, 0.15, 0x243052)
+    }
+    if (start === 348 || start === 396) belfry(-8.9, start + 5)
+    if (start >= 96 && start < 156) {
+      for (const s of [-1, 1])
+        for (let j = 0; j < 3; j++) glacier(s * (s < 0 ? 8.7 : 12), start + j * 4, 3 + 9 * roll())
+    }
     for (let j = 0; j < 5; j++) {
       const d = start + roll() * 12,
         s = j % 2 ? 1 : -1,
         x = s * (s > 0 ? 11 + roll() * 9 : 6.7 + roll() * 9)
-      if (d < 7 || d > 397 || (d > 278 && d < 382 && j < 3)) lodge(x, d, 0.72 + roll() * 0.73)
+      if ((start === 348 || start === 396) && s < 0) continue
+      if (d >= 288 && d < 336) {
+        tree(x * 1.4, d, 7 + roll() * 8, -12)
+      } else if (d < 7 || d > 397 || (d > 278 && d < 382 && j < 3)) lodge(x, d, 0.72 + roll() * 0.73)
       else if (d < 158 || d > 265 || j === 0) tree(x, d, 2.4 + roll() * 5.7)
     }
     if (start === 264) arch(rail(268), 268, 2.15, 4.85)
@@ -722,6 +963,66 @@ function renderer(canvas) {
     tri([0, 0, 0.25], edge(j), edge(j + 1), j % 2 ? 0xffd235 : 0xff852b, 1, 1)
   }
   const star = upload()
+  // A suspended bell and its brass sounding ring. The centre stays open.
+  for (let j = 0; j < 36; j++) {
+    const edge = (i, r, z = 0) => [r * cos((i * PI) / 18), r * sin((i * PI) / 18), z]
+    quad(edge(j, 1.66), edge(j + 1, 1.66), edge(j + 1, 1.88), edge(j, 1.88), j % 3 ? gold : white, 1, 1)
+    quad(edge(j, 1.66), edge(j + 1, 1.66), edge(j + 1, 1.66, 0.25), edge(j, 1.66, 0.25), 0xde4624, 1, 1)
+    if (!(j % 3)) tri(edge(j - 0.45, 1.86), edge(j + 0.45, 1.86), edge(j, 2.23), 0xffdd6b, 1, 1)
+  }
+  cone(0, 1.1, 0, 0.52, 0.22, gold, 8, 0.36, 1)
+  cone(0, 1.32, 0, 0.36, 0.56, 0xffde65, 8, 0.22, 1)
+  disc(0, 1.06, -0.18, 0.15, red, 8, 1)
+  for (const s of [-1, 1]) tri([0, 1.92, 0], [s * 0.6, 2.34, 0], [s * 0.6, 1.81, 0], red, 1, 1)
+  const chime = upload()
+  box(0, -0.49, 0, 1.55, 0.98, 0.11, 0xfff4cd, 1, true)
+  for (let i = 0; i < 10; i++)
+    for (const side of [-1, 1])
+      box((i - 4.5) * 0.155, side * 0.437 - 0.045, -0.063, 0.155, 0.1, 0.02, i % 2 ? red : pine, 1)
+  tri([-0.74, 0.38, -0.08], [0.74, 0.38, -0.08], [0, -0.18, -0.08], 0xe89961, 1, 1)
+  tri([-0.74, 0.38, -0.09], [0.74, 0.38, -0.09], [0, -0.09, -0.09], white, 1, 1)
+  disc(0, -0.08, -0.11, 0.16, red, 8, 1)
+  const letter = upload()
+  for (const s of [-1, 1]) {
+    tri([0, 0, 0.78], [s * 0.63, 0.24, -0.51], [0, 0.05, -0.22], white, 1, 1)
+    tri([0, 0, 0.78], [s * 0.44, 0.11, -0.15], [0, -0.19, -0.6], s > 0 ? 0xffca4f : 0xff964e, 1, 1)
+  }
+  const glider = upload()
+  floorPatch(0, -2, 1.36, 2, 0.052, 0x1264c0, 0.85)
+  for (const s of [-1, 1]) {
+    floorPatch(s * 1.34, -2, 0.065, 2, 0.08, 0x66ffff, 1)
+    for (let j = -4; j < 0; j++)
+      quad(
+        [0, 0.089, j + 0.6],
+        [s * 1.16, 0.089, j],
+        [s * 1.16, 0.089, j + 0.32],
+        [0, 0.089, j + 0.92],
+        0x7cffff,
+        1,
+        1,
+      )
+  }
+  const kicker = upload()
+  // Warm airborne lanterns drift over the icy ravine.
+  cone(0, 0, 0, 0.39, 0.75, 0xff6435, 6, 0.64, 1)
+  cone(0, 0.75, 0, 0.64, 0.38, 0xffbb57, 6, 0.36, 1)
+  box(0, -0.11, 0, 0.49, 0.26, 0.48, white, 1)
+  const lantern = upload()
+  box(0, 0, 0, 2.14, 1.72, 1.8, red, 0.35, true)
+  box(0, 1.71, 0, 2.33, 0.21, 1.93, snow)
+  box(0, 1.91, 0, 0.16, 0.96, 0.15, navy)
+  for (const s of [-1, 1]) {
+    box(s * 0.48, 0.59, -0.91, 0.85, 0.93, 0.05, 0xffd276, 1)
+    box(s * 1.08, 0.59, 0, 0.08, 0.93, 1.44, 0xffd276, 1)
+  }
+  box(0, 0.36, -0.91, 2.19, 0.09, 0.06, gold, 1)
+  const gondola = upload()
+  for (let j = 0; j < 32; j++) {
+    const a = (j * PI) / 16
+    const p = (r, z) => [cos(a) * r, sin(a) * r, z]
+    tri(p(1, 0.22), p(1.025, 0.18), p(0.86 + 0.09 * sin(13 * j), 2 + 1.3 * cos(j)), j % 3 ? 0x99fbff : gold, 1, 1)
+  }
+  const slipstream = upload()
   disc(0, 0, 0, 0.6, 0xb31834, 12, 1)
   disc(0, 0, -0.03, 0.45, 0xff5948, 12, 1)
   box(0, -0.25, -0.08, 0.11, 0.5, 0.03, white, 1)
@@ -866,12 +1167,20 @@ function renderer(canvas) {
     const night = clamp((d - 119) / 76) * clamp((395 - d) / 70)
     const sunset = clamp(1 - abs(d - 125) / 74) + clamp(1 - abs(d - 380) / 46) * 0.61
     const bend = (z) => 5.2 * sin(z * 0.049) + 2.6 * sin(z * 0.095)
-    const hill = (z) => 1.6 * sin(z * 0.069) + 0.62 * sin(z * 0.135)
+    const hill = (z) => 3.7 * sin(z * 0.069) + 1.16 * sin(z * 0.135)
     const slope = (bend(d + 9) - bend(d - 4)) / 13
-    const pitch = clamp(y * 0.48, 0, 2.4)
+    const pitch = clamp(y * 0.69, 0, 3.6)
     const portrait = aspect < 0.85,
       zoom = clamp((aspect - 0.4) / 0.85)
-    const lens = replay ? 1.02 : menu ? 1.61 : (1.15 + 0.57 * zoom) * (1 - 0.08 * clamp((g.speed - 8) / 3))
+    const lens = replay ? 1.02 : menu ? 1.61 : (1.12 + 0.5 * zoom) * (1 - 0.13 * clamp((g.speed - 8) / 3))
+    const grade = (hill(d + 18) - hill(d)) / 18
+    const tiny = width < 290
+    gl.uniform3f(
+      u.chase,
+      replay ? 0 : grade * 0.78,
+      replay || menu ? 0 : vx * 0.009,
+      menu ? 0.36 : tiny ? 0.48 : 0.25,
+    )
     gl.uniform1f(u.clock, t)
     if (replay) {
       // Seat 24 is in the third carriage. Track the pass from its left window.
@@ -887,9 +1196,9 @@ function renderer(canvas) {
       gl.uniform4f(
         u.cam,
         menu ? 0 : x * mix(0.79, 1, clamp(y - 3)),
-        menu ? (width < 290 ? 1.37 : height < 535 ? 1.68 : 2.08) : 4.56 - 0.53 * zoom + pitch,
+        menu ? (width < 290 ? 1.37 : height < 535 ? 1.68 : 1.84) : 4.25 - 0.52 * zoom + pitch,
         d,
-        menu ? 5.48 : 6.65 + zoom * 1.28,
+        menu ? 5.85 : 6.18 + zoom * 1.18,
       )
     }
     gl.uniform4f(u.curve, bend(d), slope, hill(d), -slope * 0.63)
@@ -910,6 +1219,7 @@ function renderer(canvas) {
     gl.uniform1f(u.layer, 0)
     gl.disable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
+    for (const [z, drawFlags] of flags) if (!menu && z > d && z < d + 46) drawFlags()
     for (const [z, drawArch] of arches) {
       if (z < d + 64 && z > d - (y >= 3 ? 0 : 8)) drawArch()
     }
@@ -962,6 +1272,47 @@ function renderer(canvas) {
       )
       return
     }
+    for (const z of [84, 240])
+      if (z > d && z < d + 49) {
+        const offset = sin(t * 0.48) * 12
+        for (const s of [-1, 1]) gondola(s * offset, 7.87, z + s * 0.98, 1, 0, 0.052 * sin(t * 2))
+      }
+    if (d > 184 && d < 222) {
+      const bob = 0.16 * sin(t * 5)
+      letter(-1.45, 2.02 + bob, 222, 1, 0.2 * cos(t), 0.1)
+      if (g.riding || y > 3) letter(rail(222), roof(222) + 2.02 + bob, 222, 1, 0.2 * cos(t), 0.1)
+    }
+    if (g.letter && d < 262) {
+      for (const s of [-1, 1])
+        for (let j = 0; j < 3; j++) {
+          const age = d - 222
+          const spread = min(age * 0.21, 3 + j) + sin(t * 3 + j)
+          glider(
+            x + s * spread,
+            y + 1 + age * 0.14 + 0.35 * sin(t * 4 + j),
+            d + age * (0.24 + j * 0.08),
+            0.48,
+            s * 0.17,
+            s * 0.48,
+          )
+        }
+    }
+    for (const bell of bells)
+      if (bell.d > d && bell.d < d + 46) {
+        kicker(bell.x, 0, bell.d - 5)
+        chime(bell.x, 4.36 + 0.09 * sin(t * 4), bell.d, 1, 0, 0.06 * sin(t * 3))
+      }
+    if (d > 239)
+      for (let j = 0; j < 26; j++) {
+        const z = 285 + j * 4.4
+        if (z > d - 3 && z < d + 49)
+          lantern(
+            (j % 2 ? -1 : 1) * (5.8 + 4 * sin(j) ** 2),
+            3.3 + 7 * cos(j * 7) ** 2 + sin(t + j),
+            z,
+            0.7 + 0.25 * cos(j),
+          )
+      }
     for (const o of g.obstacles) {
       const delta = o.d - d
       if (delta < -4 || delta > 45) continue
@@ -993,7 +1344,17 @@ function renderer(canvas) {
       gl.blendColor(0.8, 0.93, 1, 0.29)
       gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA)
       gl.depthMask(false)
-      character(ghost.rider, ghost.x, ghost.y + 0.02, ghost.d, ghost.vx * 0.06, 1, ghost.vx * 0.03, t * 9, 0)
+      character(
+        ghost.rider,
+        ghost.x,
+        ghost.y + 0.02,
+        ghost.d,
+        ghost.vx * 0.06 + ghost.spin * PI * 2,
+        1,
+        ghost.vx * 0.03,
+        t * 9,
+        0,
+      )
       gl.depthMask(true)
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA)
       gl.disable(gl.BLEND)
@@ -1013,16 +1374,26 @@ function renderer(canvas) {
           0.42 + 0.06 * abs(vx) + 0.09 * sin(t * 37 + s),
           vx * 0.08,
         )
+    if ((g.boost || g.surge > 0.62) && !replay) {
+      const k = 0.88 + 0.07 * sin(t * 26)
+      slipstream(x * 0.79, 4.25 - 0.52 * zoom + pitch, d - 5.46 - zoom * 1.18, k)
+    }
     if (g.boost > 0)
       for (const s of [-1, 1]) star(x + s * 0.62, y + 0.53 + 0.22 * sin(t * 13 + s), d - 0.64, 0.27, 0)
     if (g.t < g.spark) burst(x, y + 1, d - 0.5, (0.44 + g.t - g.spark) * 3.4)
+    if (d > 354 && g.bells === 4) {
+      for (let j = 0; j < 6; j++) {
+        const age = (t * 0.81 + j * 0.35) % 1
+        burst((j % 2 ? 1 : -1) * (4 + j), 9 + j - 3 * age ** 2, 406 - j * 1.9, 0.1 + age * 3.8, 0, j * 0.11)
+      }
+    }
     if (g.guard <= 0 || floor(t * 10) % 3)
       character(
         rider,
         x,
         y + 0.04,
         d,
-        vx * 0.07,
+        vx * 0.07 + (g.direction || 1) * g.spin * 2 * PI,
         1,
         vx * 0.032,
         t * 11,
@@ -1075,6 +1446,9 @@ function orchestra() {
   }
   let beat = -1,
     stars = 0,
+    chimes = 0,
+    posted = false,
+    landings = 0,
     life = 3,
     grounded = true,
     roof = false
@@ -1097,6 +1471,22 @@ function orchestra() {
       }
       if (!roof && g.riding) tone(330, 0.42, 0.32, 'triangle')
       if (stars !== g.score) tone(880 * 2 ** ((g.score % 3) / 4), 0.45, 0.26)
+      if (chimes !== g.bells) {
+        const bell = [0, 523, 659, 784, 1047][g.bells]
+        tone(bell, 1.4, 0.36)
+        tone(bell * 2.01, 0.9, 0.19)
+        tone(bell * 2.72, 0.37, 0.08)
+        chimes = g.bells
+      }
+      if (landings !== g.spins) {
+        tone(196, 0.23, 0.25, 'triangle')
+        tone(392, 0.4, 0.25, 'triangle')
+        landings = g.spins
+      }
+      if (!posted && g.letter) {
+        for (const n of [659, 784, 988]) tone(n, 0.76, 0.25)
+        posted = true
+      }
       if (life !== g.lives) tone(90, 0.5, 0.4, 'sawtooth')
       if (index !== beat && g.grounded) {
         if (beat < 0 || index === 123) for (const n of [523, 659, 783]) tone(n, 1.55, 0.26, 'triangle', pan)
@@ -1122,46 +1512,66 @@ function orchestra() {
 
 // Up to 90 seconds at 20 Hz. The same samples drive the ghost and Seat 24.
 function recording(rider) {
-  const data = new Float32Array(1800 * 5)
+  const data = new Float32Array(1800 * 6)
   let count = 0
   return {
     record(g) {
       while (count < 1800 && count <= g.t * 20) {
-        data.set([g.d, g.x, g.y, g.vx, g.vy], count * 5)
+        data.set([g.d, g.x, g.y, g.vx, g.vy, g.rotation + (g.direction || 1) * g.spin], count * 6)
         count++
       }
     },
     at(t) {
       const i = clamp(t * 20, 0, count - 1),
-        a = floor(i) * 5,
-        b = min(a + 5, (count - 1) * 5)
+        a = floor(i) * 6,
+        b = min(a + 6, (count - 1) * 6)
       const value = (n) => mix(data[a + n], data[b + n], i % 1)
-      return { rider, t, d: value(0), x: value(1), y: value(2), vx: value(3), vy: value(4) }
+      return { rider, t, d: value(0), x: value(1), y: value(2), vx: value(3), vy: value(4), spin: value(5) }
     },
   }
 }
 
 function advice(g) {
   const d = g.d
+  if (g.flight && !g.spin && g.vy > -3) return 'Jump in midair to spin!'
   if (d > 158 && d < 183 && g.grounded) {
     const gap = engine(g.t) - d
     if (gap > 46 || gap < 3) return 'Train out of reach · keep left'
     return d < 173 ? '← Arches　·　Boost right for roof →' : g.x > 1.35 ? 'Jump now!' : '← Under the arches'
   }
   if (g.riding && d > 236) return 'Tunnel! Jump left ←'
+  for (const gap of cracks) {
+    if (!g.riding && gap.d > d && gap.d - d < 16 && g.grounded && abs(g.x - gap.x) < gap.width) {
+      if (gap.d - d < g.speed * 0.53) return 'Jump now!'
+      return gap.x > 0 ? 'Ice break!  ← Keep left' : 'Ice break!  Keep right →'
+    }
+  }
+  if (d > 204 && d < 222 && (g.riding || g.x < 0.1))
+    return d > 217 && g.grounded ? 'Jump for the letter!' : 'Catch Mira’s letter  ·  +500'
   // Give a jump cue only when the rider is on a collision course.
   for (const o of g.obstacles)
     if (o.d - d < 24 && o.d > d) {
       if (g.riding) break
-      if (g.grounded && abs(g.x - o.x) < o.width && o.d - d < g.speed * .55) return 'Jump now!'
+      if (g.grounded && abs(g.x - o.x) < o.width && o.d - d < g.speed * 0.55) return 'Jump now!'
       if (o.d - d < 16 || o.kind === 'gate' || o.kind === 'sack') {
-        const name = { gate: 'Striped gate', sack: 'Falling sack', branch: 'Branch', log: 'Log', bank: 'Snowbank' }[o.kind]
+        const name = {
+          gate: 'Striped gate',
+          sack: 'Falling sack',
+          branch: 'Branch',
+          log: 'Log',
+          bank: 'Snowbank',
+        }[o.kind]
         return name + ' · ' + (o.x < 0 ? 'left' : o.x > 0 ? 'right' : 'centre')
       }
     }
   if (g.t < g.until) return g.note
   if (d > 104 && d < 116) return 'Millpond · slippery ice'
-  if (d < 16) return 'Steer for stars · 3 earn a boost'
+  if (d < 8) return 'Beat the train · 3 stars charge boost'
+  for (const bell of bells) {
+    if (bell.d - d > 5 && bell.d - d < 19)
+      return bell.x < 0 ? '← Blue ramp · tap Spin in flight' : 'Blue ramp · tap Spin in flight →'
+  }
+  if (g.riding && d > 199) return 'Mail car · stay between the lines'
   if (d > 378) return 'Sledge Station'
   return ''
 }
@@ -1191,6 +1601,19 @@ function turnStep(g, lane) {
   g.done = !g.lives || g.turn === 6
 }
 
+// Project gravity onto the horizontal axis of the screen. Device coordinates
+// stay portrait when the browser rotates. No compass or absolute heading needed.
+export function inclination(beta, gamma, angle) {
+  if (!Number.isFinite(beta) || !Number.isFinite(gamma)) return
+  const rad = PI / 180
+  return sin(gamma * rad) * cos(beta * rad) * cos(angle * rad) + sin(beta * rad) * sin(angle * rad)
+}
+
+const steering = () => `<div role="group" class="steering" aria-label="Steering">
+  ${button('buttons', '<span aria-hidden="true">↔</span> Buttons', 'aria-pressed="true"')}
+  ${button('tilt', '<svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(21 12 12)" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></g></svg>Tilt', 'aria-pressed="false"')}
+  </div><div class="sensor" role="status"></div>`
+
 export function mount(launcher, onExit) {
   const root = document.createElement('dialog')
   root.className = 'alpine'
@@ -1218,10 +1641,74 @@ export function mount(launcher, onExit) {
     selected = 0,
     input = {},
     best,
+    high = 0,
     tape,
     replayTime,
     reader = media.matches
   const held = new Map()
+  let tilt = false,
+    pending = false,
+    attempt = 0,
+    zero,
+    angle,
+    steer = 0,
+    target = 0,
+    received = 0
+  function resetTilt() {
+    zero = undefined
+    steer = target = 0
+    received = performance.now()
+  }
+  function orient(e) {
+    const next = screen.orientation?.angle ?? window.orientation ?? 0
+    const value = inclination(e.beta, e.gamma, next)
+    if (value === undefined) return
+    if (next !== angle) resetTilt()
+    angle = next
+    zero ??= value
+    received = performance.now()
+    const delta = value - zero
+    target = Math.sign(delta) * clamp((abs(delta) - 0.035) / 0.24)
+  }
+  function showSteering(note) {
+    const label = get('.sensor')
+    if (!label) return
+    get('[data-do="buttons"]').setAttribute('aria-pressed', !tilt)
+    get('[data-do="tilt"]').setAttribute('aria-pressed', tilt)
+    label.textContent = note || (tilt ? 'Hold steady to centre. Lean left or right.' : '')
+  }
+  function offerSteering(action) {
+    if (reader) return
+    get('[data-do="' + action + '"]').insertAdjacentHTML('beforebegin', steering())
+    showSteering()
+  }
+  function attachTilt() {
+    resetTilt()
+    if (mode === 'run' && tilt) window.addEventListener('deviceorientation', orient)
+  }
+  async function chooseTilt(enable) {
+    const token = ++attempt
+    pending = false
+    tilt = false
+    if (!enable) return showSteering()
+    const sensor = window.DeviceOrientationEvent
+    if (!window.isSecureContext || !sensor) return showSteering('Tilt unavailable. Use Buttons.')
+    if (sensor.requestPermission) {
+      pending = true
+      showSteering('Waiting for motion permission…')
+      let granted = false
+      try {
+        granted = (await sensor.requestPermission()) === 'granted'
+      } catch {
+        // Restricted or dismissed permission sheet.
+      }
+      if (token !== attempt) return
+      pending = false
+      if (!granted) return showSteering('Motion access off. Buttons are ready.')
+    }
+    tilt = true
+    showSteering()
+  }
   if (!reader) {
     try {
       view = renderer(canvas)
@@ -1231,6 +1718,9 @@ export function mount(launcher, onExit) {
     if (!view) reader = true
   }
   function stop() {
+    attempt++
+    pending = false
+    window.removeEventListener('deviceorientation', orient)
     cancelAnimationFrame(frame)
     held.clear()
     input = {}
@@ -1267,7 +1757,8 @@ export function mount(launcher, onExit) {
     show(
       'platform',
       `<div class="top">${exitButton}${reader ? '' : button('text', 'Play by turns')}</div>
-      <div class="title"><p>Platform 404</p><h2>Alpine Express</h2></div>
+      <div class="title"><p>Platform 404</p><h2>Alpine Express</h2>
+      ${reader ? '' : '<div>Beat the train · Ring all four bells</div>'}</div>
       <div class="boarding">
         <div class="choice">${button('prev', '‹', 'aria-label="Previous rider"')}
         <strong aria-live="polite">${riders[selected]}</strong>${button('next', '›', 'aria-label="Next rider"')}</div>
@@ -1277,12 +1768,14 @@ export function mount(launcher, onExit) {
       </div>`,
       'start',
     )
+    offerSteering('start')
     if (!reader) animate()
   }
   function hud() {
     const { lives, score, d, bank } = g
     const message = advice(g)
-    const key = [lives, score, floor(d), bank, message, g.shield].join('/')
+    const ready = g.flight && !g.spin && g.vy > -3
+    const key = [lives, score, floor(d), bank, message, g.shield, g.style, ready].join('/')
     if (scene.dataset.reading === key) return
     scene.dataset.reading = key
     const values = [
@@ -1290,6 +1783,8 @@ export function mount(launcher, onExit) {
       ['.count', '★ ' + score + ' / 18'],
       ['.metres', floor(d) + ' m'],
       ['.cue', message],
+      ['.tally', g.bells + ' / 4' + (g.style ? '  ·  ' + g.style : '')],
+      ['[data-do="jump"]', ready ? 'Spin' : 'Jump'],
       ['.signal', bank ? '★'.repeat(bank) : '○'],
     ]
     for (const [selector, value] of values) {
@@ -1299,19 +1794,27 @@ export function mount(launcher, onExit) {
     const boost = get('[data-do="boost"]')
     boost.classList.toggle('lit', !!bank)
     get('.punch').setAttribute('aria-label', lives + ' lives' + (g.shield ? ' and shield' : ''))
+    get('.chimes').setAttribute('aria-label', g.bells + ' bells, ' + g.style + ' points')
   }
+  const arrows = button('left', '←', 'aria-label="Left"') + button('right', '→', 'aria-label="Right"')
+  const centre = button(
+    'centre',
+    '<svg aria-hidden="true" viewBox="0 0 84 14"><path d="M3 7H81" stroke="currentColor" stroke-dasharray="2 3"/><circle cx="42" cy="7" r="5"/></svg>Recenter',
+  )
   function run() {
     if (reader) return turns()
     show(
       'run',
       `<div class="top"><div class="stub"><span class="punch" role="img"></span><span class="count"></span><span class="metres"></span></div>
       <div>${button('mute', muted ? 'Sound on' : 'Mute')}${pauseButton}</div></div>
+      <div class="chimes" role="img"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0Q20 6 19 14l3 4H2l3-4Q4 6 10 4M9 19h6a3 3 0 0 1-6 0"/></svg><span class="tally"></span></div>
       <div role="status" class="cue"></div>
-      <div class="drive"><div>${button('left', '←', 'aria-label="Left"')}${button('right', '→', 'aria-label="Right"')}</div>
+      <div class="drive"><div>${tilt ? centre : arrows}</div>
       <div>${button('boost', '<span class="signal"></span>Boost')}${button('jump', 'Jump', 'class="go"')}</div></div>`,
     )
     root.tabIndex = -1
     root.focus({ preventScroll: true })
+    if (tilt) attachTilt()
     if (!muted) {
       sound ??= orchestra()
       sound?.resume()
@@ -1351,9 +1854,11 @@ export function mount(launcher, onExit) {
       ${button('resume', 'Resume', 'class="go"')} ${restart} ${exitButton}</div>`,
       'resume',
     )
+    if (previous !== 'replay') offerSteering('resume')
   }
   function end() {
     const win = g.lives && g.t < finishTime
+    high = max(high, g.style)
     if (g.lives && !reader && (!best || best.time > g.t)) best = { tape, time: g.t }
     const points = g.stars
       .map((s, i) => {
@@ -1387,6 +1892,7 @@ export function mount(launcher, onExit) {
         <path stroke="#132d59" stroke-width="4" d="M62 93H237M100 93V108M126 93V108M152 93V108M178 93V108M204 93V108"/>
         <path fill="#e5f1ff" d="M0 89Q67 92 114 106Q191 110 300 85V108H0Z"/>
       </svg>
+      ${reader ? '' : `<div class="reward">${g.letter ? '<strong>✉ Caught Mira’s letter</strong>' : ''}${g.bells}/4 bells · ${g.spins} spins · ${g.style} pts<br>Best ${high} pts${best ? ' · Fastest ' + best.time.toFixed(2) + ' s' : ''}</div>`}
       <p>For Mira’s brother · ${g.score} of 18 stars</p>
       <div>${button('start', 'Retry', 'class="go"')} ${button('new', 'New run')} ${button('rider', 'Change rider')}
       ${best && !reader ? button('watch', 'Seat 24 replay') : ''} ${exitButton}</div></div>`,
@@ -1408,8 +1914,19 @@ export function mount(launcher, onExit) {
       ghost
     if (mode === 'platform') g.t += elapsed
     if (mode === 'run') {
+      if (tilt) {
+        if (now - received > 1800 && (zero === undefined || target)) {
+          window.removeEventListener('deviceorientation', orient)
+          tilt = false
+          get('.drive > div').innerHTML = arrows
+          notify(g, 'Tilt unavailable · use arrows', 2.5)
+        } else {
+          steer = mix(steer, target, 1 - Math.exp(-elapsed * 17))
+          get('.drive circle').setAttribute('cx', 42 + Math.round(steer * 36))
+        }
+      }
       input.turn = clamp(
-        [...held.values()].reduce((a, b) => a + b, 0),
+        held.size ? [...held.values()].reduce((a, b) => a + b, 0) : tilt && abs(steer) > 0.02 ? steer : 0,
         -1,
         1,
       )
@@ -1434,6 +1951,9 @@ export function mount(launcher, onExit) {
   }
   function action(id) {
     if (id === 'exit') return close()
+    if (id === 'tilt' || id === 'buttons') return chooseTilt(id === 'tilt')
+    if (id === 'centre') return resetTilt()
+    if (pending) return
     if (id === 'pause') return pause()
     if (id === 'resume') return previous === 'platform' ? platform() : previous === 'replay' ? replay() : run()
     if (id === 'rider') return platform()
@@ -1513,7 +2033,9 @@ export function mount(launcher, onExit) {
     if (mode === 'paused' || mode === 'result') close()
     else pause()
   })
-  listen(window, 'blur', pause)
+  listen(window, 'blur', () => {
+    if (!pending) pause()
+  })
   listen(document, 'visibilitychange', () => {
     if (document.hidden) pause()
   })
