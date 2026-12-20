@@ -115,6 +115,34 @@
   cursor: pointer;
 }
 .booking-page input[type=checkbox] { flex: none; margin: 0; accent-color: #132d59 }
+@media (forced-colors: none) {
+  .rail .tick input[type=checkbox] {
+    appearance: none;
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    min-height: 22px;
+    padding: 0;
+    background: white;
+    border: 1.5px solid #132d59;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .rail .tick:hover input[type=checkbox]:enabled { background: #f4f8fd }
+  .rail .tick input:checked::before {
+    content: '';
+    width: 15px;
+    height: 12px;
+    background: #ad293d;
+    clip-path: polygon(0 48%, 14% 34%, 39% 65%, 89% 0, 100% 12%, 39% 100%);
+  }
+  .rail .tick input:disabled { cursor: not-allowed; opacity: .6 }
+  /* Tint the built-in calendar without replacing the platform picker. */
+  .rail input[type=date]::-webkit-calendar-picker-indicator {
+    filter: invert(25%) sepia(1) saturate(7) hue-rotate(310deg);
+  }
+}
 /* The printed baseline marks where to write, even without a placeholder. */
 .rail :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=search]), .dropdown-trigger) {
   min-inline-size: 0;
