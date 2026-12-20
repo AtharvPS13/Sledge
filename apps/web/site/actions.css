@@ -1,4 +1,4 @@
-/* One normalized position drives the sunrise and the ticket glint. Art stays behind the
+/* One normalized position drives the sunrise and locomotive. Art stays behind the
    label, never participates in layout and never intercepts a click. */
 @property --day {
   syntax: '<number>';
@@ -125,26 +125,47 @@
     }
     &[data-action=secondary] {
       --ink-button: #142e55;
-      --surface: #f7fbff;
+      --surface: #f6fbff;
       --edge: #436184;
-      padding-inline: 1.35rem;
-      &::before {
-        inset: 4px;
-        border: 1px solid #abc1d8;
-        border-radius: 3px;
-      }
+      padding: .62rem 1.35rem 1.18rem;
       &:not(:disabled,[aria-disabled=true]):is(:hover,:focus-visible,:active) {
-        --surface: #fff8e8;
+        --surface: #e1efff;
         --edge: #142e55;
-        &::before { border-color: #ba893f }
-        &::after {
-          bottom: 0;
-          left: calc(8px + (100% - 27px) * var(--position));
-          width: 11px;
-          height: 10px;
-          background: #98601e;
-          clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
-        }
+      }
+      /* Keep the sleepers fixed as the rail extends just past the engine. */
+      --track: calc(32px + (100% - 32px) * var(--position));
+      &::before {
+        left: 0;
+        bottom: 1px;
+        width: var(--track);
+        height: 3px;
+        background:
+          linear-gradient(#294568 1px, transparent 1px),
+          repeating-linear-gradient(90deg, transparent 0 3px, #6985a4 3px 5px);
+      }
+      &::after {
+        left: calc(var(--track) - 30px);
+        bottom: 4px;
+        width: 28px;
+        height: 14px;
+        --steel: linear-gradient(#193455 0 0);
+        --brass: linear-gradient(#ffcd70 0 0);
+        --wheel: radial-gradient(circle, #ffcd70 1px, #142e55 1.3px 2.7px, transparent 3px);
+        background:
+          var(--wheel) 3px 8px / 6px 6px,
+          var(--wheel) 10px 8px / 6px 6px,
+          var(--wheel) 18px 8px / 6px 6px,
+          linear-gradient(45deg, #a3243a 50%, transparent 51%) 23px 9px / 5px 5px,
+          linear-gradient(#af2e41 0 0) 0 9px / 24px 2px,
+          var(--brass) 4px 3px / 4px 4px,
+          var(--steel) 0 0 / 12px 2px,
+          var(--steel) 2px 2px / 8px 7px,
+          var(--brass) 23px 5px / 2px 2px,
+          var(--brass) 12px 2px / 4px 2px,
+          linear-gradient(90deg, #32638a 8px, #193455 8px) 10px 4px / 13px 5px,
+          var(--steel) 17px 0 / 7px 2px,
+          var(--steel) 19px 2px / 3px 2px;
+        background-repeat: no-repeat;
       }
     }
     &[data-action=negative] {
