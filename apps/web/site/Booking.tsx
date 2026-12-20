@@ -169,7 +169,8 @@ function Booking({ heading, caption, children }: { heading: string; caption: str
   )
 }
 
-export function Create({ desk, follow, template, dirty }: {
+export function Create({ desk, follow, template, dirty, devnet = false }: {
+  devnet?: boolean
   desk: Desk; follow: () => void; template?: ThemePreviewCard; dirty?: () => void
 }) {
   const [terms, review] = useState<CreateRoomTerms>()
@@ -211,7 +212,7 @@ export function Create({ desk, follow, template, dirty }: {
     if (open > Date.now() + 30 * dayMs) return fail('open', 'Choose a date within the next 30 days.')
     const mode = value('mode')
     review({
-      title: value('title'), budgetINR: amount, plays: !data.has('organise'), settlement: 'server-only',
+      title: value('title'), budgetINR: amount, plays: !data.has('organise'), settlement: devnet ? 'solana-devnet-memo' : 'server-only',
       giftMode: mode === 'digital' || mode === 'handmade' || mode === 'either' ? mode : 'bought',
       joinBy: new Date(join).toISOString(), sendBy: new Date(send).toISOString(), openAt: new Date(open).toISOString(),
     })
@@ -254,6 +255,7 @@ export function Create({ desk, follow, template, dirty }: {
       </form>
       {terms && <>
         <Terms terms={terms}/>
+        {devnet && <p>Sledge publishes a public Devnet commitment for the draw and any repair. It contains no names, wish lists or assignments.</p>}
         <p><strong>{terms.plays ? 'Host and player' : 'Organiser only'}</strong> · Terms are fixed once created.</p>
         <div className="row">
           <button data-action="primary" className="wax" onClick={async () => { await desk.create(terms); follow() }}>Create room</button>

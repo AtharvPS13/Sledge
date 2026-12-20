@@ -43,7 +43,7 @@ export function privateLetter(view: View) {
   return !!view.letter || ['open', 'check', 'ack', 'reserve', 'bought', 'sent'].includes(view.busy ?? '')
 }
 type Options = {
-  proof?: (roomId: string, version: number) => (Pick<Binding, 'pins' | 'roster'> & {
+  proof?: (roomId: string, version: number, room: RoomVM, roster?: string[]) => (Pick<Binding, 'pins' | 'roster'> & {
     readMemo: Parameters<typeof verifyReceipt>[2]
   }) | undefined
   origin: string
@@ -169,12 +169,12 @@ const bindingChanged = Symbol('receipt binding changed')
 async function checkProof(room: RoomVM, letter: NonNullable<View['letter']>, proof: Options['proof'],
   read: Read): Promise<Verdict> {
   if (!proof) return 'unavailable'
-  const trusted = proof(room.id, letter.version)
-  if (!trusted) return 'unavailable'
-  if (!room.self.seat || !room.activeVersion || room.mode !== 'solana-devnet-memo' ||
-      !samePins(room.pins, trusted.pins)) return 'mismatch'
+  if (!room.self.seat || !room.activeVersion || room.mode !== 'solana-devnet-memo') return 'mismatch'
   const response = receiptResponse.safeParse(await read('/me/receipt'))
   if (!response.success) return 'mismatch'
+  const trusted = proof(room.id, letter.version, room, response.data.roster)
+  if (!trusted) return 'unavailable'
+  if (!samePins(room.pins, trusted.pins)) return 'mismatch'
   const { data, revision } = response.data
   if (data.version < room.activeVersion) return 'historical'
   if (revision !== room.revision) return 'mismatch'

@@ -42,6 +42,7 @@ async function json(req: Request): Promise<unknown> {
 type Log = { requestId: string; action: string; status: number; latencyMs: number };
 export function createTransport(client: DynamoDBClient, TableName: string,
   options: { pilot?: Pilot; cognito: CognitoSettings; allowedOrigin: string; emailMacKey: Uint8Array;
+    roomCreation?: NonNullable<Parameters<typeof createRoomService>[2]>;
     stewards?: readonly string[]; provisionProfiles?: boolean; fetchUserInfo?: typeof fetch; log?: (entry: Log) => void }) {
   const catalog = options.pilot && postcards(client,TableName,options.pilot);
   const origin = new URL(options.allowedOrigin);
@@ -63,7 +64,7 @@ export function createTransport(client: DynamoDBClient, TableName: string,
     }
     return { disabled: profile?.disabled?.BOOL !== false, sessionCutoff: Number(profile?.sessionCutoff?.N) };
   }, options.fetchUserInfo);
-  const rooms = createRoomService(client, TableName), seats = createSeatService(client, TableName, { emailMacKey: options.emailMacKey });
+  const rooms = createRoomService(client, TableName, options.roomCreation), seats = createSeatService(client, TableName, { emailMacKey: options.emailMacKey });
   const draws = createDrawService(client, TableName), progress = createProgressService(client, TableName);
   const repair = createRepairService(client, TableName), privacy = createPrivacyService(client, TableName, { stewards: options.stewards });
   const mutations = {

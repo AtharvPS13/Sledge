@@ -14,6 +14,7 @@ import { RobinStamp, Story, TicketOffice } from './Story.tsx'
 import { Directory } from './Directory.tsx'
 import { PassengerPass, passengerService, Portrait, ProfilePass, type Pass } from './Passenger.tsx'
 import { Confirm, CopyInvitation, Create, Invitation, InvitationProblem, RetryRequest } from './Booking.tsx'
+import { devnetGenesis, devnetMemoProgram } from '../../../packages/contracts/index.ts'
 import type { ThemePreviewCard } from '../../../packages/ui/src/contracts/themes.ts'
 
 const root = createRoot(document.getElementById('app')!)
@@ -46,20 +47,24 @@ async function settings() {
   if (!response) return null
   if (!response.ok || location.protocol !== 'https:') throw Error()
   const config = await response.json()
-  const { apiOrigin, userPoolId, clientId, hostedOrigin } = config
+  const { apiOrigin, userPoolId, clientId, hostedOrigin, devnetPublisher } = config
+  const fields = ['apiOrigin', 'userPoolId', 'clientId', 'hostedOrigin', 'devnetPublisher']
   if (
-    Object.keys(config).length !== 4 ||
+    Object.keys(config).some(key => !fields.includes(key)) ||
+    (devnetPublisher !== undefined && typeof devnetPublisher !== 'string') ||
     [apiOrigin, userPoolId, clientId, hostedOrigin].some(value => typeof value !== 'string') ||
     !apiOrigin.startsWith('https://') ||
     new URL(apiOrigin).origin !== apiOrigin ||
     /[*,;]/.test(apiOrigin + hostedOrigin)
   )
     throw Error()
+  const publisher = devnetPublisher
+  if (publisher !== undefined && !/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(publisher)) throw Error()
   const { issuer, origin } = endpoints({ userPoolId, clientId, hostedOrigin })
   // Narrow the document policy before sign-in or any authenticated request.
   const policy = document.createElement('meta')
   policy.httpEquiv = 'Content-Security-Policy'
-  policy.content = `connect-src 'self' ${apiOrigin} ${origin} ${new URL(issuer).origin}`
+  policy.content = `connect-src 'self' ${apiOrigin} ${origin} ${new URL(issuer).origin}${publisher ? ' https://api.devnet.solana.com' : ''}`
   document.head.append(policy)
   const auth = createBrowserAuth(
     {
@@ -75,7 +80,7 @@ async function settings() {
       ...options, body: body instanceof Uint8Array ? new Uint8Array(body) : body,
     }),
   )
-  return { auth, apiOrigin }
+  return { auth, apiOrigin, publisher }
 }
 
 function loading(message: string) {
@@ -128,7 +133,7 @@ async function boot() {
       }}>Try again</button>
     </TicketOffice>)
   }
-  const { auth, apiOrigin } = station
+  const { auth, apiOrigin, publisher } = station
   let signingIn = false
   window.addEventListener('pageshow', (e) => {
     if (e.persisted) location.reload()
@@ -172,7 +177,18 @@ async function boot() {
       paint()
     },
   })
+  const proofModule = '/room-proof.js'
   const room = createController({
+    proof: publisher ? (_roomId, _version, current, roster) => {
+      if (!current.pins || !roster) return undefined
+      return { roster, pins: { handle: current.pins.handle, publisher, network: 'devnet',
+        genesis: devnetGenesis, program: devnetMemoProgram },
+        async readMemo(signature) {
+          const { checkMemo }: typeof import('./room-proof.ts') = await import(proofModule)
+          return checkMemo(publisher, signature)
+        },
+      }
+    } : undefined,
     origin: apiOrigin,
     accessToken: auth.accessToken,
     send: resilientFetch,
@@ -469,7 +485,7 @@ async function boot() {
               joinClub={club ? () => { replace('/'); postcards = true; paint() } : undefined}/>
 
           ) : screen === 'create' ? (
-            <Create key={template?.id} desk={desk} follow={follow} template={template} dirty={() => { dirty = true }}/>
+            <Create key={template?.id} devnet={!!publisher} desk={desk} follow={follow} template={template} dirty={() => { dirty = true }}/>
           ) : screen === 'invitation' ? (
             offer ? <Invitation key={offer.revision} offer={offer} desk={desk} account={account} follow={follow}
               decline={() => home()}/> : entry.error ?

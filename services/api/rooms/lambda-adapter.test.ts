@@ -55,3 +55,16 @@ test('production environment accepts only explicit staging settings, never test 
     { TEST_IDENTITY: 'fixture' }, { SEED_ENDPOINT: '/seed' }, { ALLOWED_ORIGIN: 'http://example.test' },
     { INVITE_MAC_PARAMETER: '/sledge/staging/publisher-secret' }, { STEWARDS: '*' }]) assert.throws(() => productionSettings({ ...env, ...patch }));
 });
+
+test('production cutover requires a pinned publisher and exposes an explicit admission pause', () => {
+  const env = { STAGE: 'staging', TABLE_NAME: 'sledge-fixture', ALLOWED_ORIGIN: allowedOrigin, USER_POOL_ID: 'ap-south-1_fixture',
+    CLIENT_ID: 'fixture', HOSTED_ORIGIN: 'https://fixture.auth.ap-south-1.amazoncognito.com',
+    INVITE_MAC_PARAMETER: '/sledge/staging/invite-mac' };
+  assert.equal(productionSettings(env).roomCreation.admission, 'server-only');
+  assert.equal(productionSettings({ ...env, EXCHANGE_ADMISSION: 'paused' }).roomCreation.admission, 'paused');
+  assert.throws(() => productionSettings({ ...env, EXCHANGE_ADMISSION: 'solana-devnet-memo' }));
+  const publisher = '1'.repeat(32);
+  const enabled = productionSettings({ ...env, EXCHANGE_ADMISSION: 'solana-devnet-memo', DEVNET_PUBLISHER: publisher });
+  assert.equal(enabled.roomCreation.admission, 'solana-devnet-memo');
+  assert.equal(enabled.roomCreation.anchoring?.publisher, publisher);
+});
