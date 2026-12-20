@@ -23,6 +23,20 @@ Use a dedicated, low-balance Devnet publisher and a trusted RPC configured outsi
 3. With separate live approval, call `publishOnce(rpc, job, { publisher, signer, maxFee, saveAttempt })`. It repeats the simulation before signing and verifies that the signed bytes match. The mandatory `saveAttempt` callback must durably and conditionally journal the attempt under that job before resolving. Reject lost leases and competing attempts. Treat the signed wire as sensitive.
 4. Poll `checkPublication(rpc, publisher, job, signature)` from the journal. Only `verified` matches the exact finalized tuple. Hold on `mismatch`. On `pending`, an RPC exception or an ambiguous send, reconcile the saved signature before considering a retry. Preserve the same public job. Submission alone never activates a draw.
 
+## AWS signer
+
+Use `kmsSigner` with the exact ARN of an `ECC_NIST_EDWARDS25519` signing key. It returns a Solana Kit signer with the public address derived from the KMS key. Pin that address separately in the publisher and room configuration. Use this adapter only for the dedicated Devnet wallet. The Memo adapter checks the network, fee and exact signed transaction and writes the journal before submission.
+
+Give the publisher role `kms:GetPublicKey` and `kms:Sign` on that one key. Keep signing access out of the API, browser and room maintenance. The existing independently scoped publisher journal policy remains required. Set transport and job deadlines before enabling the scheduler. Verify the first draw and repair with the live reader before enabling new anchored exchanges.
+
+## Stop publication and retire the signer
+
+1. Fence new exchange creation at the API and leave the receipt reader available. Keep the previous deployment settings and the pinned publisher address.
+2. Let existing anchored exchanges settle, including queued repairs. For an emergency, pause the publisher schedule immediately and keep affected rooms fenced. Do not change their settlement mode. Keep normal room maintenance separate.
+3. Before restarting or retiring, inspect every saved attempt and reconcile its signature on Devnet. Retain the journal and room records under the retention policy. Resume the same signed attempt only if the worker's retry conditions allow it.
+4. When all anchored exchanges are terminal and no further repair can be requested, disable the schedule and remove the publisher Lambda and its signing grant. Disable the KMS key first. For permanent retirement, schedule its deletion only after approval and retain the public address and transaction references. Keep the site's receipt reader independent so historical receipts can still be checked.
+5. Review the bill after teardown for remaining logs, backup storage and key charges. Devnet records already published remain public.
+
 ## Durable worker
 
 Use [settlement.ts](settlement.ts) for jobs authorized for retries. A one-send approval does not cover this worker. All times below are Unix milliseconds.
