@@ -121,17 +121,7 @@
   color: #132d59;
 }
 .rail .rail-list .rail-loading { color: inherit }
-.opening {
-  min-height: 100svh;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 1rem;
-  background: #132d59;
-  color: #ffe5af;
-}
 .sleigh-spinner { display: inline-block; position: relative; width: 4.75rem; aspect-ratio: 1; flex: none }
-.opening .sleigh-spinner { width: 8rem }
 .sleigh-spinner > svg:first-child { display: block; width: 100% }
 .sleigh-spinner .santa-express {
   position: absolute;
@@ -148,10 +138,7 @@
   .snow-switch:is(:hover,:focus-visible)[aria-pressed=true] svg { transform: rotate(60deg) }
   .dialog-heading .porter { animation: greet .4s ease-out; transform-origin: center bottom }
   @keyframes greet { from { transform: rotate(-9deg) translateY(6px) } }
-  .rail button:where(:not(.dropdown-trigger,.gift-ticket button)):enabled:active {
-    transform: translateY(1px);
-  }
-  .sleigh-spinner .santa-express { animation: orbit 1.65s linear 3 }
+  .rail .sleigh-spinner .santa-express { animation: orbit 1.9s linear infinite }
   @keyframes orbit { to { transform: rotate(360deg) } }
   .wordmark .north-star { transform-box: fill-box; transform-origin: center; transition: transform .65s }
   .wordmark:hover .north-star { transform: rotate(180deg) }
