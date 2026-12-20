@@ -20,6 +20,22 @@ for value, expected in (("false", True), ("true", False)):
 
 assert pool["UsernameAttributes"] == pool["AutoVerifiedAttributes"] == ["email"]
 assert any(field["Name"] == "email" and field["Required"] is True for field in pool["Schema"])
+assert template["Parameters"]["VerifiedSender"]["Default"] == ""
+assert template["Conditions"]["BrandedMail"] == {"Fn::Not": [{"Fn::Equals": [{"Ref": "VerifiedSender"}, ""]}]}
+for field in ("EmailConfiguration", "VerificationMessageTemplate"):
+    gate, _, fallback = pool[field]["Fn::If"]
+    assert gate == "BrandedMail" and fallback == {"Ref": "AWS::NoValue"}
+mail = pool["EmailConfiguration"]["Fn::If"][1]
+assert mail["EmailSendingAccount"] == "DEVELOPER"
+assert mail["SourceArn"]["Fn::Sub"].endswith(":identity/${VerifiedSender}")
+assert mail["From"]["Fn::Sub"] == "Sledge <${VerifiedSender}>"
+message = pool["VerificationMessageTemplate"]["Fn::If"][1]
+assert message["DefaultEmailOption"] == "CONFIRM_WITH_CODE"
+assert "Sledge" in message["EmailSubject"] and "{####}" not in message["EmailSubject"]
+body = message["EmailMessage"]
+assert body.count("{####}") == 1 and len(body) <= 20000
+assert all(tag not in body.lower() for tag in ("<img", "<script", "href=", "src="))
+
 client = template["Resources"]["Client"]["Properties"]
 assert client["GenerateSecret"] is False
 assert "email_verified" in client["ReadAttributes"]
