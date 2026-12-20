@@ -34,7 +34,6 @@ Resources:
       Runtime: nodejs24.x
       Timeout: 25
       MemorySize: 256
-      ReservedConcurrentExecutions: 1
       Role: !Ref PublisherRoleArn
       Environment:
         Variables:
