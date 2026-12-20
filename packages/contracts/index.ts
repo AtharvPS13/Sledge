@@ -22,9 +22,11 @@ const digest = z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/)
 const publicKey = z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/)
 const memoMode = z.literal('solana-devnet-memo')
 const mode = z.union([z.literal('server-only'), memoMode])
+export const devnetGenesis = 'EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG'
+export const devnetMemoProgram = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'
 export const pins = z.strictObject({
   handle: bytes16, network: z.literal('devnet'), genesis: publicKey, publisher: publicKey,
-  program: z.literal('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr'),
+  program: z.literal(devnetMemoProgram),
 })
 export type Pins = z.infer<typeof pins>
 
@@ -200,5 +202,7 @@ export const receipt = z.strictObject({
   signature: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{64,88}$/),
 }).refine(r => r.giver !== r.receiver && (r.version === 1) === (r.previousRoot === 'A'.repeat(43)))
 export type Receipt = z.infer<typeof receipt>
-export const receiptResponse = z.strictObject({ ...envelope, data: receipt })
+export const receiptResponse = z.strictObject({ ...envelope, data: receipt,
+  roster: z.array(bytes16).min(4).max(12).refine(ids => new Set(ids).size === ids.length).optional(),
+})
   .refine(r => r.data.version === r.activeVersion)

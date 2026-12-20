@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Sledge server-only staging API and private recovery. Requires pre-reviewed execution roles.
+Description: Sledge staging exchange API and private recovery. Requires pre-reviewed execution roles.
 Parameters:
   TableName:
     Type: String
@@ -42,6 +42,14 @@ Parameters:
     Type: String
     Default: ''
     AllowedPattern: '^([A-Za-z0-9_-]{1,128}(,[A-Za-z0-9_-]{1,128})*)?$'
+  ExchangeAdmission:
+    Type: String
+    AllowedValues: ['server-only', 'solana-devnet-memo', 'paused']
+    Default: 'server-only'
+  DevnetPublisher:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[1-9A-HJ-NP-Za-km-z]{32,44}$'
   EnableMaintenance:
     Type: String
     AllowedValues: ['true', 'false']
@@ -72,6 +80,8 @@ Globals:
         POSTCARD_HOSTS: !Ref PostcardHosts
         POSTCARD_MEMBERS: !Ref PostcardMembers
         POSTCARD_REVIEWERS: !Ref PostcardReviewers
+        EXCHANGE_ADMISSION: !Ref ExchangeAdmission
+        DEVNET_PUBLISHER: !Ref DevnetPublisher
 
 Resources:
   Gateway:

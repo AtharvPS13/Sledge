@@ -133,3 +133,19 @@ test('a conflicting post-commit read retries without repeating the write or mask
     assert.equal(reads, 7);
   } finally { client.middlewareStack.remove('conflictingRead'); }
 });
+
+test('Devnet cutover rejects server-only creates and preserves existing room retries during a pause', async () => {
+  const k = randomUUID();
+  const old = await api.create(owner, k, req);
+  const paused = createRoomService(client, TableName, { clock: () => clock, admission: 'paused' });
+  assert.equal((await paused.create(owner, k, req)).data.id, old.data.id);
+  await assert.rejects(paused.create(owner, randomUUID(), req), error('PAUSED'));
+  const anchoring = { publisher: '1'.repeat(32), network: 'devnet', genesis: '2'.repeat(32),
+    program: 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr' } as const;
+  const enabled = createRoomService(client, TableName, { clock: () => clock, admission: 'solana-devnet-memo', anchoring });
+  await assert.rejects(enabled.create(owner, randomUUID(), req), error('PAUSED'));
+  const fresh = await enabled.create(owner, randomUUID(), { ...req, settlement: 'solana-devnet-memo' });
+  assert.equal(fresh.data.mode, 'solana-devnet-memo');
+  assert.equal(fresh.data.pins?.publisher, anchoring.publisher);
+  assert.equal((await enabled.read(owner, old.data.id)).data.mode, 'server-only');
+});

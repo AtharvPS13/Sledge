@@ -1,6 +1,7 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { z } from 'zod';
+import { devnetGenesis, devnetMemoProgram } from '../../../packages/contracts/index.ts';
 import { endpoints } from '../auth/config.ts';
 import { createLambdaAdapter } from './lambda-adapter.ts';
 import { createMaintenance, createTransport } from './transport.ts';
@@ -9,6 +10,8 @@ const environment = z.object({
   STAGE: z.literal('staging'), TABLE_NAME: z.string().regex(/^[A-Za-z0-9_.-]{3,255}$/),
   ALLOWED_ORIGIN: z.string().url(), USER_POOL_ID: z.string(), CLIENT_ID: z.string(),
   HOSTED_ORIGIN: z.string().url(), INVITE_MAC_PARAMETER: z.string().regex(/^\/sledge\/[a-z0-9-]+\/invite-mac$/),
+  EXCHANGE_ADMISSION: z.enum(['server-only', 'solana-devnet-memo', 'paused']).default('server-only'),
+  DEVNET_PUBLISHER: z.string().regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/).or(z.literal('')).optional(),
   STEWARDS: z.string().optional(),
   POSTCARD_HOSTS: z.string().optional(), POSTCARD_MEMBERS: z.string().optional(),
   POSTCARD_REVIEWERS: z.string().optional(),
@@ -18,6 +21,10 @@ export function productionSettings(env: NodeJS.ProcessEnv) {
       env.DDB_ENDPOINT !== undefined || env.FIXTURE_NAMESPACE !== undefined ||
       env.LOCAL_AUTH_MODE !== undefined || env.LOCAL_CLOCK !== undefined || env.TEST_IDENTITY !== undefined || env.SEED_ENDPOINT !== undefined) throw Error('Local endpoint forbidden');
   const c = environment.parse(env);
+  if (c.EXCHANGE_ADMISSION === 'solana-devnet-memo' && !c.DEVNET_PUBLISHER) throw Error('Missing Devnet publisher');
+  const roomCreation = { admission: c.EXCHANGE_ADMISSION, ...(c.DEVNET_PUBLISHER ? {
+    anchoring: { network: 'devnet', genesis: devnetGenesis, program: devnetMemoProgram, publisher: c.DEVNET_PUBLISHER } as const,
+  } : {}) };
   const cognito = { userPoolId: c.USER_POOL_ID, clientId: c.CLIENT_ID, hostedOrigin: c.HOSTED_ORIGIN };
   endpoints(cognito);
   const origin = new URL(c.ALLOWED_ORIGIN);
@@ -33,7 +40,7 @@ export function productionSettings(env: NodeJS.ProcessEnv) {
       reviewers.some(subject => eligible.includes(subject)) ||
       [...eligible, ...reviewers].some(subject => !/^[A-Za-z0-9_-]{1,128}$/.test(subject))))
     throw Error('Invalid postcard membership');
-  return { ...c, cognito, stewards, pilot: enabled ? { hosts, eligible, reviewers } : undefined };
+  return { ...c, cognito, stewards, roomCreation, pilot: enabled ? { hosts, eligible, reviewers } : undefined };
 }
 
 let adapter: ReturnType<typeof createLambdaAdapter> | undefined;
@@ -51,7 +58,7 @@ function configured() {
     const mac = Buffer.from(value, 'base64url');
     if (mac.length !== 32 || mac.toString('base64url') !== value) throw Error('Invalid invite secret');
     cached = createTransport(client, c.TABLE_NAME, { cognito: c.cognito, allowedOrigin: c.ALLOWED_ORIGIN,
-      emailMacKey: mac, stewards: c.stewards, pilot: c.pilot, provisionProfiles: true,
+      emailMacKey: mac, stewards: c.stewards, pilot: c.pilot, roomCreation: c.roomCreation, provisionProfiles: true,
       log: entry => console.info(JSON.stringify(entry)) });
     return cached;
   }

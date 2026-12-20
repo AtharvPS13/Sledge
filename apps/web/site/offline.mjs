@@ -1,5 +1,8 @@
 import { chromium } from 'playwright'
 import { build } from 'esbuild'
+import { blockhash, generateKeyPairSigner, getBase64EncodedWireTransaction, getSignatureFromTransaction,
+  signTransactionMessageWithSigners } from '@solana/kit'
+import { genesis, memoMessage, program } from '../../../services/publisher/message.ts'
 import AxeBuilder from '@axe-core/playwright'
 import { testLiveries } from './livery.test.mjs'
 import { choose, evidence } from './evidence.mjs'
@@ -15,7 +18,7 @@ import checking from '../../../packages/contracts/fixtures/checking.json' with {
 import { buildTree, encodeRecord } from '../../../packages/verification/index.ts'
 import { initial } from '../../../packages/verification/vectors.ts'
 const files = new Map()
-for (const name of ['index.html', 'site.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css', 'scenery.css'])
+for (const name of ['index.html', 'site.js', 'room-proof.js', 'site.css', 'station.css', 'booking.css', 'coach.css', 'letters.css', 'scenery.css'])
   files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
 for (const name of ['station.svg', 'carriage.svg', 'coach.svg', 'sorting.svg', 'morning.svg', 'signal.svg', 'libre-caslon.woff2', 'barlow.woff2', 'dm-sans.woff2'])
   files.set('/' + name, await readFile('dist/release/site/' + name))
@@ -99,7 +102,7 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
         provider.failNextSheet = false
         return reply({}, 503)
       }
-      if (path === '/settings.json') return reply(settings)
+      if (path === '/settings.json') return reply(provider.devnetPublisher ? { ...settings, devnetPublisher: provider.devnetPublisher } : settings)
       if (path.endsWith('.woff2') || path.endsWith('.svg'))
         return route.fulfill({ body: files.get(path), contentType: path.endsWith('.svg') ? 'image/svg+xml' : 'font/woff2' })
       return route.fulfill({
@@ -167,6 +170,11 @@ async function session(index, intercept, beforeLogin, pass = 'skip', provider = 
         contentType: 'text/html',
         body: '<script>location.replace("https://site.test/")</script>',
       })
+    if (url.origin === 'https://api.devnet.solana.com' && provider.devnetRpc) {
+      assert.equal(req.headers().authorization, undefined)
+      assert.equal(req.headers().referer, undefined)
+      return reply(provider.devnetRpc(req.postDataJSON()))
+    }
     if (url.origin === api) {
       const h = { 'x-sledge-local': '1' }
       for (const k of ['authorization', 'content-type', 'if-match', 'idempotency-key'])
@@ -985,7 +993,7 @@ async function privateTicket(p) {
   await sealed()
 }
 
-// The release has no independent Memo reader. It must withhold shopping actions even
+// A release with no publisher pin must withhold shopping actions even
 // if the assignment response suggests them, and drop the letter on a changed binding.
 async function receiptJourney() {
   const room = structuredClone(checking.room)
@@ -1037,7 +1045,62 @@ async function receiptJourney() {
   await p.context().close()
 }
 
-// Only this isolated test page has a trusted reader. Exercise the same controller
+// The guarded hosted bundle must fetch its own reader and send only the signature to Devnet.
+async function hostedDevnetReceipt() {
+  const signer = await generateKeyPairSigner()
+  const { job, witnesses } = buildTree(initial)
+  const witness = witnesses[0]
+  const tx = await signTransactionMessageWithSigners(memoMessage(signer, encodeRecord(job),
+    { blockhash: blockhash('1'.repeat(32)), lastValidBlockHeight: 100n }))
+  const signature = getSignatureFromTransaction(tx)
+  const room = structuredClone(checking.room)
+  room.pins = { handle: job.handle, publisher: signer.address, network: 'devnet', genesis, program }
+  room.self.seat = witness.giver
+  const letter = { ...checking.letter, can: ['hide', 'check', 'ack'],
+    recipient: { ...checking.letter.recipient, seat: witness.receiver } }
+  const roster = witnesses.map(row => row.giver)
+  for (const index of [0, 9]) {
+    const methods = new Set()
+    const envelope = data => ({ data, revision: room.revision, activeVersion: 1, serverTime: room.joinBy })
+    const p = await session(index, async (url, reply) => {
+      if (url.pathname === '/v1/me/rooms') await reply({ data: [room], nextCursor: null })
+      else if (url.pathname.endsWith('/me/open')) {
+        room.revision++
+        await reply(envelope(letter))
+      } else if (url.pathname.endsWith('/me/receipt')) {
+        await reply({ ...envelope({ ...witness, signature }), roster })
+      } else {
+        assert.match(url.pathname, /\/rooms\/r_snow(\/status)?$/)
+        await reply(envelope(room))
+      }
+      return true
+    }, undefined, false, { devnetPublisher: signer.address, devnetRpc({ id, method, params }) {
+      methods.add(method)
+      let result
+      if (method === 'getGenesisHash') result = genesis
+      else {
+        assert.deepEqual(method === 'getSignatureStatuses' ? params[0] : [params[0]], [signature])
+        if (method === 'getSignatureStatuses') result = { value: [{ confirmationStatus: 'finalized', err: null }] }
+        else {
+          assert.equal(method, 'getTransaction')
+          result = { version: 0, meta: { err: null }, transaction: [getBase64EncodedWireTransaction(tx), 'base64'] }
+        }
+      }
+      return { jsonrpc: '2.0', id, result }
+    } })
+    await click(p, 'Letters')
+    await p.getByRole('button', { name: /Snow Day Readers/ }).click()
+    await click(p, 'Open my letter')
+    const check = p.getByRole('button', { name: 'Check receipt' })
+    await check.press('Enter')
+    await see(p, 'Inclusion confirmed for this assignment. This check covers your letter only.')
+    await p.getByRole('button', { name: 'Confirm recipient' }).waitFor()
+    assert.deepEqual([...methods].sort(), ['getGenesisHash', 'getSignatureStatuses', 'getTransaction'])
+    await p.context().close()
+  }
+}
+
+// This isolated test page controls the trusted reader's timing. Exercise the same controller
 // and React ticket as the release, without shipping a fixture or a test switch.
 async function verifiedTicket() {
   const { job, witnesses } = buildTree(initial)
@@ -1323,6 +1386,7 @@ try {
   await legacyClosure()
   await recoveryJourney()
   await receiptJourney()
+  await hostedDevnetReceipt()
   await verifiedTicket()
   await testLiveries(session)
   await accountJourney()

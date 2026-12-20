@@ -142,7 +142,8 @@ export async function retryConflict<T>(send: () => Promise<T>): Promise<T> {
 }
 
 export function createRoomService(client: DynamoDBClient, TableName: string,
-  options: { clock?: () => number; anchoring?: Omit<Pins, 'handle'> } = {}) {
+  options: { clock?: () => number; anchoring?: Omit<Pins, 'handle'>;
+    admission?: 'server-only' | 'solana-devnet-memo' | 'paused' } = {}) {
   const clock = options.clock ?? Date.now;
   async function get(Key: Item) {
     return (await client.send(new GetItemCommand({ TableName, Key, ConsistentRead: true }))).Item;
@@ -179,6 +180,9 @@ export function createRoomService(client: DynamoDBClient, TableName: string,
     enabled(await get(profileKey(p)), p);
     const previous = await replay(clock());
     if (previous) return previous;
+    if (options.admission === 'paused' || (options.admission && terms.settlement !== options.admission)) {
+      throw new RoomError('PAUSED');
+    }
     const now = clock();
     const join = Date.parse(terms.joinBy), send = Date.parse(terms.sendBy), open = Date.parse(terms.openAt);
     if (!(now < join && join + 2 * hour <= send && send <= open && open <= now + 30 * day)) throw new RoomError('INVALID');

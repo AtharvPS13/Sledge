@@ -36,7 +36,8 @@ export function privateReceipt(state: RoomState, edge: Edge, now: number) {
   if (!witness || witness.version !== anchor.job.version || witness.root !== anchor.job.root ||
       witness.previousRoot !== anchor.job.previousRoot || witness.handle !== anchor.job.handle) throw new RoomError('PAUSED');
   return receiptResponse.parse({ revision: state.revision, activeVersion: state.activeVersion,
-    serverTime: new Date(now).toISOString(), data: { ...witness, signature: anchor.signature } });
+    serverTime: new Date(now).toISOString(), roster: anchor.witnesses.map(w => w.giver),
+    data: { ...witness, signature: anchor.signature } });
 }
 
 export function resultFor(state: RoomState, row: Item | undefined, now: number) {

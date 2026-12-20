@@ -9,6 +9,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
   ['site/site.js','apps/web/site/main.tsx','browser'],
   ['site/reader.js','apps/web/site/reader.ts','browser'],
+  ['site/room-proof.js','apps/web/site/room-proof.ts','browser'],
   ['site/alpine.js','apps/web/site/alpine.mjs','browser'],
   ['site/models.js','apps/web/site/models.mjs','browser'],
   ['site/lost.js','apps/web/site/lost.mjs','browser'],
@@ -112,7 +113,7 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
     const result = await build({
       absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
-      minify: name === 'site/alpine.js' || name === 'site/lost.js' || name === 'site/reader.js',
+      minify: name === 'site/alpine.js' || name === 'site/lost.js' || name === 'site/reader.js' || name === 'site/room-proof.js',
       platform, format: platform === 'node' ? 'cjs' : 'esm',
       target: platform === 'node' ? 'node24' : 'es2022', jsx: 'automatic',
       outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
