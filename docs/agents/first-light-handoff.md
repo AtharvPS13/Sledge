@@ -1,5 +1,9 @@
 # Sledge First Light release handoff
 
+> **Staging update · 20 December 2026.** The [17:56 IST release record in #119](https://github.com/LightCreator1007/Sledge/issues/119#issuecomment-7886664465) confirms that Netlify deployed `21eeece`. [New exchanges require Solana Devnet receipts](https://github.com/LightCreator1007/Sledge/issues/120). Existing rooms keep their original settlement mode and publisher pins.
+>
+> The [05:02 IST First Light snapshot](https://github.com/LightCreator1007/Sledge/blob/3e3f4e78e8107600ddf76861dd7f951c17ce3155/docs/agents/first-light-handoff.md) and the subsequent rollback notes below describe the earlier server-only policy. The sample receipts are read-only. Do not sign or republish them.
+
 Verified on 20 December 2026. Check the [deployment tracker](https://github.com/LightCreator1007/Sledge/issues/115) and [release log](https://github.com/LightCreator1007/Sledge/issues/119) for later changes.
 
 ## What is live
