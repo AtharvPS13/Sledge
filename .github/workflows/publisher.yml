@@ -11,6 +11,8 @@ on:
       - 'services/api/rooms/progress.ts'
       - 'infra/local/**'
       - 'infra/template.yaml'
+      - 'infra/publisher.yaml'
+      - 'Makefile'
       - '.github/workflows/publisher.yml'
   push:
     branches: [main, 'feature/**', 'fix/**']
@@ -45,3 +47,9 @@ jobs:
             --silent --show-error --output /dev/null http://127.0.0.1:8000/
           npm test
       - run: ../../packages/verification/node_modules/.bin/esbuild reader.ts --bundle --platform=browser --format=esm --outfile="$RUNNER_TEMP/reader.mjs"
+
+      - name: Build and load the private publisher bundle
+        working-directory: .
+        run: |
+          make build-PublisherFunction ARTIFACTS_DIR="$RUNNER_TEMP/publisher"
+          node -e 'if (typeof require(process.argv[1]).publish !== "function") process.exit(1)' "$RUNNER_TEMP/publisher/publisher.js"
