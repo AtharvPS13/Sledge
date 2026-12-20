@@ -553,9 +553,12 @@ async function promptJourney() {
   }
 
   // A browser may connect without ever sending an HTTP request.
+  const accepted = once(promptServer, 'connection')
   const preconnect = connect(promptServer.address().port, '127.0.0.1')
+  let closeError
   try {
     await once(preconnect, 'connect')
+    const [peer] = await accepted
     const hostP = await playerOn(promptBase, 0, 1440)
     await choose(hostP, 'Room theme', 'Christmas Without Money')
     await click(hostP, 'List a postcard room')
@@ -867,10 +870,17 @@ async function promptJourney() {
     await see(targetP, 'From your Santa')
     await click(targetP, 'Acknowledge postcard')
     await see(targetP, 'Postcard received')
+
+    assert.equal(preconnect.readyState, 'open', 'The idle client closed before teardown')
+    assert.equal(peer.readyState, 'open', 'The server lost the idle connection before teardown')
+    assert.equal(peer.bytesRead + peer.bytesWritten, 0, 'The preconnect must stay unused')
   } finally {
     const closed = once(promptServer, 'close', { signal: AbortSignal.timeout(5000) })
     promptServer.close()
     promptServer.closeAllConnections()
-    await assert.doesNotReject(closed.finally(() => preconnect.destroy()), 'Closing the postcard fixture')
+    await closed.catch(error => { closeError = error })
+    preconnect.destroy()
   }
+  // Only report a shutdown failure if the journey itself succeeded.
+  if (closeError) throw new Error('Closing the postcard fixture', { cause: closeError })
 }
