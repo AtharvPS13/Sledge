@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Sledge Devnet publisher. Uses a dedicated, reviewed execution role and KMS signing key.
+Parameters:
+  TableName:
+    Type: String
+    AllowedPattern: '^[A-Za-z0-9_.-]{3,255}$'
+  PublisherRoleArn:
+    Type: String
+    AllowedPattern: '^arn:aws:iam::[0-9]{12}:role/[A-Za-z0-9_+=,.@/-]+$'
+  PublisherKeyArn:
+    Type: String
+    AllowedPattern: '^arn:aws:kms:[a-z0-9-]+:[0-9]{12}:key/[a-f0-9-]{36}$'
+  PublisherAddress:
+    Type: String
+    AllowedPattern: '^[1-9A-HJ-NP-Za-km-z]{32,44}$'
+  EnablePublisher:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'false'
+
+Conditions:
+  PublishingEnabled: !Equals [!Ref EnablePublisher, 'true']
+
+Resources:
+  PublisherFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: makefile
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-worker'
+      CodeUri: ..
+      Handler: publisher.publish
+      Runtime: nodejs24.x
+      Timeout: 25
+      MemorySize: 256
+      ReservedConcurrentExecutions: 1
+      Role: !Ref PublisherRoleArn
+      Environment:
+        Variables:
+          STAGE: staging
+          TABLE_NAME: !Ref TableName
+          PUBLISHER_KEY_ARN: !Ref PublisherKeyArn
+          PUBLISHER_ADDRESS: !Ref PublisherAddress
+      Events:
+        Minute:
+          Type: Schedule
+          Properties:
+            Schedule: rate(1 minute)
+            State: !If [PublishingEnabled, ENABLED, DISABLED]
+            Input: '{"kind":"publish-devnet"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+              MaximumEventAgeInSeconds: 60
+  PublisherLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-worker'
+      RetentionInDays: 7
