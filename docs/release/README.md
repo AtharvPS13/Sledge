@@ -1,5 +1,7 @@
 # Reproducing Sledge
 
+For the 20 December 2026 release, see the [Winter Hacks writeup, evidence and captain checklist](winter-hacks.md).
+
 Ten friends have drawn names. Two people have protected their gift assignments. A third leaves. Redrawing everyone risks duplicate orders. Sledge first pauses spending, revokes the departing member and looks for a valid assignment that changes the fewest surviving givers. It preserves protected pairs and rules out exclusions in both directions. If a protected pair would break or fewer than four people remain, shopping stays on hold.
 
 ## What a reviewer can run
