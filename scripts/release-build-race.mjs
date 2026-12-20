@@ -6,7 +6,7 @@ import { gzipSync } from 'node:zlib'
 
 const gzip = (bytes) => gzipSync(bytes, { level: 9 }).length
 const files = {}
-for (const name of ['404.html', 'lost.css', 'lost.js', 'site.js']) {
+for (const name of ['404.html', 'lost.css', 'lost.js', 'site.js', 'alpine.js', 'models.js']) {
   files[name] = await readFile('dist/release/site/' + name)
   console.log(name, files[name].length, 'raw,', gzip(files[name]), 'gzip-9')
 }
@@ -17,11 +17,19 @@ assert.doesNotMatch(
   files['site.js'].toString(),
   /Aboard the Express|North Star ready|gl_Position|data-alpine-launch/,
 )
-assert.match(files['lost.js'].toString(), /North Star ready/)
+assert.doesNotMatch(files['lost.js'].toString(), /North Star ready|gl_Position|new AudioContext/)
+assert.match(files['alpine.js'].toString(), /North Star ready/)
 const cold = ['404.html', 'lost.css', 'lost.js'].reduce((total, name) => total + gzip(files[name]), 0)
 console.log('Cold 404', cold)
-assert.ok(cold <= 64 * 1024)
-assert.ok(gzip(files['lost.js']) <= 32 * 1024)
+const game = ['lost.css', 'lost.js', 'alpine.js', 'models.js']
+const withinBudget = (shell, total) => shell < 65536 && total <= 5000000
+assert.ok(withinBudget(65535, 5000000))
+assert.ok(!withinBudget(65536, 5000000))
+assert.ok(!withinBudget(65535, 5000001))
+const total = game.reduce((sum, name) => sum + gzip(files[name]), 0)
+const raw = game.reduce((sum, name) => sum + files[name].length, 0)
+console.log('Complete game', raw, 'raw,', total, 'gzip-9')
+assert.ok(withinBudget(cold, total) && raw <= 5000000)
 
 // Rebuild the same revision without the two launcher lines. Unrelated changes
 // in the rest of the app must neither consume nor subsidise the launcher budget.
