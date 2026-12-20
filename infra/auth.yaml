@@ -10,12 +10,18 @@ Parameters:
   DomainPrefix:
     Type: String
     AllowedPattern: '^[a-z0-9][a-z0-9-]{0,61}[a-z0-9]$'
+  VerifiedSender:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-zA-Z0-9._+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+    Description: Optional project mailbox verified in SES in this region. Requires production sending access for public sign-up.
   EnableEmailSignup:
     Type: String
     Default: 'false'
     AllowedValues: ['false', 'true']
     Description: Allow public registration with email verification. Keep true on approved self-service stacks.
 Conditions:
+  BrandedMail: !Not [!Equals [!Ref VerifiedSender, '']]
   EmailSignupEnabled: !Equals [!Ref EnableEmailSignup, 'true']
 Resources:
   Pool:
@@ -26,6 +32,37 @@ Resources:
       UsernameConfiguration:
         CaseSensitive: false
       AutoVerifiedAttributes: [email]
+      EmailConfiguration: !If
+        - BrandedMail
+        - EmailSendingAccount: DEVELOPER
+          SourceArn: !Sub 'arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${VerifiedSender}'
+          From: !Sub 'Sledge <${VerifiedSender}>'
+        - !Ref AWS::NoValue
+      VerificationMessageTemplate: !If
+        - BrandedMail
+        - DefaultEmailOption: CONFIRM_WITH_CODE
+          EmailSubject: Your Sledge verification code
+          EmailMessage: |-
+            <div lang="en" style="background:#edf3fa;padding:24px 10px;color:#132d59;font:16px/1.5 Arial,sans-serif">
+              <div style="max-width:500px;margin:auto;background:#fffdf6">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#132d59;color:#fff4d6">
+                  <tr>
+                    <td style="padding:18px 0 18px 20px;font:32px/1 Georgia,serif"><span aria-hidden="true" style="color:#ffd38e">&#10022;</span> Sledge</td>
+                    <td align="right" style="padding:18px 20px 18px 0;font:bold 11px/1.45 Arial,sans-serif;letter-spacing:2px">ALPINE<br>EXPRESS</td>
+                  </tr>
+                </table>
+                <div style="padding:28px 22px">
+                  <h1 style="margin:0 0 12px;font:normal 32px/1.12 Georgia,serif">Your station code</h1>
+                  <p style="margin:0">Enter this code on the Sledge sign-in page to confirm your email or reset your password.</p>
+                </div>
+                <div style="border-top:1px dashed #8496b2;border-bottom:1px dashed #8496b2;background:#f6f9ff;padding:18px 0;text-align:center;font:bold 35px/1.2 'Courier New',monospace;letter-spacing:6px;color:#a32138">{####}</div>
+                <div style="padding:24px 22px;font-size:15px">
+                  <p style="margin:0 0 8px"><strong>Keep this code to yourself.</strong></p>
+                  <p style="margin:0">If you didn’t request it, you can ignore this email. Your account won’t change.</p>
+                </div>
+              </div>
+            </div>
+        - !Ref AWS::NoValue
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: !If [EmailSignupEnabled, false, true]
       AccountRecoverySetting:
