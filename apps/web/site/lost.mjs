@@ -389,7 +389,7 @@ precision mediump float;
 varying vec4 tint;
 void main(){ gl_FragColor=tint; }`
 
-function renderer(canvas) {
+function renderer(canvas, display) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) return
   const buffers = []
@@ -1158,6 +1158,8 @@ function renderer(canvas) {
     }
   }
   let quality = 1,
+    detailed = false,
+    steady = 0,
     width = 0,
     height = 0,
     slow = 0
@@ -1170,14 +1172,28 @@ function renderer(canvas) {
   height = canvas.clientHeight
   function draw(g, menu, elapsed, ghost, replay) {
     if (!height || !width) return
+    const aspect = width / height
+    const wide = width >= 960 && height >= 610 && aspect >= 4 / 3
+    const panorama = wide && display.panorama && !menu && !replay
+    if (detailed !== (wide && display.hd)) {
+      detailed = wide && display.hd
+      quality = 1
+      slow = steady = 0
+    }
     // Isolated long frames need no quality change. Sustained missed refreshes do.
     slow = max(0, slow + (elapsed > 0.026 ? 1 : -0.14))
+    steady = elapsed < 0.022 ? steady + elapsed : 0
     if (slow > 5) {
       quality = max(0.52, quality * 0.86)
       slow = 0
+    } else if (quality < 1 && steady > 4) {
+      // Recover resolution after startup or a transient stall, without
+      // repeatedly reallocating the drawing buffer near the threshold.
+      quality = min(1, quality + 0.08)
+      steady = 0
     }
-    const aspect = width / height
-    const scale = min(1.5, devicePixelRatio, Math.sqrt(905000 / (width * height))) * quality
+    const pixels = detailed ? 2073600 : 905000
+    const scale = min(detailed ? 2 : min(1.5, devicePixelRatio), Math.sqrt(pixels / (width * height))) * quality
     const w = floor(width * scale),
       h = floor(height * scale)
     if (canvas.width !== w || canvas.height !== h) {
@@ -1195,7 +1211,11 @@ function renderer(canvas) {
     const pitch = clamp(y * 0.69, 0, 3.6)
     const portrait = aspect < 0.85,
       zoom = clamp((aspect - 0.4) / 0.85)
-    const lens = replay ? 1.02 : menu ? 1.61 : (1.12 + 0.5 * zoom) * (1 - 0.13 * clamp((g.speed - 8) / 3))
+    const lens = replay
+      ? 1.02
+      : menu
+        ? 1.61
+        : (1.12 + 0.5 * zoom - (panorama ? 0.13 : 0)) * (1 - 0.13 * clamp((g.speed - 8) / 3))
     const grade = (hill(d + 18) - hill(d)) / 18
     const tiny = width < 290
     gl.uniform3f(
@@ -1218,10 +1238,18 @@ function renderer(canvas) {
       gl.uniform4f(u.windowView, 0, 0, 0, 0)
       gl.uniform4f(
         u.cam,
-        menu ? 0 : x * mix(0.79, 1, clamp(y - 3)),
-        menu ? (width < 290 ? 1.37 : height < 535 ? 1.68 : 1.84) : 4.25 - 0.52 * zoom + pitch,
+        menu ? (wide ? -1.14 : 0) : x * mix(0.79, 1, clamp(y - 3)),
+        menu
+          ? width < 290
+            ? 1.37
+            : height < 535
+              ? 1.68
+              : wide
+                ? 2.42
+                : 1.84
+          : 4.25 - 0.52 * zoom + pitch + (panorama ? 1.48 : 0),
         d,
-        menu ? 5.85 : 6.18 + zoom * 1.18,
+        menu ? 5.85 : 6.18 + zoom * 1.18 + (panorama ? 1.75 : 0),
       )
     }
     gl.uniform4f(u.curve, bend(d), slope, hill(d), -slope * 0.63)
@@ -1242,7 +1270,7 @@ function renderer(canvas) {
     gl.uniform1f(u.layer, 0)
     gl.disable(gl.BLEND)
     gl.enable(gl.DEPTH_TEST)
-    for (const [z, drawFlags] of flags) if (!menu && z > d && z < d + 46) drawFlags()
+    for (const [z, drawFlags] of flags) if (z > d && z < d + 46) drawFlags()
     for (const [z, drawArch] of arches) {
       if (z < d + 64 && z > d - (y >= 3 ? 0 : 8)) drawArch()
     }
@@ -1280,7 +1308,7 @@ function renderer(canvas) {
     }
     if (menu) {
       gl.enable(gl.BLEND)
-      shadow(0, 0.06, 0, 0.8)
+      shadow(0, 0.06, 0, wide ? 1.19 : 0.8)
       gl.disable(gl.BLEND)
       character(
         rider,
@@ -1288,11 +1316,12 @@ function renderer(canvas) {
         0.08,
         0,
         PI - 0.48 + 0.22 * sin(t * 1.2),
-        width < 290 ? 0.69 : height < 535 ? 0.81 : portrait ? 1 : 1.06,
+        width < 290 ? 0.69 : height < 535 ? 0.81 : wide ? 1.48 : portrait ? 1 : 1.06,
         0,
         t * 7,
         0,
       )
+      for (const k of [0, 1]) snowflakes[k](sin(t) * 0.65, 1 - ((t + k * 3) % 6) * 1.25, -4)
       return
     }
     for (const z of [84, 240])
@@ -1669,6 +1698,8 @@ export function mount(launcher, onExit) {
     replayTime,
     reader = media.matches
   const held = new Map()
+  const display = { hd: false, panorama: false }
+  const toggle = (id, label) => button(id, label, `class="wide" aria-pressed="${display[id]}"`)
   let tilt = false,
     pending = false,
     attempt = 0,
@@ -1734,7 +1765,7 @@ export function mount(launcher, onExit) {
   }
   if (!reader) {
     try {
-      view = renderer(canvas)
+      view = renderer(canvas, display)
     } catch {
       view = null
     }
@@ -1779,8 +1810,14 @@ export function mount(launcher, onExit) {
     canvas.hidden = reader
     show(
       'platform',
-      `<div class="top">${exitButton}${reader ? '' : button('text', 'Play by turns')}</div>
-      <div class="title"><p>Platform 404</p><h2>Alpine Express</h2>
+      `<div class="top">${exitButton}${reader ? '' : '<div>' + toggle('hd', 'HD scenery') + button('text', 'Play by turns') + '</div>'}</div>
+      <div class="title"><p>Platform 404</p>
+      <svg class="crest" viewBox="0 0 260 54" aria-hidden="true" fill="#ffda94">
+        <circle cx="152" cy="26" r="18"/>
+        <path fill="#132d59" stroke="#ffda94" stroke-width="2" d="M0 48H50L85 22L98 30L129 4L161 33L179 21L211 48H260"/>
+        <path d="M57 48L85 22L77 38L83 36L76 48ZM79 48L129 4L113 30L125 24L112 48ZM165 48L179 21L157 37L162 36L147 48Z"/>
+        <path stroke="#ffda94" d="M18 41H53M207 41H242M31 34H63M198 34H229"/>
+      </svg><h2>Alpine Express</h2>
       ${reader ? '' : '<div>Beat the train · Ring all four bells</div>'}</div>
       <div class="boarding">
         <div class="choice">${button('prev', '‹', 'aria-label="Previous rider"')}
@@ -1798,13 +1835,15 @@ export function mount(launcher, onExit) {
     const { lives, score, d, bank } = g
     const message = advice(g)
     const ready = canSpin(g) || onKicker(g)
-    const key = [lives, score, floor(d), bank, message, g.shield, g.style, ready].join('/')
+    const gap = Math.round(d - engine(g.t))
+    const key = [lives, score, floor(d), bank, message, g.shield, g.style, !!ready, gap].join('/')
     if (scene.dataset.reading === key) return
     scene.dataset.reading = key
     const values = [
       ['.punch', '♥'.repeat(lives) + '♡'.repeat(3 - lives) + (g.shield ? ' ✚' : '')],
       ['.count', '★ ' + score + ' / 18'],
       ['.metres', floor(d) + ' m'],
+      ['.gap', gap ? abs(gap) + (gap > 0 ? ' m ahead' : ' m behind') : 'Level'],
       ['.cue', message],
       ['.tally', g.bells + ' / 4' + (g.style ? '  ·  ' + g.style : '')],
       ['[data-do="jump"]', ready ? 'Spin' : 'Jump'],
@@ -1828,8 +1867,9 @@ export function mount(launcher, onExit) {
     if (reader) return turns()
     show(
       'run',
-      `<div class="top"><div class="stub"><span class="punch" role="img"></span><span class="count"></span><span class="metres"></span></div>
-      <div>${button('mute', muted ? 'Sound on' : 'Mute')}${pauseButton}</div></div>
+      `<div class="top"><div class="stub"><span class="punch" role="img"></span><span class="count"></span><span class="metres"></span>
+      <span class="wide margin"><svg viewBox="0 0 34 24" aria-hidden="true"><path d="M2 2H15V5H13V9H24V6H22V3H29V6H27V9L31 12V16H3V5H2ZM6 5V10H10V5ZM30 16L34 21H30Z" fill-rule="evenodd"/><circle cx="8" cy="19" r="4"/><circle cx="18" cy="19" r="3"/><circle cx="26" cy="19" r="3"/></svg><span class="gap"></span></span></div>
+      <div>${toggle('panorama', 'Wide view <kbd>C</kbd>')}${button('mute', muted ? 'Sound on' : 'Mute')}${pauseButton}</div></div>
       <div class="chimes" role="img"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4a2 2 0 0 1 4 0Q20 6 19 14l3 4H2l3-4Q4 6 10 4M9 19h6a3 3 0 0 1-6 0"/></svg><span class="tally"></span></div>
       <div role="status" class="cue"></div>
       <div class="drive"><div>${tilt ? centre : arrows}</div>
@@ -1974,6 +2014,11 @@ export function mount(launcher, onExit) {
   }
   function action(id) {
     if (id === 'exit') return close()
+    if (id === 'hd' || id === 'panorama') {
+      display[id] = !display[id]
+      get('[data-do="' + id + '"]').setAttribute('aria-pressed', display[id])
+      return
+    }
     if (id === 'tilt' || id === 'buttons') return chooseTilt(id === 'tilt')
     if (id === 'centre') return resetTilt()
     if (pending) return
@@ -2043,6 +2088,7 @@ export function mount(launcher, onExit) {
       action(key === 'arrowleft' ? 'prev' : 'next')
     }
     if (mode !== 'run' || (key === ' ' && e.target.closest('button'))) return
+    if (key === 'c' && !e.repeat && get('[data-do=panorama]').offsetWidth) return action('panorama')
     const direction = { arrowleft: -1, arrowright: 1, a: -1, d: 1 }[key]
     if (direction) held.set(key, direction)
     else if (['arrowup', ' ', 'b'].includes(key)) {

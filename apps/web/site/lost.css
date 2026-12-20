@@ -382,3 +382,95 @@ dialog.alpine { container-type: size }
   .alpine .cue { font-size: .75rem }
   .alpine .chimes { font-size: .74rem; left: .25rem }
 }
+
+/* A hanging enamel sign and a perforated boarding pass on wide screens. */
+.alpine .wide, .alpine .crest { display: none }
+.alpine .top button { border-radius: .55rem; box-shadow: 0 2px #0a2148 }
+.alpine .top [aria-pressed=true] { background: var(--brass); color: var(--ink) }
+.alpine kbd {
+  padding: .1rem .38rem;
+  margin-left: .28rem;
+  font: inherit;
+  border: 1px solid;
+  border-bottom-width: 3px;
+  border-radius: .28rem;
+}
+.alpine .paper:not(.ticket) { border-radius: 1rem; box-shadow: 0 .35rem #b6c6de, 0 1rem 5rem #08193870 }
+.alpine .paper:not(.ticket) button { border-radius: .5rem }
+.alpine .ticket { border-radius: .6rem; box-shadow: 0 .3rem #b6c6de, 0 1rem 6rem #08193880 }
+.alpine .ticket svg { border-radius: .36rem }
+.alpine .ticket button { border-radius: .43rem }
+.alpine .drive button[data-do=jump] { background: linear-gradient(#c33342, #a81634) }
+@container (min-width: 960px) and (min-height: 610px) and (min-aspect-ratio: 4/3) {
+  .alpine .wide { display: inline-flex; align-items: center; gap: .3rem }
+  .alpine .top { padding: .7rem .9rem }
+  .alpine .top .margin { border-left: 1px dashed #8a511f; padding-left: .8rem; min-width: 9.1rem }
+  .alpine .margin svg { width: 1.7rem; fill: var(--wax) }
+  .alpine .chimes { left: 1.6rem; top: 5rem; font-size: 1rem }
+  .alpine .cue { top: 12%; font-size: 1.06rem; border-radius: .6rem }
+  .alpine .drive { padding: .7rem .9rem }
+  .alpine[data-mode=platform] canvas:not([hidden]) + .scene {
+    align-items: start;
+    justify-content: center;
+    background: linear-gradient(90deg,#061c4c7a,transparent 56%);
+    --pass: min(35cqw, 29rem);
+    --edge: clamp(2rem, 5cqw, 8rem);
+  }
+  .alpine[data-mode=platform] .top { position: absolute; inset: .6rem .65rem auto; width: auto }
+  .alpine canvas:not([hidden]) + .scene .title {
+    position: relative;
+    top: auto;
+    align-self: start;
+    width: var(--pass);
+    margin-left: var(--edge);
+    transform: none;
+    padding: clamp(.9rem,2.7cqh,1.7rem) .6rem;
+    border-radius: 50% 50% .5rem .5rem / 17% 17% .5rem .5rem;
+    z-index: 1;
+  }
+  .alpine canvas:not([hidden]) + .scene .title h2 { font-size: min(4.5cqw, 3.8rem) }
+  .alpine canvas:not([hidden]) + .scene .crest { display: block; margin: .27rem auto; width: 70%; max-height: 7cqh }
+  .alpine canvas:not([hidden]) + .scene .boarding {
+    position: relative;
+    width: calc(var(--pass) - 1.2rem);
+    margin-left: calc(var(--edge) + .6rem);
+    padding: clamp(.75rem,2.5cqh,1.6rem) clamp(1rem,2.5cqw,2rem) 1.15rem;
+    background: linear-gradient(100deg,#fff5dd,#fffdf5);
+    border-radius: 0 0 .7rem .7rem;
+    box-shadow: 0 5px 0 #c59863,0 1.7rem 3.5rem #061c4c59;
+  }
+  .alpine .boarding:before { display: none }
+  .alpine .boarding p { border-bottom: 2px dashed #be9165; padding-bottom: .87rem }
+  .alpine .boarding .go { margin-top: .45rem; padding: 1rem }
+  .alpine .choice { gap: .38rem }
+  .alpine .choice strong { font-size: min(2.3cqw,1.9rem) }
+  .alpine .boarding small { font-size: .86rem }
+  .alpine .paper.ticket { width: min(94%, 32rem); padding: 1.45rem 2rem }
+}
+@media (hover:hover) and (pointer:fine) and (not (any-pointer:coarse)) {
+  @container (min-width:960px) {
+    .alpine .steering:not(:has([data-do=tilt][aria-pressed=true])) { display: none }
+    .alpine .boarding small { display: block }
+    .alpine .drive button:not([data-do=centre]) { border-radius: .7rem; font-size: 1rem; min-height: 54px; min-width: 64px }
+    .alpine .drive :is([data-do=jump],[data-do=boost])::after { font-size: .76rem; font-weight: 650; margin-left: .48rem; border: 1px solid; padding: .14rem .3rem; border-radius: .23rem }
+    .alpine .drive [data-do=jump]::after { content: "Space" / "" }
+    .alpine .drive [data-do=boost]::after { content: "B" / "" }
+    .alpine .signal { display: inline; margin-right: .44rem }
+    .alpine .drive button:is([data-do=left],[data-do=right]) { font-size: 1.5rem }
+  }
+}
+@container (min-height: 700px) and (max-width: 519px) {
+  .alpine .title { width: min(84%,21rem); padding-block: .98rem .8rem }
+  .alpine .title h2 { font-size: 8.9cqw }
+  .alpine canvas:not([hidden]) + .scene .boarding {
+    background: linear-gradient(#fbfdfffa, #ecf4ff);
+    padding: .86rem .94rem 1.05rem;
+    border: 1px solid #ffffffe0;
+    border-radius: 1.25rem;
+    box-shadow: 0 .3rem 0 #a0bedb,0 .65rem 1.8rem #12275335;
+  }
+  .alpine .boarding:before { display: none }
+  .alpine .drive button { min-height: 68px; min-width: 18cqw }
+  .alpine .drive button[data-do=jump] { min-width: 21cqw }
+  .alpine .drive > div { gap: .55rem }
+}
