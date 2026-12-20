@@ -426,6 +426,7 @@ export function PromptBoard({
           <div className="flex flex-wrap items-center gap-3">
             <Button
               type="submit"
+              data-action="primary"
               variant="primary"
               disabled={!composerEnabled}
               busy={Boolean(composer.busy)}

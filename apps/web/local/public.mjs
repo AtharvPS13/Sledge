@@ -300,7 +300,9 @@ try {
       assert.deepEqual((await current(0)).avoid, [excluded])
       assert.equal((await current(0)).preference, 'Moon')
       assert.equal((await current(1)).preference, undefined)
-      assert.ok(await host.getByRole('button', { name: 'Draw postcard names' }).isDisabled())
+      const draw = host.getByRole('button', { name: 'Draw postcard names' })
+      assert.ok(await draw.isDisabled())
+      assert.equal(await draw.evaluate(el => getComputedStyle(el).textShadow), 'none')
       assert.ok(!await host.getByText(excluded, { exact: true }).isVisible())
       await evidence(host, 'postcard-ready')
       await click(host, 'Edit preference')
@@ -569,7 +571,9 @@ async function promptJourney() {
     await see(authorP, 'Prompt board unavailable')
     const authorConsent = authorP.getByRole('checkbox', { name: /Opt in to preset room prompts/i })
     assert.equal(await authorConsent.isChecked(), false)
-    assert.equal(await authorP.getByRole('button', { name: 'Post preset answer' }).isDisabled(), true)
+    const post = authorP.getByRole('button', { name: 'Post preset answer' })
+    assert.ok(await post.isDisabled())
+    assert.equal(await post.getAttribute('data-action'), 'primary')
     // Zero free-text, upload, email, tel, or URL controls anywhere in prompt UI
     assert.equal(
       await authorP.locator('textarea, input[type="text"], input[type="file"], input[type="email"], input[type="tel"], input[type="url"]').count(),
@@ -599,8 +603,24 @@ async function promptJourney() {
     await booksRadio.focus()
     await authorP.keyboard.press('Space')
     assert.equal(await booksRadio.isChecked(), true)
-    await authorP.getByRole('button', { name: 'Post preset answer' }).focus()
+    assert.match(await post.evaluate(el => getComputedStyle(el).backgroundImage), /radial-gradient/)
+    const pending = Promise.withResolvers()
+    await authorP.route('**/v1/postcards', async route => {
+      await pending.promise
+      await route.continue()
+    }, { times: 1 })
+    await post.focus()
     await authorP.keyboard.press('Enter')
+    try {
+      await authorP.getByText('Updating…', { exact: true }).waitFor()
+      assert.ok(await post.isDisabled())
+      assert.deepEqual(await post.evaluate(el => {
+        const css = getComputedStyle(el)
+        return [css.backgroundImage, css.textShadow, css.opacity]
+      }), ['none', 'none', '1'])
+    } finally {
+      pending.resolve()
+    }
     const authorAlias = (await pCurrent(1)).alias
     await authorP.locator('[data-testid^="prompt-entry-"]').first().waitFor()
     const [firstPost] = (await pCurrent(1)).prompts
@@ -609,8 +629,7 @@ async function promptJourney() {
     assert.equal(firstPost.alias, authorAlias)
     assert.equal(await authorP.locator('.paper').evaluate((el) => /\bAsha\b/i.test(el.textContent ?? '')), false)
     assert.equal(await authorP.getByRole('button', { name: `Hide answer from ${authorAlias}` }).count(), 0)
-    const transition = await authorP.getByRole('button', { name: 'Post preset answer' })
-      .evaluate(el => getComputedStyle(el).transitionProperty)
+    const transition = await post.evaluate(el => getComputedStyle(el).transitionProperty)
     assert.doesNotMatch(transition, /all|color|opacity/, 'busy colors must change together')
     await evidence(authorP, 'c11-active-board')
 
@@ -622,7 +641,7 @@ async function promptJourney() {
     expectedStatus.delete(authorP)
     await see(authorP, 'Christmas Without Money')
     assert.equal(await authorP.locator(`[data-testid="prompt-entry-${firstPost.contentId}"]`).count(), 1)
-    assert.equal(await authorP.getByRole('button', { name: 'Post preset answer' }).isDisabled(), true)
+    assert.ok(await post.isDisabled())
 
     // 5. Stale revision on prompt mutation returns 409 and prompts refresh cleanly in UI.
     // readerP was loaded before Author opted in and posted, so its revision is stale.
@@ -643,6 +662,7 @@ async function promptJourney() {
     assert.ok((await entryCard.textContent())?.includes('Books'))
     assert.equal(await readerP.locator('.paper').evaluate((el) => /\bAsha\b/i.test(el.textContent ?? '')), false)
 
+    assert.equal(await entryCard.locator('button[data-action]').count(), 0)
     await click(readerP, `Hide answer from ${authorAlias}`)
     await readerP.getByText('Hidden response').waitFor()
     const hiddenText = await entryCard.textContent()
