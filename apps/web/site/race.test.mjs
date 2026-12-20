@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { race, advance, advice, engine, inclination } from './lost.mjs'
+import { race, advance, advice, engine, inclination, inkX } from './alpine.mjs'
 
 function drive(seed, rider, roof) {
   const g = race(seed, rider)
@@ -101,9 +101,9 @@ test('bank caps at two, boosting spends no stars and offers no immunity', () => 
 
 test('four ramp jumps, five spins and Mira’s letter are possible on the same ticket', () => {
   for (const rider of [0, 1, 2]) {
-    for (const roof of [true, false]) {
+    for (const [roof, boosted] of [[true, true], [true, false], [false, false]]) {
       const g = race(24, rider)
-      let previous = 0
+      let previous = 0, spent = false, cueFrames = 0, frames = 0
       while (!g.done) {
         const { d, x, vx } = g
         const line =
@@ -120,7 +120,7 @@ test('four ramp jumps, five spins and Mira’s letter are possible on the same t
                   : d < 269
                     ? 0
                     : d < 315
-                      ? 1
+                      ? inkX(g.returnLine, d + 2)
                       : d < 375
                         ? -1.6
                         : -0.7
@@ -130,9 +130,22 @@ test('four ramp jumps, five spins and Mira’s letter are possible on the same t
           [21, 72, 129, 219, 366].some(reached) ||
           (roof && (reached(178) || reached(181) || reached(246))) ||
           g.obstacles.some((o) => reached(o.d - 3.1) && !g.riding)
+        const boost = boosted && reached(169)
+        const bank = g.bank
         previous = d
-        advance(g, { turn, jump, boost: roof && reached(169) }, 1 / 60)
+        if (advice(g)) cueFrames++
+        frames++
+        advance(g, { turn, jump, boost }, 1 / 60)
+        if (boost) {
+          assert.equal(g.bank, bank - 1)
+          spent = true
+        }
       }
+      assert.equal(spent, boosted)
+      assert.equal(!!g.boarded, roof)
+      assert.equal(g.riding, false)
+      assert.equal(g.marks, 7)
+      assert.ok(cueFrames / frames < 0.35, String(cueFrames / frames))
       assert.equal(g.d, 404)
       assert.equal(g.lives, 3)
       assert.equal(g.bells, 4)
@@ -256,4 +269,37 @@ test('steering projects gravity in all four screen rotations and rejects missing
   }
   assert.equal(inclination(null, 15, 0), undefined)
   assert.equal(inclination(15, NaN, 0), undefined)
+})
+
+test('the return line follows the opening, stays clear of ice and awards one optional surge', () => {
+  function opening(turn, fps) {
+    const g = race(24)
+    while (g.d < 39) advance(g, { turn }, 1 / fps)
+    return g
+  }
+  const left = opening(-1, 30)
+  const right = opening(1, 60)
+  assert.deepEqual(left.returnLine, opening(-1, 120).returnLine)
+  assert.notDeepEqual(left.returnLine, right.returnLine)
+  for (const g of [left, right]) {
+    for (let d = 294; d <= 298; d += 0.1) assert.ok(inkX(g.returnLine, d) - 0.65 > -1.45 + 2.1)
+    for (const star of g.stars.slice(12, 15)) {
+      assert.equal(star.x, inkX(g.returnLine, star.d))
+      Object.assign(g, { d: star.d - 0.03, x: star.x, vx: 0, speed: 8 })
+      advance(g, {}, 1 / 120)
+      assert.ok(star.caught)
+    }
+    assert.equal(g.marks, 7)
+    assert.equal(g.surge, 1)
+    advance(g, {}, 0.05)
+    assert.ok(g.surge < 1)
+    assert.deepEqual(race(g.seed).opening, [])
+  }
+  const miss = opening(0, 60)
+  Object.assign(miss, { d: 310.97, speed: 8, x: 1, marks: 3 })
+  advance(miss, {}, 1 / 120)
+  assert.ok(miss.stars[14].caught)
+  assert.equal(miss.marks, 3)
+  assert.equal(miss.surge, 0)
+  assert.equal(miss.lives, 3)
 })

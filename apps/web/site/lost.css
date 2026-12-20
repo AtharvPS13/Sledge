@@ -479,3 +479,28 @@ dialog.alpine { container-type: size }
   .alpine .drive button[data-do=jump] { min-width: 21cqw }
   .alpine .drive > div { gap: .55rem }
 }
+
+.alpine {
+  --ink: #172942;
+  --card: #fff5e3;
+  --brass: #ffdb94;
+}
+.alpine .boarding .question {
+  font: italic 1.12rem Georgia, serif;
+  margin: .3rem 0;
+}
+.alpine .boarding .question + p { margin-top: .25rem }
+.alpine .ticket p { margin-block: .36rem }
+@container (height < 720px) {
+  .alpine .boarding .question { display: none }
+}
+@container (width < 960px) {
+  .alpine .top .margin {
+    display: inline;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}

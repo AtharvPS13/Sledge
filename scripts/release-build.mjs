@@ -9,6 +9,8 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const entries = [
   ['site/site.js','apps/web/site/main.tsx','browser'],
   ['site/reader.js','apps/web/site/reader.ts','browser'],
+  ['site/alpine.js','apps/web/site/alpine.mjs','browser'],
+  ['site/models.js','apps/web/site/models.mjs','browser'],
   ['site/lost.js','apps/web/site/lost.mjs','browser'],
   ['web/entry.js', 'apps/web/entry.ts', 'browser'],
   ['web/public-preview.js', 'apps/web/public-preview.ts', 'browser'],
@@ -110,12 +112,14 @@ export async function releaseBuild(dest, lambdaOnly = false, env = process.env) 
   for (const [name, input, platform] of lambdaOnly ? entries.slice(-1) : entries) {
     const result = await build({
       absWorkingDir: root, entryPoints: [input], bundle: true, write: false, metafile: true,
-      minify: name === 'site/lost.js' || name === 'site/reader.js',
+      minify: name === 'site/alpine.js' || name === 'site/lost.js' || name === 'site/reader.js',
       platform, format: platform === 'node' ? 'cjs' : 'esm',
       target: platform === 'node' ? 'node24' : 'es2022', jsx: 'automatic',
       outfile: resolve(dest, lambdaOnly ? 'handler.js' : name), sourcemap: false,
     });
-    if (name === "site/site.js" && result.metafile.inputs["apps/web/site/lost.mjs"]) {
+    if (['site/site.js', 'site/lost.js'].includes(name) &&
+        ['lost', 'alpine', 'models'].some(id => input !== 'apps/web/site/' + id + '.mjs' &&
+          result.metafile.inputs['apps/web/site/' + id + '.mjs'])) {
       throw new Error("Race code in the initial app");
     }
     checkReleaseGraph(result.metafile);

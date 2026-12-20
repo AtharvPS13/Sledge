@@ -11,6 +11,8 @@ import { createRepairService } from '../../../services/api/rooms/repair.ts'
 import { email, names, origin, pilotNames } from './shared.ts'
 
 const lostAssets = new Map([
+  ['/alpine.js', ['alpine.mjs', 'text/javascript']],
+  ['/models.js', ['models.mjs', 'text/javascript']],
   ['/lost.js', ['lost.mjs', 'text/javascript']],
   ['/lost.css', ['lost.css', 'text/css']],
   ['/libre-caslon.woff2', ['libre-caslon.woff2', 'font/woff2']],
@@ -119,8 +121,8 @@ export async function start(port: number, options?: { reviewers?: string[] }) {
       const lostAsset = lostAssets.get(path)
       if (req.method === 'GET' && lostAsset) {
         const file = new URL('../site/' + lostAsset[0], import.meta.url)
-        // Match the release's two self-contained 404 files even before a release build.
-        const content = path.startsWith('/lost.')
+        // Match the release's standalone race assets even before a release build.
+        const content = path.endsWith('.js') || path.endsWith('.css')
           ? (await build({ entryPoints: [fileURLToPath(file)], bundle: true, format: 'esm', write: false })).outputFiles[0].contents
           : await readFile(file)
         res.writeHead(200, { 'Content-Type': lostAsset[1] }).end(content)

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { Sledge } from './Scenery.tsx'
 
 // Load only on request. Keep failed module URLs out of the next import's cache.
-let assets: Promise<{ mount: (source: HTMLElement, onExit: () => void) => () => void }> | undefined
+let assets: Promise<{ load: () => Promise<(source: HTMLElement, onExit: () => void) => () => void> }> | undefined
 let attempt = 0
 function load() {
   if (!assets) {
@@ -28,6 +28,7 @@ function load() {
 export function Play() {
   const source = useRef<HTMLButtonElement>(null)
   const close = useRef<(() => void) | undefined>(undefined)
+  const request = useRef(0)
   const position = useRef(0)
   const [state, setState] = useState('idle')
   useLayoutEffect(() => () => close.current?.(), [])
@@ -39,14 +40,17 @@ export function Play() {
   async function play() {
     // Loading and failure feedback can move the centred Profile card at high zoom.
     if (state === 'idle') position.current = window.scrollY
+    const id = ++request.current
     setState('loading')
     try {
       const game = await load()
-      if (!source.current) return
+      if (!source.current || request.current !== id) return
+      const mount = await game.load()
+      if (!source.current || request.current !== id) return
       setState('idle')
-      close.current = game.mount(source.current, restore)
+      close.current = mount(source.current, restore)
     } catch {
-      setState('failed')
+      if (source.current && id === request.current) setState('failed')
     }
   }
   return <>
@@ -54,6 +58,11 @@ export function Play() {
       <Sledge/>
       <span>{state === 'loading' ? 'Opening…' : 'Play Alpine Express'}</span>
     </button>
+    {state === 'loading' && <button type="button" onClick={() => {
+      request.current++
+      setState('idle')
+      requestAnimationFrame(restore)
+    }}>Cancel</button>}
     {state === 'failed' && <div>
       <p role="alert">The race couldn’t load. Check your connection.</p>
       <button data-action="primary" type="button" onClick={play}>Retry</button>

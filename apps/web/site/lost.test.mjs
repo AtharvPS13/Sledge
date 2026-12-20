@@ -62,6 +62,11 @@ async function play(page, local) {
   await writeFile('test-results/alpine/express.svg', art)
   const before = requests.length
   await start.press('Enter')
+  await button(page, 'Next rider').waitFor()
+  assert.ok(requests.slice(before).every(([, referrer]) => !referrer))
+  assert.deepEqual(requests.slice(before).map(([url]) => url).sort(), [local + '/alpine.js', local + '/models.js'])
+  const ready = requests.length
+  await page.context().setOffline(true)
   await button(page, 'Next rider').press('Enter')
   await text(page, 'Workshop elf')
   await button(page, 'Previous rider').press('Enter')
@@ -119,7 +124,8 @@ async function play(page, local) {
   await button(page, 'Pause').click()
   await button(page, 'Exit').press('Enter')
   assert.ok(await start.evaluate(node => node.matches(':focus')))
-  assert.deepEqual(requests.slice(before), [])
+  await page.context().setOffline(false)
+  assert.deepEqual(requests.slice(ready), [])
   await page.emulateMedia({ forcedColors: 'active' })
   await start.click()
   await button(page, 'Start turn-based race').click()
@@ -130,7 +136,7 @@ async function play(page, local) {
 
 async function hosted(page, files, settings) {
   const origin = 'https://lost.test'
-  for (const name of ['404.html', 'lost.css', 'lost.js'])
+  for (const name of ['404.html', 'lost.css', 'lost.js', 'alpine.js', 'models.js'])
     files.set('/' + name, await readFile('dist/release/site/' + name, 'utf8'))
   assert.doesNotMatch(files.get('/site.css'), /@import\b/)
   for (const file of ['/index.html', '/404.html']) {
@@ -418,14 +424,19 @@ export async function testRecoveryPages(browser, local, files, settings) {
   await button(phone, 'Exit').tap()
   // Drive the shipped module from the DOM with a controlled animation clock.
   // Seed 24 leaves the centre open at most gates. Jump each remaining crossing.
-  const result = await phone.evaluate(() => {
+  const result = await phone.evaluate(async () => {
     let next
     const request = window.requestAnimationFrame
     window.requestAnimationFrame = callback => { next = callback; return 1 }
     const random = Math.random
-    Math.random = () => 24 / 2 ** 32
-    document.querySelector('[data-alpine-launch]').click()
-    Math.random = random
+    async function launch(seed) {
+      Math.random = () => seed / 2 ** 32
+      document.querySelector('[data-alpine-launch]').click()
+      for (let i = 0; i < 200 && !document.querySelector('[data-do=start]'); i++)
+        await new Promise(resolve => setTimeout(resolve, 10))
+      Math.random = random
+    }
+    await launch(24)
     const click = id => document.querySelector('[data-do="' + id + '"]').click()
     click('start')
     click('mute')
@@ -450,9 +461,7 @@ export async function testRecoveryPages(browser, local, files, settings) {
     click('pause')
     click('exit')
     // Seed 1 has three centre hazards. Drive straight through all of them.
-    Math.random = () => 1 / 2 ** 32
-    document.querySelector('[data-alpine-launch]').click()
-    Math.random = random
+    await launch(1)
     click('start')
     click('mute')
     now = performance.now()
@@ -484,6 +493,16 @@ export async function testRecoveryPages(browser, local, files, settings) {
   await text(phone, 'Stop 1 of 6')
   await button(phone, 'Exit').tap()
   await phone.close()
+
+  const retry = await browser.newPage()
+  await retry.route('**/models.js', route => route.fulfill({ status: 404, body: '' }), { times: 1 })
+  await retry.goto(local + unknown)
+  await button(retry, 'Race the Alpine Express').click()
+  await button(retry, 'Retry').click()
+  await button(retry, 'Start race').waitFor()
+  assert.equal(await retry.locator('dialog').count(), 1)
+  await button(retry, 'Exit').click()
+  await retry.close()
 
   const noScripts = await browser.newPage({ javaScriptEnabled: false })
   await noScripts.goto(local + unknown)
@@ -522,6 +541,7 @@ export async function testRaceProfile(session) {
   // Axe injects a new document that re-fetches the app's CSS imports.
   await evidence(page, 'express-profile')
   assert.ok(requests.slice(before).every(path => /^\/(station|booking|coach|letters)\.css$/.test(path)))
+  assert.ok(!requests.includes('/models.js'))
   const afterAudit = requests.length
   await button(page, 'Exit').press('Enter')
   assert.ok(await launcher.evaluate(node => node.matches(':focus')))
@@ -566,7 +586,7 @@ export async function testRaceProfile(session) {
     })
     assert.deepEqual(counts, [1,0,0])
   }
-  assert.deepEqual(requests.slice(afterAudit), [])
+  assert.deepEqual(requests.slice(afterAudit), ['/models.js'])
   assert.equal(page.url(), url)
   await page.context().close()
 }

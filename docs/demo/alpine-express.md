@@ -1,4 +1,4 @@
-# Alpine Express · Four bells before dawn
+# Alpine Express · A Little More Sky
 
 ## Working brief
 
@@ -10,19 +10,19 @@ Keep Sledge’s original 404-metre descent, three riders and 51-second train. A 
 
 | Metres | What the player sees | What they can do |
 | --- | --- | --- |
-| 0–40 | Flags, a blue kicker and a brass bell above the snow | Steer left onto the blue arrows. The kicker launches automatically. Tap Spin once on the blue paint or during the climb to turn in the air. |
+| 0–40 | A stand of firs, a blue kicker and a brass bell above the snow | Steer left onto the blue arrows. The kicker launches automatically. Tap Spin once on the blue paint or during the climb to turn in the air. |
 | 40–100 | A fallen log, another bell, a wax seal and the gremlin’s barrier | Cross to the right. Take the seal as insurance or steer for an easier line. |
 | 100–158 | The millpond, poles flanking broken ice and a bell between crystal spires | Commit to the turn early. Ice carries sideways speed. Jump a crack or take the snow beside it. |
 | 158–199 | The mail car pulls alongside the red takeoff ramp | Boost right and jump from the lip. Take the low road to keep a charge for later. A miss feeds into the chute. |
-| 199–262 | Lit arches, a red seal on a flying envelope and the tunnel | Follow the speed-adjusted jump cue to catch Mira’s letter at 222 m. Jumping above the carriage still collects the 219 m star. Watch it fold into a flock of paper planes. Jump left before the tunnel. |
-| 262–351 | The train goes underground, lanterns cross a suspension bridge and a shadow grows on the snow | Clear the log, pick the intact side of the bridge and avoid the falling mailbag. |
+| 199–262 | Lit arches, a red seal on a flying envelope and the tunnel | Follow the speed-adjusted jump cue to catch Mira’s letter at 222 m. Jumping above the carriage still collects the 219 m star. Look for the letter on your rider after the catch. Jump left before the tunnel. |
+| 262–351 | The train goes underground, lanterns cross a suspension bridge and a shadow grows on the snow | Clear the log and trace your opening turn along the ink under the three stars. Avoid the falling mailbag. |
 | 351–404 | One last bell, a clock tower and the station | Keep the chain alive for the final chime. Use the remaining boost before the finish. |
 
 Each bell is worth 250 points times the current chain. A missed bell or an unprotected crossing breaks the chain. A completed spin adds 150 times the current multiplier and a short landing surge. Each of the four blue kickers and the red ramp can award one spin per run, even if you land back on the ramp and launch again. Catching the envelope adds 500 points. A perfect roof run earns 4,950 points. The train still decides the race. Keep the highest score for this visit and a fastest ghost per seed. Turn over the ticket for the constellation and the time margin. Retry the same course or draw a fresh seed.
 
 ## Interaction and art direction
 
-- Use the locomotive and a navy enamel departure sign as the rider picker. Drag the scene or use Rotate rider to inspect the model. Give Santa a leather postbag full of wrapped parcels, the elf a long striped scarf and the reindeer a star saddle with brass bells. Use hinged stacks and pivot the whole rig through a spin. Frame the nearest hazard, the takeoff surface and the train together.
+- Use the locomotive and a navy enamel departure sign as the rider picker. Drag the scene or use Rotate rider to inspect the model. Give Santa a leather postbag full of wrapped parcels, the elf a forked red scarf and the reindeer a teal saddle with brass bells. Use the same faceted meshes and rigid pivots for the picker and the ride. Frame the nearest hazard, the takeoff surface and the train together.
 - Offer **Buttons** and **Tilt** before starting and when paused. Default to buttons. Ask for motion permission only on a deliberate selection. On a supported secure page, hold the phone still at the driving angle when starting. Lean the phone left and right. Recenter after changing grip. Stop listening on pause or exit and recalibrate on resume or rotation. Restore arrows after 1.8 seconds without a valid reading, even after centring. Never record sensor readings.
 - Keep Jump and Boost reachable with one thumb. The Jump control becomes Spin on special launches. On a keyboard use A/D or arrows, Up or Space, B and Escape. After a pointer click on Wide view, Space jumps. When you Tab to the camera button, Space toggles it. Keep the six-stop choice game for reduced motion, forced colours, missing WebGL or a manual switch.
 - On a wide screen, hang the boarding pass beside the rider, put the signed train gap on the ticket and use **C** to switch to an elevated wide view. Offer **HD scenery** at the station. It raises the drawing buffer ceiling from 905,000 to 2,073,600 pixels. Let slow frames lower resolution and restore detail after sustained smooth frames. Return to the close chase view on smaller screens. Keep the controls for tilt and touch on touchscreen devices.
@@ -30,7 +30,15 @@ Each bell is worth 250 points times the current chain. A missed bell or an unpro
 
 ## Definition of done
 
-Preserve the no-script Home link, HTTP 404, no-referrer and the delayed Settings launcher. No account, storage, network or hosting changes. Keep the standalone page below 65,536 bytes and JavaScript below 32,768 bytes measured with gzip level 9. Keep launcher overhead below 2,048 compressed bytes. No game fetch before Play in Profile and no new requests during or between runs.
+### The return line
+
+The simulation samples steering at 10, 24 and 38 m. Those three offsets shape the return line under the 285, 298 and 311 m stars. Touch all three within 0.65 m to extend surge by a second and draw the aurora. The normal pickup radius still applies. In six-stop play, choose the opening line at stop one, try for the letter at stop four and retrace the line at stop five. The ticket records this run only.
+
+### Rebuild and verify
+
+From the root, run `npm ci --ignore-scripts`, `npm run build` and `npm run test:race`. With Chromium and DynamoDB Local available, run `npm run test:site`. Both launchers use the same in-memory race. The standalone HTTP 404 retains its no-script Home link and no-referrer policy. Before activation only HTML, lost.css and lost.js load. Play imports alpine.js and, for real-time play, models.js. Once ready, all riders, replay and retry work offline. The cold page stays under 65,536 bytes and the Profile launcher delta at or below 2,048 bytes with gzip level 9. The union of game files must fit 5,000,000 bytes even without compression.
+
+Only art edits need Blender. Run `python scripts/alpine-art.py` from the root in a Python 3.11 environment with `bpy==4.3.0` and `numpy==1.26.4`. It exports GLB masters to `test-results/alpine/masters` and packs the same meshes into `apps/web/site/models.mjs`. Each rigid part stores its pivot, vertex count, then base64 little-endian signed millimetre triples followed by unsigned 16-bit triangle indices and four paint bytes per face. The renderer moves the parts from live race inputs.
 
 Check a real recording of the roof, an intentional miss and the arches. Inspect the frames just before and after every overhead object. Test signs and controls at 320, 390 and 1440 px, 200% zoom, keyboard, touch and with simulated sensors. Track median and p95 frame intervals in the busiest sector. Target 60 fps on desktop and 30 fps at 390 × 844 with 4× CPU slowdown. Report real phone testing separately.
 
